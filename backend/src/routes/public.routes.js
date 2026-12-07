@@ -1,6 +1,12 @@
 const express = require('express');
 const { publiclyListableTechnicianFilter } = require('../utils/publicListing');
+const { apiLimiter } = require('../middleware/rateLimiter');
 const router = express.Router();
+
+// Unauthenticated endpoints that run several database queries each. The
+// app-wide limiter in server.js already covers them; this keeps the limit
+// visible (and enforced) where the routes are defined.
+router.use(apiLimiter);
 const User = require('../models/User');
 const Booking = require('../models/Booking');
 const Review = require('../models/Review');

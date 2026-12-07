@@ -8,8 +8,13 @@ exports.validate = (req, res, next) => {
 
   if (!errors.isEmpty()) {
     // Field names only, never values: enough to see WHY a request was refused.
-    const fields = [...new Set(errors.array().map(err => err.path))].join(',');
-    console.warn(`[validation] ${req.method} ${req.originalUrl.split('?')[0]} refused: ${fields}`);
+    // The route is the server-defined PATTERN (baseUrl + route.path), never the
+    // client's URL, and both parts are reduced to a safe character set so a
+    // request cannot write its own lines into the log.
+    const safe = (s) => String(s ?? '').replace(/[^\w/:.,-]/g, '');
+    const route = safe(`${req.baseUrl || ''}${req.route?.path || ''}`);
+    const fields = safe([...new Set(errors.array().map(err => err.path))].join(','));
+    console.warn(`[validation] ${safe(req.method)} ${route} refused: ${fields}`);
     return res.status(400).json({
       success: false,
       message: 'Validation failed',
