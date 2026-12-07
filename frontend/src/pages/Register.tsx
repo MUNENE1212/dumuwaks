@@ -7,12 +7,17 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { register as registerUser, clearError } from '@/store/slices/authSlice';
 import { Button, Input, Alert } from '@/components/ui';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
+import { whatsappLink } from '@/config/brand';
 
 const registerSchema = z.object({
   firstName: z.string().min(2, 'First name must be at least 2 characters'),
   lastName: z.string().min(2, 'Last name must be at least 2 characters'),
   email: z.string().email('Invalid email address'),
-  phoneNumber: z.string().regex(/^\+?\d{7,15}$/, 'Please enter a valid phone number'),
+  // People type "0712 345 678" or "0712-345-678"; accept that and send digits.
+  phoneNumber: z
+    .string()
+    .transform((v) => v.replace(/[\s-]/g, ''))
+    .pipe(z.string().regex(/^\+?\d{7,15}$/, 'Please enter a valid phone number')),
   password: z
     .string()
     .min(8, 'Password must be at least 8 characters')
@@ -32,14 +37,14 @@ type RegisterFormData = z.infer<typeof registerSchema>;
 const Register: React.FC = () => {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
-  const { isLoading, error } = useAppSelector((state) => state.auth);
+  const { isLoading, error, errorCode } = useAppSelector((state) => state.auth);
   const [searchParams] = useSearchParams();
 
   const {
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm<RegisterFormData>({
+  } = useForm<z.input<typeof registerSchema>, unknown, RegisterFormData>({
     resolver: zodResolver(registerSchema),
     defaultValues: {
       // Links from the home page and the WhatsApp JOIN reply use ?role=technician
@@ -72,6 +77,28 @@ const Register: React.FC = () => {
                 message={error}
                 onClose={() => dispatch(clearError())}
               />
+            )}
+            {errorCode === 'ALREADY_REGISTERED' && (
+              // The person usually already has an account they could not get
+              // into. Give them the way in instead of a dead end.
+              <p className="text-sm" data-testid="already-registered-help">
+                <Link
+                  to="/login"
+                  onClick={() => dispatch(clearError())}
+                  className="text-primary-600 hover:text-primary-700 font-medium"
+                >
+                  Log in to your account
+                </Link>
+                {' · '}
+                <a
+                  href={whatsappLink('HELP: I already have a DumuWaks account and cannot get in')}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary-600 hover:text-primary-700"
+                >
+                  Need help? WhatsApp us
+                </a>
+              </p>
             )}
 
             <div className="grid grid-cols-2 gap-4">

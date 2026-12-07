@@ -3,7 +3,7 @@ import { useAppSelector, useAppDispatch } from '@/store/hooks';
 import { resendVerificationEmail } from '@/store/slices/authSlice';
 
 const EmailVerificationBanner: React.FC = () => {
-  const { user } = useAppSelector((state) => state.auth);
+  const { user, verificationEmailSent } = useAppSelector((state) => state.auth);
   const dispatch = useAppDispatch();
   const [loading, setLoading] = useState(false);
   const [dismissed, setDismissed] = useState(false);
@@ -27,7 +27,11 @@ const EmailVerificationBanner: React.FC = () => {
         <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
         </svg>
-        <span>Please verify your email address. Check your inbox for a verification link.</span>
+        <span>
+          {verificationEmailSent === false
+            ? "We couldn't send your verification email. Tap Resend to try again."
+            : 'Please verify your email address. Check your inbox for a verification link.'}
+        </span>
       </div>
       <div className="flex items-center gap-2 shrink-0">
         <button

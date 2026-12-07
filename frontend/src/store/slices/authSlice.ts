@@ -11,6 +11,10 @@ export interface AuthState {
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
+  /** Machine-readable reason for the last auth failure, e.g. ALREADY_REGISTERED. */
+  errorCode: string | null;
+  /** false when sign-up succeeded but the verification email could not be sent. */
+  verificationEmailSent: boolean | null;
 }
 
 const initialState: AuthState = {
@@ -20,6 +24,8 @@ const initialState: AuthState = {
   isAuthenticated: !!localStorage.getItem(STORAGE_KEYS.TOKEN),
   isLoading: false,
   error: null,
+  errorCode: null,
+  verificationEmailSent: null,
 };
 
 // Async thunks
@@ -60,11 +66,12 @@ export const register = createAsyncThunk(
       }
       localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
 
-      toast.success('Registration successful! Welcome to EmEnTech.');
+      toast.success('Registration successful! Welcome to DumuWaks.');
       return response.data;
     } catch (error: any) {
       const message = error.response?.data?.message || 'Registration failed. Please try again.';
-      return rejectWithValue(message);
+      const code: string | null = error.response?.data?.code ?? null;
+      return rejectWithValue({ message, code });
     }
   }
 );
@@ -196,6 +203,7 @@ const authSlice = createSlice({
     },
     clearError: (state) => {
       state.error = null;
+      state.errorCode = null;
     },
   },
   extraReducers: (builder) => {
@@ -223,6 +231,7 @@ const authSlice = createSlice({
       .addCase(register.pending, (state) => {
         state.isLoading = true;
         state.error = null;
+        state.errorCode = null;
       })
       .addCase(register.fulfilled, (state, action) => {
         state.isLoading = false;
@@ -231,10 +240,14 @@ const authSlice = createSlice({
         state.refreshToken = action.payload.refreshToken || null;
         state.isAuthenticated = true;
         state.error = null;
+        state.errorCode = null;
+        state.verificationEmailSent = action.payload.verificationEmailSent ?? null;
       })
       .addCase(register.rejected, (state, action) => {
         state.isLoading = false;
-        state.error = action.payload as string;
+        const payload = action.payload as { message: string; code: string | null } | undefined;
+        state.error = payload?.message ?? 'Registration failed. Please try again.';
+        state.errorCode = payload?.code ?? null;
       });
 
     // Fetch current user

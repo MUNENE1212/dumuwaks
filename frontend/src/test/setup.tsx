@@ -246,6 +246,8 @@ export const createMockAuthState = (overrides = {}) => ({
   isAuthenticated: true,
   isLoading: false,
   error: null,
+  errorCode: null,
+  verificationEmailSent: null,
   ...overrides
 });
 
