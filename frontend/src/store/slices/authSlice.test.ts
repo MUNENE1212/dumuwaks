@@ -58,7 +58,9 @@ describe('Auth Slice - Initial State', () => {
       refreshToken: null,
       isAuthenticated: false,
       isLoading: false,
-      error: null
+      error: null,
+      errorCode: null,
+      verificationEmailSent: null
     });
   });
 
@@ -91,7 +93,9 @@ describe('Auth Slice - Sync Actions', () => {
         refreshToken: null,
         isAuthenticated: false,
         isLoading: false,
-        error: null
+        error: null,
+        errorCode: null,
+        verificationEmailSent: null
       };
 
       const newState = authReducer(
@@ -149,7 +153,9 @@ describe('Auth Slice - Sync Actions', () => {
         refreshToken: null,
         isAuthenticated: false,
         isLoading: false,
-        error: null
+        error: null,
+        errorCode: null,
+        verificationEmailSent: null
       };
 
       const newState = authReducer(
@@ -217,7 +223,9 @@ describe('Auth Slice - Login Thunk', () => {
         refreshToken: null,
         isAuthenticated: false,
         isLoading: true,
-        error: null
+        error: null,
+        errorCode: null,
+        verificationEmailSent: null
       };
 
       const action = {
@@ -246,7 +254,9 @@ describe('Auth Slice - Login Thunk', () => {
         refreshToken: null,
         isAuthenticated: false,
         isLoading: true,
-        error: null
+        error: null,
+        errorCode: null,
+        verificationEmailSent: null
       };
 
       const action = {
@@ -272,7 +282,9 @@ describe('Auth Slice - Login Thunk', () => {
         refreshToken: null,
         isAuthenticated: false,
         isLoading: true,
-        error: null
+        error: null,
+        errorCode: null,
+        verificationEmailSent: null
       };
 
       const action = {
@@ -331,7 +343,9 @@ describe('Auth Slice - Register Thunk', () => {
         refreshToken: null,
         isAuthenticated: false,
         isLoading: true,
-        error: null
+        error: null,
+        errorCode: null,
+        verificationEmailSent: null
       };
 
       const action = {
@@ -349,6 +363,16 @@ describe('Auth Slice - Register Thunk', () => {
       expect(newState.token).toBe('jwt-token');
       expect(newState.isAuthenticated).toBe(true);
     });
+
+    it('records that the verification email could not be sent', () => {
+      const action = {
+        type: register.fulfilled.type,
+        payload: { user: createMockUser(), token: 't', verificationEmailSent: false }
+      };
+      const newState = authReducer(undefined, action);
+
+      expect(newState.verificationEmailSent).toBe(false);
+    });
   });
 
   describe('register.rejected', () => {
@@ -359,14 +383,17 @@ describe('Auth Slice - Register Thunk', () => {
         refreshToken: null,
         isAuthenticated: false,
         isLoading: true,
-        error: null
+        error: null,
+        errorCode: null,
+        verificationEmailSent: null
       };
 
       const action = {
         type: register.rejected.type,
-        payload: 'Email already exists'
+        payload: { message: 'Email already exists', code: 'ALREADY_REGISTERED' }
       };
       const newState = authReducer(initialState, action);
+      expect(newState.errorCode).toBe('ALREADY_REGISTERED');
 
       expect(newState.isLoading).toBe(false);
       expect(newState.error).toBe('Email already exists');

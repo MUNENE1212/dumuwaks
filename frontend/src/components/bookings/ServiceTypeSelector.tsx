@@ -82,7 +82,7 @@ const ServiceTypeSelector: React.FC<ServiceTypeSelectorProps> = ({
 
     const parseResult = customServiceInputSchema.safeParse(customInput.trim());
     if (!parseResult.success) {
-      setValidationMessage(parseResult.error.errors[0]?.message || 'Invalid input');
+      setValidationMessage(parseResult.error.issues[0]?.message || 'Invalid input');
       setShowSuggestions(false);
       return;
     }

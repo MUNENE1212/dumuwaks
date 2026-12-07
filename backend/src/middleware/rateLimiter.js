@@ -42,10 +42,14 @@ const createRateLimiter = (options) => {
     legacyHeaders: false,
     skipSuccessfulRequests: false,
     skipFailedRequests: false,
-    handler: (req, res) => {
+    // Uses the limiter's own message when it has one; this handler used to
+    // replace every limiter's message with the generic one.
+    handler: (req, res, next, opts) => {
       res.status(429).json({
         success: false,
-        message: 'Too many requests, please try again later.',
+        message:
+          (typeof opts?.message === 'string' ? opts.message : opts?.message?.message) ||
+          'Too many requests, please try again later.',
         retryAfter: res.getHeader('Retry-After'),
       });
     },
@@ -96,6 +100,10 @@ const registerLimiter = createRateLimiter({
   canBeDisabled: false, // SECURITY: Registration rate limiting CANNOT be disabled
   windowMs: 60 * 60 * 1000, // 1 hour
   max: 3, // 3 registrations per hour per IP
+  // Count accounts created, not attempts. On 2026-11-30 a person fixing a
+  // form got three refusals and then a 429 for an hour, without ever having
+  // created anything. Failed attempts create nothing, so they cost nothing.
+  skipFailedRequests: true,
   message: {
     success: false,
     message: 'Too many registration attempts, please try again in 1 hour.',

@@ -7,7 +7,11 @@ import toast from 'react-hot-toast';
 import { getErrorMessage } from '@/lib/errorUtils';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { counterOfferSchema, type CounterOfferFormData } from '@/lib/validation';
+import {
+  counterOfferSchema,
+  type CounterOfferFormData,
+  type CounterOfferFormInput,
+} from '@/lib/validation';
 
 interface CounterOfferModalProps {
   booking: Booking;
@@ -24,7 +28,7 @@ const CounterOfferModal: React.FC<CounterOfferModalProps> = ({ booking, isOpen, 
     handleSubmit,
     watch,
     formState: { errors },
-  } = useForm<CounterOfferFormData>({
+  } = useForm<CounterOfferFormInput, unknown, CounterOfferFormData>({
     resolver: zodResolver(counterOfferSchema),
     defaultValues: {
       proposedAmount: booking.pricing.totalAmount,
@@ -36,7 +40,8 @@ const CounterOfferModal: React.FC<CounterOfferModalProps> = ({ booking, isOpen, 
   if (!isOpen) return null;
 
   const proposedAmount = watch('proposedAmount');
-  const priceDifference = (proposedAmount || 0) - booking.pricing.totalAmount;
+  // The raw field value (registered valueAsNumber) — typed unknown by zod 4's coerce.
+  const priceDifference = (Number(proposedAmount) || 0) - booking.pricing.totalAmount;
   const percentageChange = ((priceDifference / booking.pricing.totalAmount) * 100).toFixed(1);
 
   const onSubmit = async (data: CounterOfferFormData) => {

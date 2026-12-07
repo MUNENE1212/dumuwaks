@@ -103,6 +103,8 @@ export interface AuthResponse {
   refreshToken?: string;
   user: User;
   requires2FA?: boolean;
+  /** Registration only: false when the verification email could not be sent. */
+  verificationEmailSent?: boolean;
 }
 
 // Booking Types

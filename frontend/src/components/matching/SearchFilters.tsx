@@ -6,7 +6,11 @@ import { geocodeAddress } from '@/services/geocoding.service';
 import toast from 'react-hot-toast';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { searchFiltersSchema, type SearchFiltersFormData } from '@/lib/validation';
+import {
+  searchFiltersSchema,
+  type SearchFiltersFormData,
+  type SearchFiltersFormInput,
+} from '@/lib/validation';
 
 interface SearchFiltersProps {
   onSearch: (params: FindTechniciansParams) => void;
@@ -51,7 +55,7 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({ onSearch, isSearching = f
     watch,
     setValue,
     formState: { errors },
-  } = useForm<SearchFiltersFormData>({
+  } = useForm<SearchFiltersFormInput, unknown, SearchFiltersFormData>({
     resolver: zodResolver(searchFiltersSchema),
     defaultValues: {
       serviceCategory: '',

@@ -1,5 +1,12 @@
 const express = require('express');
+const { publiclyListableTechnicianFilter } = require('../utils/publicListing');
+const { apiLimiter } = require('../middleware/rateLimiter');
 const router = express.Router();
+
+// Unauthenticated endpoints that run several database queries each. The
+// app-wide limiter in server.js already covers them; this keeps the limit
+// visible (and enforced) where the routes are defined.
+router.use(apiLimiter);
 const User = require('../models/User');
 const Booking = require('../models/Booking');
 const Review = require('../models/Review');
@@ -22,12 +29,8 @@ router.get('/stats', async (req, res) => {
       deletedAt: null
     });
 
-    // Count REAL technicians (verified, not deleted)
-    const totalTechnicians = await User.countDocuments({
-      role: 'technician',
-      isEmailVerified: true,
-      deletedAt: null
-    });
+    // Count technicians the public site may show (see utils/publicListing)
+    const totalTechnicians = await User.countDocuments(publiclyListableTechnicianFilter());
 
     // Count active technicians (logged in within last 30 min)
     const activeTechnicians = await User.countDocuments({
@@ -183,11 +186,7 @@ router.get('/technicians', async (req, res) => {
     const thirtyMinutesAgo = new Date(now - 30 * 60 * 1000);
 
     // Build query
-    const query = {
-      role: 'technician',
-      isEmailVerified: true,
-      deletedAt: null
-    };
+    const query = publiclyListableTechnicianFilter();
 
     // Filter by service category
     if (serviceCategory) {

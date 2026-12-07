@@ -569,7 +569,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
     const result = schema.safeParse(formData);
     if (result.success) return { valid: true };
 
-    const firstError = result.error.errors[0]?.message;
+    const firstError = result.error.issues[0]?.message;
     return { valid: false, error: firstError };
   };
 
