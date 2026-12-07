@@ -41,6 +41,8 @@ router.post(
     body('lastName').trim().notEmpty().withMessage('Last name is required'),
     body('email').isEmail().normalizeEmail().withMessage('Valid email is required'),
     body('phoneNumber')
+      // People type "0712 345 678" or "0712-345-678"; store digits.
+      .customSanitizer((v) => (typeof v === 'string' ? v.replace(/[\s-]/g, '') : v))
       .matches(/^\+?\d{7,15}$/)
       .withMessage('Please enter a valid phone number'),
     body('password')

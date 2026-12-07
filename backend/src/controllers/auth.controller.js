@@ -17,6 +17,16 @@ const generateToken = (id) => {
 };
 
 /**
+ * The answer to a registration for an email or phone number that already has
+ * an account. One message for both, so the endpoint says no more than it must.
+ */
+const alreadyRegistered = () => ({
+  success: false,
+  code: 'ALREADY_REGISTERED',
+  message: 'An account with this email or phone number already exists. Log in instead, or contact us on WhatsApp if you cannot.'
+});
+
+/**
  * @desc    Register a new user
  * @route   POST /api/v1/auth/register
  * @access  Public
@@ -39,12 +49,10 @@ exports.register = async (req, res) => {
     });
 
     if (existingUser) {
-      return res.status(400).json({
-        success: false,
-        message: existingUser.email === email
-          ? 'Email already registered'
-          : 'Phone number already registered'
-      });
+      // 409 with a code the client can act on: the person almost always
+      // already has an account they could not get into (see login below).
+      console.warn('[register] refused: ALREADY_REGISTERED');
+      return res.status(409).json(alreadyRegistered());
     }
 
     // Create user
@@ -66,11 +74,15 @@ exports.register = async (req, res) => {
     const verificationToken = user.generateEmailVerificationToken();
     await user.save();
 
-    // Send verification email (non-blocking — don't fail registration if email fails)
+    // Send verification email (non-blocking — don't fail registration if email fails).
+    // The outcome is reported, so the client can offer a resend instead of
+    // telling the person to check an inbox that will stay empty.
+    let verificationEmailSent = true;
     try {
       await sendVerificationEmail(user, verificationToken);
     } catch (emailError) {
-      console.error('Failed to send verification email:', emailError.message);
+      verificationEmailSent = false;
+      console.error(`Failed to send verification email: ${emailError.code || 'EUNKNOWN'}`);
     }
 
     // Generate token
@@ -78,7 +90,10 @@ exports.register = async (req, res) => {
 
     res.status(201).json({
       success: true,
-      message: 'User registered successfully. Please verify your email.',
+      message: verificationEmailSent
+        ? 'User registered successfully. Please verify your email.'
+        : 'User registered successfully. We could not send the verification email; you can resend it from your dashboard.',
+      verificationEmailSent,
       token,
       user: {
         _id: user._id,
@@ -107,13 +122,10 @@ exports.register = async (req, res) => {
       });
     }
 
-    // Handle duplicate key errors
+    // Duplicate key: the same person racing the existence check above.
     if (error.code === 11000) {
-      const field = Object.keys(error.keyPattern)[0];
-      return res.status(400).json({
-        success: false,
-        message: `${field.charAt(0).toUpperCase() + field.slice(1)} already exists`
-      });
+      console.warn('[register] refused: ALREADY_REGISTERED (duplicate key)');
+      return res.status(409).json(alreadyRegistered());
     }
 
     res.status(500).json({
@@ -169,14 +181,12 @@ exports.login = async (req, res) => {
       });
     }
 
-    // Check email verification (gated by feature flag)
-    if (process.env.ENABLE_EMAIL_VERIFICATION === 'true' && !user.isEmailVerified) {
-      return res.status(403).json({
-        success: false,
-        message: 'Please verify your email address before logging in.',
-        emailNotVerified: true
-      });
-    }
+    // An unverified email does NOT block login. It used to (403 behind
+    // ENABLE_EMAIL_VERIFICATION) and, with the verification mail failing,
+    // every technician who signed up from October 2026 on was locked out of
+    // an account they could not re-create. The response carries
+    // isEmailVerified, the dashboard shows a resend banner, and any action
+    // that truly needs a verified address uses the requireVerified middleware.
 
     // Check if 2FA is enabled
     if (user.twoFactorAuth?.enabled) {
@@ -595,7 +605,7 @@ exports.resendVerificationEmail = async (req, res) => {
       message: 'If the email is registered, a verification link has been sent'
     });
   } catch (error) {
-    console.error('Resend verification error:', error);
+    console.error(`Resend verification error: ${error.code || error.name || 'EUNKNOWN'}`);
     res.status(500).json({
       success: false,
       message: 'Error sending verification email'

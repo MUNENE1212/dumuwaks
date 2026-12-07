@@ -7,6 +7,9 @@ exports.validate = (req, res, next) => {
   const errors = validationResult(req);
 
   if (!errors.isEmpty()) {
+    // Field names only, never values: enough to see WHY a request was refused.
+    const fields = [...new Set(errors.array().map(err => err.path))].join(',');
+    console.warn(`[validation] ${req.method} ${req.originalUrl.split('?')[0]} refused: ${fields}`);
     return res.status(400).json({
       success: false,
       message: 'Validation failed',

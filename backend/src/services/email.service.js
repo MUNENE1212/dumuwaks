@@ -37,8 +37,14 @@ exports.sendEmail = async (options) => {
 
     return { success: true, messageId: info.messageId };
   } catch (error) {
-    console.error('Email sending error:', error);
-    throw new Error(`Failed to send email: ${error.message}`);
+    // One line, no recipient: the class of failure is what an operator needs.
+    // EAUTH (535) means the SMTP credential is wrong; ECONNECTION/ETIMEDOUT
+    // means the relay is unreachable.
+    const code = error.code || 'EUNKNOWN';
+    console.error(`Email sending error: ${code}${error.responseCode ? ` ${error.responseCode}` : ''} — ${error.message}`);
+    const wrapped = new Error(`Failed to send email: ${error.message}`);
+    wrapped.code = code;
+    throw wrapped;
   }
 };
 
