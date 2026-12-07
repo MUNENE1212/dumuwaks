@@ -9,7 +9,7 @@ export const phoneSchema = z
 export const emailSchema = z.string().email('Enter a valid email address');
 
 export const amountSchema = z.coerce
-  .number({ invalid_type_error: 'Enter a valid number' })
+  .number({ error: 'Enter a valid number' })
   .positive('Amount must be greater than zero');
 
 export const futureDateSchema = z.string().refine(
@@ -18,7 +18,8 @@ export const futureDateSchema = z.string().refine(
 );
 
 export const requiredString = (fieldName: string) =>
-  z.string().min(1, `${fieldName} is required`).trim();
+  // trim first: min(1) before trim() let a value of only spaces through.
+  z.string().trim().min(1, `${fieldName} is required`);
 
 // === Counter Offer ===
 
@@ -29,6 +30,8 @@ export const counterOfferSchema = z.object({
 });
 
 export type CounterOfferFormData = z.infer<typeof counterOfferSchema>;
+/** What the form holds before parsing: zod 4 types a coerced field's input as unknown. */
+export type CounterOfferFormInput = z.input<typeof counterOfferSchema>;
 
 // === Search Filters ===
 
@@ -42,6 +45,8 @@ export const searchFiltersSchema = z.object({
 });
 
 export type SearchFiltersFormData = z.infer<typeof searchFiltersSchema>;
+/** What the form holds before parsing: fields with a .default() are optional on input. */
+export type SearchFiltersFormInput = z.input<typeof searchFiltersSchema>;
 
 // === Booking Wizard Step Schemas ===
 
