@@ -8,17 +8,15 @@
  */
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
 import AdminSidebar from '@/components/admin/AdminSidebar';
 import DashboardOverview from '@/components/admin/DashboardOverview';
 import ServiceApprovalDashboard from '@/components/admin/ServiceApprovalDashboard';
-import EscrowManagementPanel from '@/components/admin/EscrowManagementPanel';
-import TransactionHistory from '@/components/admin/TransactionHistory';
 import UserManagement from '@/components/admin/UserManagement';
 import FeeConfiguration from '@/pages/admin/FeeConfiguration';
-import { getDashboardStats, getEscrowStats } from '@/services/admin.service';
+import { getDashboardStats } from '@/services/admin.service';
 import type { DashboardMetrics } from '@/types/admin';
 import FinancePanel from '@/components/admin/FinancePanel';
 
@@ -33,8 +31,6 @@ const AdminDashboard: React.FC = () => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [pendingApprovals, setPendingApprovals] = useState(0);
-  const [activeDisputes, setActiveDisputes] = useState(0);
-  const [pendingEscrows, setPendingEscrows] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
 
   /**
@@ -45,18 +41,16 @@ const AdminDashboard: React.FC = () => {
       setIsLoading(true);
 
       // Fetch all dashboard data in parallel
-      const [dashboardStats, escrowStats] = await Promise.all([
-        getDashboardStats('today').catch(() => null),
-        getEscrowStats().catch(() => null),
-      ]);
+      // /admin/escrow/stats does not exist (docs/GAPS.md P6); escrow lives on Finance.
+      const dashboardStats = await getDashboardStats('today').catch(() => null);
 
       if (dashboardStats) {
         setMetrics({
           pendingApprovals: dashboardStats.users?.newToday || 0,
           totalServices: 0,
-          activeEscrows: escrowStats?.totalActive || 0,
-          totalInEscrow: escrowStats?.totalValue || 0,
-          pendingPayouts: escrowStats?.pendingRelease || 0,
+          activeEscrows: 0,
+          totalInEscrow: 0,
+          pendingPayouts: 0,
           todayTransactions: 0,
           todayVolume: dashboardStats.revenue?.total || 0,
           newUsersToday: dashboardStats.users?.newToday || 0,
@@ -68,8 +62,6 @@ const AdminDashboard: React.FC = () => {
 
       // Set badge counts for sidebar
       setPendingApprovals(0);
-      setActiveDisputes(escrowStats?.totalDisputed || 0);
-      setPendingEscrows(escrowStats?.pendingRelease || 0);
     } catch (error) {
       console.error('Error fetching dashboard data:', error);
     } finally {
@@ -148,15 +140,7 @@ const AdminDashboard: React.FC = () => {
       return <FinancePanel />;
     }
 
-    // Escrow management
-    if (path === '/admin/escrow') {
-      return <EscrowManagementPanel />;
-    }
 
-    // Transaction history
-    if (path === '/admin/transactions') {
-      return <TransactionHistory />;
-    }
 
     // User management
     if (path === '/admin/users') {
@@ -204,8 +188,6 @@ const AdminDashboard: React.FC = () => {
         {/* Sidebar */}
         <AdminSidebar
           pendingApprovals={pendingApprovals}
-          activeDisputes={activeDisputes}
-          pendingEscrows={pendingEscrows}
           collapsed={sidebarCollapsed}
           onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
         />

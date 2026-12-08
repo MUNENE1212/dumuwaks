@@ -37,21 +37,22 @@ import VerifyEmail from './pages/VerifyEmail';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 import NotFound from './pages/NotFound';
-import AdminDashboard from './pages/AdminDashboard';
 import AdminDashboardNew from './pages/admin/Dashboard';
 import UserManagement from './pages/UserManagement';
 import SystemSettings from './pages/SystemSettings';
-import ReportsPage from './pages/ReportsPage';
 import SupportDashboard from './pages/SupportDashboard';
 import WhatsAppDesk from './pages/WhatsAppDesk';
 import { AIDiagnosticBot } from './components/bot/AIDiagnosticBot';
 import { useAppSelector } from './store/hooks';
+import { homeFor } from './store/slices/authSlice';
+import SetupTwoFactor from './pages/SetupTwoFactor';
 import { useSocket } from './hooks/useSocket';
 import { ThemeProvider } from './contexts/ThemeContext';
 import ScrollToTop from './components/common/ScrollToTop';
 
 const App: React.FC = () => {
-  const { isAuthenticated } = useAppSelector((state) => state.auth);
+  const { isAuthenticated, user } = useAppSelector((state) => state.auth);
+  const home = homeFor(user);
 
   // Initialize socket connection
   useSocket();
@@ -100,9 +101,9 @@ const App: React.FC = () => {
         <Routes>
           {/* Public Routes */}
           <Route path="/" element={<Layout />}>
-            <Route index element={isAuthenticated ? <Navigate to="/dashboard" /> : <Home />} />
-            <Route path="login" element={isAuthenticated ? <Navigate to="/dashboard" /> : <Login />} />
-            <Route path="register" element={isAuthenticated ? <Navigate to="/dashboard" /> : <Register />} />
+            <Route index element={isAuthenticated ? <Navigate to={home} /> : <Home />} />
+            <Route path="login" element={isAuthenticated ? <Navigate to={home} /> : <Login />} />
+            <Route path="register" element={isAuthenticated ? <Navigate to={home} /> : <Register />} />
 
             {/* Email Verification */}
             <Route path="verify-email/:token" element={<VerifyEmail />} />
@@ -125,6 +126,7 @@ const App: React.FC = () => {
 
             {/* Protected Routes */}
             <Route element={<ProtectedRoute />}>
+              <Route path="setup-2fa" element={<SetupTwoFactor />} />
               <Route path="dashboard" element={<Dashboard />} />
               <Route path="find-technicians" element={<FindTechnicians />} />
               <Route path="technicians/:id" element={<TechnicianProfile />} />
@@ -144,14 +146,18 @@ const App: React.FC = () => {
               <Route path="preferences" element={<MatchingPreferences />} />
               <Route path="settings" element={<ProfileSettings />} />
 
-              {/* Admin Routes */}
+            </Route>
+
+            {/* Admin: one dashboard (admin/*). The older /admin page and
+                /admin/reports called endpoints that do not exist (GAPS P6). */}
+            <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
               <Route path="admin/*" element={<FeatureErrorBoundary name="Admin"><AdminDashboardNew /></FeatureErrorBoundary>} />
-              <Route path="admin" element={<AdminDashboard />} />
               <Route path="admin/users" element={<UserManagement />} />
               <Route path="admin/settings" element={<SystemSettings />} />
-              <Route path="admin/reports" element={<ReportsPage />} />
+            </Route>
 
-              {/* Support Routes */}
+            {/* Support desk: support and admin, the roles the API authorises */}
+            <Route element={<ProtectedRoute allowedRoles={['support', 'admin']} />}>
               <Route path="support-dashboard" element={<SupportDashboard />} />
               <Route path="whatsapp-desk" element={<FeatureErrorBoundary name="WhatsApp desk"><WhatsAppDesk /></FeatureErrorBoundary>} />
             </Route>

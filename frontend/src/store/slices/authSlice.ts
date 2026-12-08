@@ -15,6 +15,8 @@ export interface AuthState {
   errorCode: string | null;
   /** false when sign-up succeeded but the verification email could not be sent. */
   verificationEmailSent: boolean | null;
+  /** Set between the password step and the 2FA code step of login. */
+  twoFactorTempToken?: string | null;
 }
 
 const initialState: AuthState = {
@@ -26,6 +28,20 @@ const initialState: AuthState = {
   error: null,
   errorCode: null,
   verificationEmailSent: null,
+  twoFactorTempToken: null,
+};
+
+/** Where each role starts after logging in. */
+export function homeFor(user: { role?: string; twoFactorEnabled?: boolean } | null | undefined): string {
+  if (user?.role === 'admin') return user.twoFactorEnabled ? '/admin' : '/setup-2fa';
+  if (user?.role === 'support') return '/support-dashboard';
+  return '/dashboard';
+}
+
+const storeSession = (data: AuthResponse) => {
+  localStorage.setItem(STORAGE_KEYS.TOKEN, data.token);
+  if (data.refreshToken) localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, data.refreshToken);
+  localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(data.user));
 };
 
 // Async thunks
@@ -34,20 +50,28 @@ export const login = createAsyncThunk(
   async (credentials: LoginCredentials, { rejectWithValue }) => {
     try {
       const response = await axios.post<AuthResponse>('/auth/login', credentials);
-      const { token, refreshToken, user } = response.data;
-
-      // Store tokens and user in localStorage
-      localStorage.setItem(STORAGE_KEYS.TOKEN, token);
-      if (refreshToken) {
-        localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, refreshToken);
-      }
-      localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
-
+      // 2FA accounts get a short-lived temp token and must send a code next.
+      if (response.data.requires2FA) return response.data;
+      storeSession(response.data);
       toast.success('Login successful!');
       return response.data;
     } catch (error: any) {
       const message = error.response?.data?.message || 'Login failed. Please check your credentials.';
       return rejectWithValue(message);
+    }
+  }
+);
+
+export const verifyTwoFactor = createAsyncThunk(
+  'auth/verifyTwoFactor',
+  async ({ tempToken, code }: { tempToken: string; code: string }, { rejectWithValue }) => {
+    try {
+      const response = await axios.post<AuthResponse>('/auth/verify-2fa', { tempToken, code });
+      storeSession(response.data);
+      toast.success('Login successful!');
+      return response.data;
+    } catch (error: any) {
+      return rejectWithValue(error.response?.data?.message || 'That code did not work. Try the newest one.');
     }
   }
 );
@@ -201,6 +225,10 @@ const authSlice = createSlice({
         localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(state.user));
       }
     },
+    cancelTwoFactor: (state) => {
+      state.twoFactorTempToken = null;
+      state.error = null;
+    },
     clearError: (state) => {
       state.error = null;
       state.errorCode = null;
@@ -215,6 +243,12 @@ const authSlice = createSlice({
       })
       .addCase(login.fulfilled, (state, action) => {
         state.isLoading = false;
+        if (action.payload.requires2FA) {
+          state.twoFactorTempToken = action.payload.tempToken || null;
+          state.error = null;
+          return;
+        }
+        state.twoFactorTempToken = null;
         state.user = action.payload.user;
         state.token = action.payload.token;
         state.refreshToken = action.payload.refreshToken || null;
@@ -222,6 +256,22 @@ const authSlice = createSlice({
         state.error = null;
       })
       .addCase(login.rejected, (state, action) => {
+        state.isLoading = false;
+        state.error = action.payload as string;
+      })
+      .addCase(verifyTwoFactor.pending, (state) => {
+        state.isLoading = true;
+        state.error = null;
+      })
+      .addCase(verifyTwoFactor.fulfilled, (state, action) => {
+        state.isLoading = false;
+        state.twoFactorTempToken = null;
+        state.user = action.payload.user;
+        state.token = action.payload.token;
+        state.refreshToken = action.payload.refreshToken || null;
+        state.isAuthenticated = true;
+      })
+      .addCase(verifyTwoFactor.rejected, (state, action) => {
         state.isLoading = false;
         state.error = action.payload as string;
       });
@@ -308,5 +358,5 @@ const authSlice = createSlice({
   },
 });
 
-export const { setCredentials, updateUser, clearError } = authSlice.actions;
+export const { setCredentials, updateUser, clearError, cancelTwoFactor } = authSlice.actions;
 export default authSlice.reducer;

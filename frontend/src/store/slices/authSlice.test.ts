@@ -60,7 +60,8 @@ describe('Auth Slice - Initial State', () => {
       isLoading: false,
       error: null,
       errorCode: null,
-      verificationEmailSent: null
+      verificationEmailSent: null,
+      twoFactorTempToken: null
     });
   });
 

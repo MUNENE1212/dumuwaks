@@ -55,6 +55,8 @@ export interface User {
   bio?: string;
   status: 'active' | 'inactive' | 'suspended' | 'deleted';
   isEmailVerified?: boolean;
+  /** Admins must have this on before the admin screens open. */
+  twoFactorEnabled?: boolean;
   rating?: {
     average: number;
     count: number;
@@ -103,6 +105,8 @@ export interface AuthResponse {
   refreshToken?: string;
   user: User;
   requires2FA?: boolean;
+  /** Login only, when requires2FA: exchanged with a 6-digit code at /auth/verify-2fa. */
+  tempToken?: string;
   /** Registration only: false when the verification email could not be sent. */
   verificationEmailSent?: boolean;
 }

@@ -22,15 +22,22 @@ const GUEST_LINKS: NavItem[] = [
 ];
 
 function memberLinks(role?: string): NavItem[] {
-  const links: NavItem[] = [{ to: '/dashboard', label: 'Dashboard' }];
+  // Staff start on their own desk; the customer/technician dashboard is not theirs.
+  if (role === 'support') {
+    return [
+      { to: '/support-dashboard', label: 'Support desk' },
+      { to: '/whatsapp-desk', label: 'WhatsApp' },
+      { to: '/bookings', label: 'Bookings' },
+      { to: '/messages', label: 'Messages' },
+    ];
+  }
+  const links: NavItem[] = [{ to: role === 'admin' ? '/admin' : '/dashboard', label: role === 'admin' ? 'Admin' : 'Dashboard' }];
   if (role === 'customer' || role === 'corporate') {
     links.push({ to: '/booking-flow', label: 'Book' });
     links.push({ to: '/find-technicians', label: 'Technicians' });
   }
   links.push({ to: '/bookings', label: 'Bookings' }, { to: '/messages', label: 'Messages' });
-  if (role === 'admin') links.push({ to: '/admin', label: 'Admin' });
-  if (role === 'support') links.push({ to: '/support-dashboard', label: 'Support desk' });
-  if (role === 'admin' || role === 'support') links.push({ to: '/whatsapp-desk', label: 'WhatsApp' });
+  if (role === 'admin') links.push({ to: '/support-dashboard', label: 'Support desk' }, { to: '/whatsapp-desk', label: 'WhatsApp' });
   return links;
 }
 
