@@ -1,5 +1,6 @@
 const nodemailer = require('nodemailer');
 const templates = require('./email/templates');
+const { recordEmail } = require('./email/log');
 
 /**
  * Email Service
@@ -25,6 +26,9 @@ const TIMEOUT_MS = 10 * 1000;
 
 let transporter = null;
 let mailState = 'unknown';
+// For the admin health panel: when mail last worked, and the last failure (class and code, never text).
+let lastSuccessAt = null;
+let lastFailure = null;
 let monitor = null;
 
 function isConfigured(env = process.env) {
@@ -81,8 +85,10 @@ async function checkMail() {
   try {
     await getTransporter().verify();
     mailState = 'ok';
+    lastSuccessAt = new Date();
   } catch (error) {
     mailState = classifyMailError(error);
+    lastFailure = { state: mailState, code: error.code || 'EUNKNOWN', responseCode: error.responseCode, at: new Date(), during: 'verify' };
     console.error(`[mail] verify failed: ${mailState} (${error.code || 'EUNKNOWN'}${error.responseCode ? ` ${error.responseCode}` : ''})`);
   }
   return mailState;
@@ -90,6 +96,18 @@ async function checkMail() {
 
 function getMailState() {
   return mailState;
+}
+
+/** What the admin health panel shows about the transport. No secrets. */
+function getMailStatus(env = process.env) {
+  return {
+    state: mailState,
+    lastSuccessAt,
+    lastFailure,
+    transport: isConfigured(env)
+      ? { host: env.SMTP_HOST, port: Number(env.SMTP_PORT) || 587, from: env.EMAIL_FROM || null, fromName: env.EMAIL_FROM_NAME || 'DumuWaks' }
+      : null,
+  };
 }
 
 /** Boot check plus a check every 30 minutes. The timer never holds the process open. */
@@ -112,6 +130,8 @@ function _reset() {
   if (transporter && transporter.close) transporter.close();
   transporter = null;
   mailState = 'unknown';
+  lastSuccessAt = null;
+  lastFailure = null;
 }
 
 /**
@@ -119,6 +139,9 @@ function _reset() {
  * `text`, or `html` and `text` together (templates always produce both).
  */
 async function sendEmail(options) {
+  // meta: { kind, user, by } for the outbound log. Not part of the message.
+  const meta = options.meta || {};
+  const logBase = { kind: meta.kind, to: options.to, user: meta.user, by: meta.by, subject: options.subject };
   try {
     const from = process.env.EMAIL_FROM;
     const info = await getTransporter().sendMail({
@@ -131,13 +154,17 @@ async function sendEmail(options) {
       text: options.text,
     });
     if (mailState !== 'ok') mailState = 'ok';
+    lastSuccessAt = new Date();
+    recordEmail({ ...logBase, status: 'sent', messageId: info.messageId });
     return { success: true, messageId: info.messageId };
   } catch (error) {
     // One line, no recipient, no server text: the class of failure is what an operator needs.
     const code = error.code || 'EUNKNOWN';
     const state = classifyMailError(error);
     if (state === 'auth_failed' || state === 'unreachable' || state === 'unconfigured') mailState = state;
+    lastFailure = { state, code, responseCode: error.responseCode, at: new Date(), during: 'send' };
     console.error(`Email sending error: ${code}${error.responseCode ? ` ${error.responseCode}` : ''} (${state})`);
+    recordEmail({ ...logBase, status: 'failed', failure: state, errorCode: error.responseCode ? `${code} ${error.responseCode}` : code });
     const wrapped = new Error(`Failed to send email: ${state}`);
     wrapped.code = code;
     wrapped.mailState = state;
@@ -145,13 +172,16 @@ async function sendEmail(options) {
   }
 }
 
-const sendTemplate = (to, message) => sendEmail({ to, ...message });
+const sendTemplate = (to, message, meta) => sendEmail({ to, ...message, meta });
 
 exports.sendEmail = sendEmail;
-exports.sendVerificationEmail = (user, token) => sendTemplate(user.email, templates.verification(user, token));
-exports.sendPasswordResetEmail = (user, token) => sendTemplate(user.email, templates.passwordReset(user, token));
-exports.sendPasswordChangedEmail = (user) => sendTemplate(user.email, templates.passwordChanged(user));
-exports.sendWelcomeEmail = (user) => sendTemplate(user.email, templates.welcome(user));
+exports.sendVerificationEmail = (user, token, by) =>
+  sendTemplate(user.email, templates.verification(user, token), { kind: 'verification', user: user._id, by });
+exports.sendPasswordResetEmail = (user, token, by) =>
+  sendTemplate(user.email, templates.passwordReset(user, token), { kind: 'password_reset', user: user._id, by });
+exports.sendPasswordChangedEmail = (user) =>
+  sendTemplate(user.email, templates.passwordChanged(user), { kind: 'password_changed', user: user._id });
+exports.sendWelcomeEmail = (user) => sendTemplate(user.email, templates.welcome(user), { kind: 'welcome', user: user._id });
 
 exports.sendBookingConfirmationEmail = (booking, customer, technician) =>
   sendTemplate(
@@ -170,7 +200,8 @@ exports.sendBookingConfirmationEmail = (booking, customer, technician) =>
       ],
       cta: { href: templates.link(`/bookings/${booking._id}`), label: 'View booking' },
       why: 'You got this email because you booked a job on DumuWaks.',
-    })
+    }),
+    { kind: 'booking_confirmation', user: customer._id }
   );
 
 exports.sendNewBookingToTechnician = (booking, technician, customer) =>
@@ -191,7 +222,8 @@ exports.sendNewBookingToTechnician = (booking, technician, customer) =>
       ],
       cta: { href: templates.link(`/bookings/${booking._id}`), label: 'View job' },
       why: 'You got this email because you are a DumuWaks technician and a customer asked for you.',
-    })
+    }),
+    { kind: 'new_job', user: technician._id }
   );
 
 exports.sendPaymentReceipt = (transaction, user) =>
@@ -209,7 +241,8 @@ exports.sendPaymentReceipt = (transaction, user) =>
         ['Date', transaction.createdAt ? new Date(transaction.createdAt).toLocaleString('en-KE') : ''],
       ],
       why: 'You got this email because you paid for a job on DumuWaks.',
-    })
+    }),
+    { kind: 'payment_receipt', user: user._id }
   );
 
 exports.MAIL_STATES = MAIL_STATES;
@@ -217,6 +250,7 @@ exports.classifyMailError = classifyMailError;
 exports.transportOptions = transportOptions;
 exports.checkMail = checkMail;
 exports.getMailState = getMailState;
+exports.getMailStatus = getMailStatus;
 exports.startMailMonitor = startMailMonitor;
 exports.stopMailMonitor = stopMailMonitor;
 exports._reset = _reset;
