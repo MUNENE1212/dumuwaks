@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
-import { login, clearError } from '@/store/slices/authSlice';
+import { login, clearError, verifyTwoFactor, cancelTwoFactor, homeFor } from '@/store/slices/authSlice';
 import { Button, Input, Alert } from '@/components/ui';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
 
@@ -20,7 +20,8 @@ const Login: React.FC = () => {
   const [params] = useSearchParams();
   const justReset = params.get('reset') === '1';
   const dispatch = useAppDispatch();
-  const { isLoading, error } = useAppSelector((state) => state.auth);
+  const { isLoading, error, twoFactorTempToken } = useAppSelector((state) => state.auth);
+  const [code, setCode] = React.useState('');
 
   const {
     register,
@@ -32,10 +33,52 @@ const Login: React.FC = () => {
 
   const onSubmit = async (data: LoginFormData) => {
     const result = await dispatch(login(data));
-    if (login.fulfilled.match(result)) {
-      navigate('/dashboard');
+    if (login.fulfilled.match(result) && !result.payload.requires2FA) {
+      navigate(homeFor(result.payload.user), { replace: true });
     }
   };
+
+  const onCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!twoFactorTempToken) return;
+    const result = await dispatch(verifyTwoFactor({ tempToken: twoFactorTempToken, code }));
+    if (verifyTwoFactor.fulfilled.match(result)) navigate(homeFor(result.payload.user), { replace: true });
+  };
+
+  if (twoFactorTempToken) {
+    return (
+      <div className="flex items-start justify-center py-6 sm:py-14 bg-surface-100 px-3 sm:px-4">
+        <Card className="w-full max-w-md">
+          <CardHeader className="space-y-1 px-4 sm:px-6">
+            <CardTitle className="text-center text-2xl sm:text-3xl font-bold">Enter your code</CardTitle>
+            <CardDescription className="text-center text-sm sm:text-base">
+              Open your authenticator app and type the 6-digit code for DumuWaks.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={onCode} className="space-y-4">
+              {error && <Alert variant="error" message={error} onClose={() => dispatch(clearError())} />}
+              <Input
+                label="6-digit code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                autoFocus
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+              />
+              <Button type="submit" variant="primary" size="lg" className="w-full" isLoading={isLoading} disabled={code.length !== 6}>
+                Log in
+              </Button>
+              <button type="button" className="block w-full text-center text-sm text-ink-muted hover:text-ink" onClick={() => { setCode(''); dispatch(cancelTwoFactor()); }}>
+                Back
+              </button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="flex items-start justify-center py-6 sm:py-14 bg-surface-100 px-3 sm:px-4">

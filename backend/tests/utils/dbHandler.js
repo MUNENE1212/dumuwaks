@@ -188,6 +188,7 @@ const createTestAdmin = async (overrides = {}) => {
     role: 'admin',
     status: 'active',
     isEmailVerified: true,
+    twoFactorEnabled: true, // admins must have 2FA (middleware/auth.js)
     ...overrides
   };
 

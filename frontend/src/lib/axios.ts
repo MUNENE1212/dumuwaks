@@ -89,6 +89,11 @@ axiosInstance.interceptors.response.use(
         break;
 
       case 403: {
+        // An admin without 2FA: send them to set it up, quietly.
+        if (data?.code === 'TWO_FACTOR_REQUIRED') {
+          if (!window.location.pathname.startsWith('/setup-2fa')) window.location.href = '/setup-2fa';
+          break;
+        }
         const forbiddenMsg = extractErrorMessage(data) || 'You do not have permission to perform this action.';
         toast.error(forbiddenMsg);
         break;

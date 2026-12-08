@@ -108,6 +108,10 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
 }) => {
   const location = useLocation();
 
+  // Only screens with a working backend are listed. Escrow management,
+  // transactions, disputes, technicians, reports and statistics called
+  // /admin/* endpoints that do not exist (docs/GAPS.md P6); real escrow,
+  // payouts and disputes are on Finance.
   const navSections: NavSection[] = [
     {
       title: 'Main',
@@ -136,26 +140,6 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
           icon: Icons.Escrow,
           path: '/admin/finance',
         },
-        {
-          id: 'escrow',
-          label: 'Escrow Management',
-          icon: Icons.Escrow,
-          path: '/admin/escrow',
-          badge: pendingEscrows,
-        },
-        {
-          id: 'transactions',
-          label: 'Transactions',
-          icon: Icons.Transactions,
-          path: '/admin/transactions',
-        },
-        {
-          id: 'disputes',
-          label: 'Disputes',
-          icon: Icons.Escrow,
-          path: '/admin/disputes',
-          badge: activeDisputes,
-        },
       ],
     },
     {
@@ -166,29 +150,6 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
           label: 'Users',
           icon: Icons.Users,
           path: '/admin/users',
-        },
-        {
-          id: 'technicians',
-          label: 'Technicians',
-          icon: Icons.Technicians,
-          path: '/admin/technicians',
-        },
-      ],
-    },
-    {
-      title: 'Analytics',
-      items: [
-        {
-          id: 'reports',
-          label: 'Reports',
-          icon: Icons.Reports,
-          path: '/admin/reports',
-        },
-        {
-          id: 'statistics',
-          label: 'Statistics',
-          icon: Icons.Reports,
-          path: '/admin/statistics',
         },
       ],
     },

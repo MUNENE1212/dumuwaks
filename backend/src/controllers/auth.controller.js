@@ -6,6 +6,23 @@ const speakeasy = require('speakeasy');
 const QRCode = require('qrcode');
 const { sendVerificationEmail } = require('../services/email.service');
 const redis = require('../config/redis');
+const { encrypt, decrypt, isEncrypted } = require('../utils/encryption');
+
+/**
+ * 2FA lives in the schema's twoFactorSecret / twoFactorEnabled. Until
+ * 2026-12 this controller used a `twoFactorAuth` object the schema does not
+ * define, so Mongoose dropped it and 2FA could never be turned on. The TOTP
+ * secret is stored encrypted (AES-256, ENCRYPTION_KEY).
+ */
+const totpSecret = (user) => {
+  const s = user.twoFactorSecret;
+  if (!s) return null;
+  return isEncrypted(s) ? decrypt(s) : s;
+};
+const totpOk = (user, code) => {
+  const secret = totpSecret(user);
+  return Boolean(secret) && speakeasy.totp.verify({ secret, encoding: 'base32', token: String(code), window: 1 });
+};
 
 /**
  * Generate JWT Token
@@ -106,6 +123,7 @@ exports.register = async (req, res) => {
         profilePicture: user.profilePicture?.url || user.profilePicture,
         status: user.status,
         isEmailVerified: user.isEmailVerified,
+        twoFactorEnabled: Boolean(user.twoFactorEnabled),
         createdAt: user.createdAt,
         updatedAt: user.updatedAt
       }
@@ -190,7 +208,7 @@ exports.login = async (req, res) => {
     // that truly needs a verified address uses the requireVerified middleware.
 
     // Check if 2FA is enabled
-    if (user.twoFactorAuth?.enabled) {
+    if (user.twoFactorEnabled) {
       // Generate temp token for 2FA verification
       const tempToken = jwt.sign(
         { id: user._id, requires2FA: true },
@@ -210,7 +228,7 @@ exports.login = async (req, res) => {
     user.loginHistory.push({
       timestamp: new Date(),
       ipAddress: req.ip,
-      userAgent: req.headers['user-agent']
+      device: String(req.headers['user-agent'] || '').slice(0, 200)
     });
 
     // Keep only last 10 login records
@@ -237,6 +255,7 @@ exports.login = async (req, res) => {
         profilePicture: user.profilePicture?.url || user.profilePicture,
         status: user.status,
         isEmailVerified: user.isEmailVerified,
+        twoFactorEnabled: Boolean(user.twoFactorEnabled),
         rating: user.rating,
         createdAt: user.createdAt,
         updatedAt: user.updatedAt
@@ -280,22 +299,21 @@ exports.verify2FA = async (req, res) => {
     // Get user
     const user = await User.findById(decoded.id);
 
-    if (!user || !user.twoFactorAuth?.enabled) {
+    if (!user || !user.twoFactorEnabled) {
       return res.status(400).json({
         success: false,
         message: 'Invalid request'
       });
     }
+    if (user.status !== 'active') {
+      return res.status(403).json({
+        success: false,
+        message: `Account is ${user.status}. Please contact support.`
+      });
+    }
 
-    // Verify 2FA code
-    const verified = speakeasy.totp.verify({
-      secret: user.twoFactorAuth.secret,
-      encoding: 'base32',
-      token: code,
-      window: 2
-    });
-
-    if (!verified) {
+    if (!totpOk(user, code)) {
+      console.warn('[auth] verify-2fa: BAD_CODE');
       return res.status(401).json({
         success: false,
         message: 'Invalid 2FA code'
@@ -306,7 +324,7 @@ exports.verify2FA = async (req, res) => {
     user.loginHistory.push({
       timestamp: new Date(),
       ipAddress: req.ip,
-      userAgent: req.headers['user-agent']
+      device: String(req.headers['user-agent'] || '').slice(0, 200)
     });
 
     user.lastLogin = new Date();
@@ -328,6 +346,7 @@ exports.verify2FA = async (req, res) => {
         profilePicture: user.profilePicture?.url || user.profilePicture,
         status: user.status,
         isEmailVerified: user.isEmailVerified,
+        twoFactorEnabled: Boolean(user.twoFactorEnabled),
         rating: user.rating,
         createdAt: user.createdAt,
         updatedAt: user.updatedAt
@@ -676,37 +695,30 @@ exports.setup2FA = async (req, res) => {
   try {
     const user = await User.findById(req.user.id);
 
-    if (user.twoFactorAuth?.enabled) {
+    if (user.twoFactorEnabled) {
       return res.status(400).json({
         success: false,
         message: '2FA is already enabled'
       });
     }
 
-    // Generate secret
-    const secret = speakeasy.generateSecret({
-      name: `Dumu Waks (${user.email})`
-    });
+    const secret = speakeasy.generateSecret({ name: `DumuWaks (${user.email})`, length: 20 });
+    const qrCode = await QRCode.toDataURL(secret.otpauth_url);
 
-    // Generate QR code
-    const qrCodeUrl = await QRCode.toDataURL(secret.otpauth_url);
-
-    // Save secret (but don't enable yet)
-    user.twoFactorAuth = {
-      secret: secret.base32,
-      enabled: false
-    };
-
-    await user.save();
+    // Saved but not enabled until a code from the app proves the scan worked.
+    await User.updateOne(
+      { _id: user._id },
+      { $set: { twoFactorSecret: encrypt(secret.base32), twoFactorEnabled: false } }
+    );
 
     res.status(200).json({
       success: true,
-      message: 'Scan QR code with your authenticator app',
+      message: 'Scan the QR code with an authenticator app, then enter the 6-digit code.',
       secret: secret.base32,
-      qrCode: qrCodeUrl
+      qrCode
     });
   } catch (error) {
-    console.error('Setup 2FA error:', error);
+    console.error(`Setup 2FA error: ${error.name || 'Error'}`);
     res.status(500).json({
       success: false,
       message: 'Error setting up 2FA'
@@ -722,41 +734,32 @@ exports.setup2FA = async (req, res) => {
 exports.enable2FA = async (req, res) => {
   try {
     const { code } = req.body;
-
     const user = await User.findById(req.user.id);
 
-    if (!user.twoFactorAuth?.secret) {
+    if (!user.twoFactorSecret) {
       return res.status(400).json({
         success: false,
         message: 'Please setup 2FA first'
       });
     }
 
-    // Verify code
-    const verified = speakeasy.totp.verify({
-      secret: user.twoFactorAuth.secret,
-      encoding: 'base32',
-      token: code,
-      window: 2
-    });
-
-    if (!verified) {
+    if (!totpOk(user, code)) {
+      console.warn('[auth] enable-2fa: BAD_CODE');
       return res.status(400).json({
         success: false,
-        message: 'Invalid verification code'
+        message: 'That code did not match. Check the time on your phone and try the newest code.'
       });
     }
 
-    // Enable 2FA
-    user.twoFactorAuth.enabled = true;
-    await user.save();
+    await User.updateOne({ _id: user._id }, { $set: { twoFactorEnabled: true } });
+    console.warn('[auth] enable-2fa: ENABLED');
 
     res.status(200).json({
       success: true,
       message: '2FA enabled successfully'
     });
   } catch (error) {
-    console.error('Enable 2FA error:', error);
+    console.error(`Enable 2FA error: ${error.name || 'Error'}`);
     res.status(500).json({
       success: false,
       message: 'Error enabling 2FA'
@@ -768,23 +771,29 @@ exports.enable2FA = async (req, res) => {
  * @desc    Disable 2FA
  * @route   POST /api/v1/auth/disable-2fa
  * @access  Private
+ *
+ * An admin cannot turn 2FA off: the admin role requires it.
  */
 exports.disable2FA = async (req, res) => {
   try {
     const { code, password } = req.body;
-
     const user = await User.findById(req.user.id).select('+password');
 
-    if (!user.twoFactorAuth?.enabled) {
+    if (!user.twoFactorEnabled) {
       return res.status(400).json({
         success: false,
         message: '2FA is not enabled'
       });
     }
+    if (user.role === 'admin') {
+      return res.status(403).json({
+        success: false,
+        code: 'TWO_FACTOR_REQUIRED',
+        message: 'Admin accounts must keep 2FA on.'
+      });
+    }
 
-    // Verify password
     const isPasswordMatch = await bcrypt.compare(password, user.password);
-
     if (!isPasswordMatch) {
       return res.status(401).json({
         success: false,
@@ -792,35 +801,21 @@ exports.disable2FA = async (req, res) => {
       });
     }
 
-    // Verify 2FA code
-    const verified = speakeasy.totp.verify({
-      secret: user.twoFactorAuth.secret,
-      encoding: 'base32',
-      token: code,
-      window: 2
-    });
-
-    if (!verified) {
+    if (!totpOk(user, code)) {
       return res.status(400).json({
         success: false,
         message: 'Invalid 2FA code'
       });
     }
 
-    // Disable 2FA
-    user.twoFactorAuth = {
-      enabled: false,
-      secret: undefined
-    };
-
-    await user.save();
+    await User.updateOne({ _id: user._id }, { $set: { twoFactorEnabled: false }, $unset: { twoFactorSecret: '' } });
 
     res.status(200).json({
       success: true,
       message: '2FA disabled successfully'
     });
   } catch (error) {
-    console.error('Disable 2FA error:', error);
+    console.error(`Disable 2FA error: ${error.name || 'Error'}`);
     res.status(500).json({
       success: false,
       message: 'Error disabling 2FA'

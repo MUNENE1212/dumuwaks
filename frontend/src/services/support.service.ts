@@ -217,7 +217,7 @@ export const getTicketDetails = async (ticketId: string): Promise<TicketDetails>
  */
 export const assignTicket = async (ticketId: string, agentId: string): Promise<SupportTicket> => {
   try {
-    const response = await axios.patch(`/support/tickets/${ticketId}/assign`, {
+    const response = await axios.put(`/support/tickets/${ticketId}/assign`, {
       agentId
     });
     return response.data.data;
@@ -236,7 +236,7 @@ export const updateTicketStatus = async (
   notes?: string
 ): Promise<SupportTicket> => {
   try {
-    const response = await axios.patch(`/support/tickets/${ticketId}/status`, {
+    const response = await axios.put(`/support/tickets/${ticketId}/status`, {
       status,
       notes
     });
@@ -283,31 +283,13 @@ export const closeTicket = async (
   resolutionType: 'solved' | 'workaround' | 'duplicate' | 'cannot_reproduce' | 'wont_fix' | 'other'
 ): Promise<SupportTicket> => {
   try {
-    const response = await axios.post(`/support/tickets/${ticketId}/close`, {
+    const response = await axios.put(`/support/tickets/${ticketId}/close`, {
       summary,
       resolutionType
     });
     return response.data.data;
   } catch (error: any) {
     console.error('Error closing ticket:', error);
-    throw error;
-  }
-};
-
-/**
- * Get agent performance metrics
- */
-export const getAgentPerformance = async (
-  startDate?: string,
-  endDate?: string
-): Promise<AgentPerformance> => {
-  try {
-    const response = await axios.get('/support/performance', {
-      params: { startDate, endDate }
-    });
-    return response.data.data;
-  } catch (error: any) {
-    console.error('Error fetching agent performance:', error);
     throw error;
   }
 };
@@ -344,6 +326,5 @@ export default {
   updateTicketStatus,
   addTicketMessage,
   closeTicket,
-  getAgentPerformance,
   getCompleteDashboard
 };

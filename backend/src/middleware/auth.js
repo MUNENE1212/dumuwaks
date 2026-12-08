@@ -2,6 +2,15 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const redis = require('../config/redis');
 
+/** The only routes an admin without 2FA may use. */
+const ADMIN_2FA_SETUP_PATHS = new Set([
+  '/api/v1/auth/me',
+  '/api/v1/auth/setup-2fa',
+  '/api/v1/auth/enable-2fa',
+  '/api/v1/auth/logout',
+]);
+exports.ADMIN_2FA_SETUP_PATHS = ADMIN_2FA_SETUP_PATHS;
+
 /**
  * Protect routes - verify JWT token
  */
@@ -64,6 +73,18 @@ exports.protect = async (req, res, next) => {
         return res.status(401).json({
           success: false,
           message: 'Your password was changed. Please log in again.'
+        });
+      }
+
+      // Admins must have 2FA on. Until they do, they may only see who they
+      // are, set 2FA up, and log out; everything else answers 403 with a code
+      // the client turns into a redirect to the setup page.
+      if (req.user.role === 'admin' && !req.user.twoFactorEnabled &&
+          !ADMIN_2FA_SETUP_PATHS.has((req.originalUrl || '').split('?')[0])) {
+        return res.status(403).json({
+          success: false,
+          code: 'TWO_FACTOR_REQUIRED',
+          message: 'Set up two-factor authentication to use the admin account.'
         });
       }
 

@@ -596,6 +596,9 @@ const UserSchema = new Schema({
     }
   }],
 
+  /** Set on every successful login (it was assigned but never in the schema, so never stored). */
+  lastLogin: Date,
+
   // Audit Trail
   loginHistory: [{
     timestamp: Date,
@@ -678,6 +681,33 @@ UserSchema.virtual('reviews', {
 });
 
 // ===== MIDDLEWARE =====
+
+/**
+ * A role outside the enum must not be written by any code path. save() and
+ * create() run the enum validator; updates do not unless runValidators is
+ * set, so every update hook checks role itself. (Production held two users
+ * with role 'employee', written outside this schema.)
+ */
+const ROLES = UserSchema.path('role').enumValues;
+function guardRole(next) {
+  const update = this.getUpdate() || {};
+  const candidates = [update.role, update.$set && update.$set.role, update.$setOnInsert && update.$setOnInsert.role];
+  const bad = candidates.find((r) => r !== undefined && !ROLES.includes(r));
+  if (bad !== undefined) {
+    const err = new Error(`Invalid role '${bad}'`);
+    err.name = 'ValidationError';
+    err.errors = { role: { message: `Invalid role '${bad}'` } };
+    return next(err);
+  }
+  next();
+}
+UserSchema.pre(['updateOne', 'updateMany', 'findOneAndUpdate', 'replaceOne', 'findOneAndReplace'], guardRole);
+UserSchema.pre('insertMany', function (next, docs) {
+  const list = Array.isArray(docs) ? docs : [docs];
+  const bad = list.find((d) => d && d.role !== undefined && !ROLES.includes(d.role));
+  if (bad) return next(new Error(`Invalid role '${bad.role}'`));
+  next();
+});
 
 // Hash password before saving
 UserSchema.pre('save', async function(next) {
