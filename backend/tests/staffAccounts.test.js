@@ -4,6 +4,7 @@
  */
 
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
@@ -172,8 +173,10 @@ describe('admin 2FA and support access', () => {
     app.set('trust proxy', true);
     app.use(express.json());
     app.use('/api/v1/auth', require('../src/routes/auth.routes'));
-    app.get('/api/v1/admin/thing', protect, authorize('admin'), (req, res) => res.json({ ok: true }));
-    app.get('/api/v1/bookings/thing', protect, authorize('admin', 'support'), (req, res) => res.json({ ok: true }));
+    // Probe routes, limited like real ones so they model production routes.
+    const probeLimit = rateLimit({ windowMs: 60 * 1000, max: 1000, standardHeaders: true, legacyHeaders: false });
+    app.get('/api/v1/admin/thing', probeLimit, protect, authorize('admin'), (req, res) => res.json({ ok: true }));
+    app.get('/api/v1/bookings/thing', probeLimit, protect, authorize('admin', 'support'), (req, res) => res.json({ ok: true }));
   });
   afterAll(async () => dbHandler.closeDatabase());
   beforeEach(async () => {
