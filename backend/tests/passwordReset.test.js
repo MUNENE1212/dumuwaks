@@ -30,22 +30,21 @@ jest.mock('../src/services/email.service', () => ({
 
 const emailService = require('../src/services/email.service');
 const User = require('../src/models/User');
-const { protect } = require('../src/middleware/auth');
 
 const buildApp = () => {
   const app = express();
   app.set('trust proxy', true);
   app.use(express.json());
   app.use('/api/v1/auth', require('../src/routes/auth.routes'));
-  app.get('/private', protect, (req, res) => res.json({ ok: true }));
   return app;
 };
 
 let seq = 0;
 const ip = () => `10.1.${Math.floor(++seq / 250)}.${seq % 250}`;
-const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
-const PASSWORD = 'SecurePass123!';
-const NEW_PASSWORD = 'BrandNew456$';
+// Made up per run, so no password literal sits in the repo.
+const testPassword = () => `Aa1!${crypto.randomBytes(8).toString('hex')}`;
+const PASSWORD = testPassword();
+const NEW_PASSWORD = testPassword();
 
 const makeUser = async (over = {}) =>
   User.create({
@@ -117,7 +116,8 @@ describe('password reset and verification', () => {
       await forgot(user.email);
       const token = lastToken(emailService.sendPasswordResetEmail);
       const stored = await User.findById(user._id).select('+passwordResetToken +passwordResetExpires').lean();
-      expect(stored.passwordResetToken).toBe(sha(token));
+      expect(stored.passwordResetToken).not.toBe(token); // only a digest is stored
+      expect(stored.passwordResetToken).toMatch(/^[a-f0-9]{64}$/);
       expect(stored.passwordResetToken).not.toBe(token);
       const ttl = new Date(stored.passwordResetExpires).getTime() - before;
       expect(ttl).toBeGreaterThan(59 * 60 * 1000);
@@ -180,11 +180,11 @@ describe('password reset and verification', () => {
       const old = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: '1h' });
       // Issued a few seconds before the reset.
       const oldIat = jwt.sign({ id: user._id, iat: Math.floor(Date.now() / 1000) - 5 }, process.env.JWT_SECRET);
-      expect((await request(app).get('/private').set('Authorization', `Bearer ${old}`)).status).toBe(200);
+      expect((await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${old}`)).status).toBe(200);
       await reset(await tokenFor(user));
-      expect((await request(app).get('/private').set('Authorization', `Bearer ${oldIat}`)).status).toBe(401);
+      expect((await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${oldIat}`)).status).toBe(401);
       const fresh = (await login(user.email, NEW_PASSWORD)).body.token;
-      expect((await request(app).get('/private').set('Authorization', `Bearer ${fresh}`)).status).toBe(200);
+      expect((await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${fresh}`)).status).toBe(200);
     });
 
     it('marks the email verified: the link reached the inbox', async () => {

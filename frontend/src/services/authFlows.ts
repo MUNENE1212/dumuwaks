@@ -7,8 +7,15 @@ import axios from '@/lib/axios';
 
 export type FlowFailure = 'rate_limited' | 'network' | 'server';
 
-const failure = (error: any): FlowFailure => {
-  const status = error?.response?.status;
+/** The parts of an axios error these flows read. */
+type ApiError = {
+  response?: { status?: number; data?: { code?: string; errors?: { message?: string }[] } };
+};
+const asApiError = (error: unknown): ApiError => (error && typeof error === 'object' ? (error as ApiError) : {});
+
+const failure = (raw: unknown): FlowFailure => {
+  const error = asApiError(raw);
+  const status = error.response?.status;
   if (status === 429) return 'rate_limited';
   if (!error?.response) return 'network';
   return 'server';
@@ -31,11 +38,12 @@ export async function resetPassword(token: string, password: string): Promise<Re
   try {
     await axios.post(`/auth/reset-password/${encodeURIComponent(token)}`, { password });
     return { ok: true };
-  } catch (error: any) {
-    const data = error?.response?.data;
+  } catch (raw) {
+    const error = asApiError(raw);
+    const data = error.response?.data;
     if (data?.code === 'TOKEN_EXPIRED' || data?.code === 'TOKEN_INVALID') return { ok: false, reason: data.code };
-    if (error?.response?.status === 400) return { ok: false, reason: 'WEAK_PASSWORD', message: data?.errors?.[0]?.message };
-    return { ok: false, reason: failure(error) };
+    if (error.response?.status === 400) return { ok: false, reason: 'WEAK_PASSWORD', message: data?.errors?.[0]?.message };
+    return { ok: false, reason: failure(raw) };
   }
 }
 
@@ -45,10 +53,10 @@ export async function verifyEmailToken(token: string): Promise<{ code: VerifyCod
   try {
     const res = await axios.get(`/auth/verify-email/${encodeURIComponent(token)}`);
     return { code: (res.data?.code as VerifyCode) || 'VERIFIED' };
-  } catch (error: any) {
-    const code = error?.response?.data?.code;
+  } catch (raw) {
+    const code = asApiError(raw).response?.data?.code;
     if (code === 'TOKEN_EXPIRED' || code === 'TOKEN_INVALID') return { code };
-    return { code: null, reason: failure(error) };
+    return { code: null, reason: failure(raw) };
   }
 }
 
