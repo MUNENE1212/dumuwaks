@@ -497,14 +497,7 @@ exports.forgotPassword = async (req, res) => {
 exports.resetPassword = async (req, res) => {
   try {
     const { resetToken } = req.params;
-    const { password } = req.body;
-
-    if (!password) {
-      return res.status(400).json({
-        success: false,
-        message: 'Please provide a new password'
-      });
-    }
+    const { password } = req.body; // validated by the route (auth.routes.js)
 
     const user = await User.findOne({ passwordResetToken: hashToken(resetToken) });
 
