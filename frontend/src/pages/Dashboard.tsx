@@ -159,7 +159,7 @@ const Dashboard: React.FC = () => {
             <Loading size="md" text="Loading stats..." />
           </div>
         ) : (
-          <div className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1 snap-x snap-mandatory scrollbar-none sm:grid sm:grid-cols-4 sm:overflow-visible sm:pb-0">
+          <div tabIndex={0} role="region" aria-label="Your numbers" className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1 snap-x snap-mandatory scrollbar-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-lumen sm:grid sm:grid-cols-4 sm:overflow-visible sm:pb-0">
             {displayStats.map((stat, i) => {
               const Icon = stat.icon;
               return (
@@ -187,7 +187,7 @@ const Dashboard: React.FC = () => {
                     <p className="text-2xl font-bold text-bone">{stat.value}</p>
                     <p className="text-xs text-steel mt-0.5">{stat.name}</p>
                     <p className={`text-xs mt-1 ${
-                      stat.trend === 'positive' ? 'text-emerald-400' : 'text-steel/60'
+                      stat.trend === 'positive' ? 'text-emerald-400' : 'text-ink-muted'
                     }`}>
                       {stat.subtext}
                     </p>
@@ -270,7 +270,7 @@ const Dashboard: React.FC = () => {
                 <div className="text-center py-8">
                   <Clock className="mx-auto mb-2 h-8 w-8 text-steel/30" />
                   <p className="text-sm text-steel">No recent activity</p>
-                  <p className="text-xs text-steel/60 mt-1">Your activity will show up here</p>
+                  <p className="text-xs text-ink-muted mt-1">Your activity will show up here</p>
                 </div>
               ) : (
                 <div className="space-y-3">

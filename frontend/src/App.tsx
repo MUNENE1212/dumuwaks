@@ -14,7 +14,6 @@ import FindTechnicians from './pages/FindTechnicians';
 import TechnicianProfile from './pages/TechnicianProfile';
 import UserProfile from './pages/UserProfile';
 import MyBookings from './pages/MyBookings';
-import CreateBooking from './pages/CreateBooking';
 import CreateBookingFlow from './pages/CreateBookingFlow';
 import BookingDetail from './pages/BookingDetail';
 import MatchingPreferences from './pages/MatchingPreferences';
@@ -26,7 +25,6 @@ import PostDetail from './pages/PostDetail';
 import SavedPosts from './pages/SavedPosts';
 import About from './pages/About';
 import Careers from './pages/Careers';
-import Donate from './pages/Donate';
 import HowItWorks from './pages/HowItWorks';
 import FAQ from './pages/FAQ';
 import Terms from './pages/Terms';
@@ -46,6 +44,7 @@ import { AIDiagnosticBot } from './components/bot/AIDiagnosticBot';
 import { useAppSelector } from './store/hooks';
 import { homeFor } from './store/slices/authSlice';
 import SetupTwoFactor from './pages/SetupTwoFactor';
+import ToBookingFlow from './components/booking/ToBookingFlow';
 import { useSocket } from './hooks/useSocket';
 import { ThemeProvider } from './contexts/ThemeContext';
 import ScrollToTop from './components/common/ScrollToTop';
@@ -115,7 +114,7 @@ const App: React.FC = () => {
             {/* Public Pages (no login required) */}
             <Route path="about" element={<About />} />
             <Route path="careers" element={<Careers />} />
-            <Route path="donate" element={<Donate />} />
+            {/* /donate removed: it published payment details nobody could verify (GAPS P13). */}
             <Route path="how-it-works" element={<HowItWorks />} />
             <Route path="faq" element={<FAQ />} />
             <Route path="terms" element={<Terms />} />
@@ -131,12 +130,10 @@ const App: React.FC = () => {
               <Route path="find-technicians" element={<FindTechnicians />} />
               <Route path="technicians/:id" element={<TechnicianProfile />} />
               <Route path="profile/:id" element={<UserProfile />} />
-              {/* Unified booking flow - primary route */}
+              {/* One booking route. The old ones redirect and keep their state and query. */}
               <Route path="booking-flow" element={<FeatureErrorBoundary name="Booking"><CreateBookingFlow /></FeatureErrorBoundary>} />
-              {/* Legacy route - redirects to new flow while preserving state */}
-              <Route path="booking/create" element={<CreateBooking />} />
-              {/* Book route alias - redirects to unified flow */}
-              <Route path="book" element={<Navigate to="/booking-flow" replace />} />
+              <Route path="booking/create" element={<ToBookingFlow />} />
+              <Route path="book" element={<ToBookingFlow />} />
               <Route path="bookings/:id" element={<FeatureErrorBoundary name="Booking Details"><BookingDetail /></FeatureErrorBoundary>} />
               <Route path="bookings" element={<MyBookings />} />
               <Route path="messages" element={<FeatureErrorBoundary name="Messages"><Messages /></FeatureErrorBoundary>} />

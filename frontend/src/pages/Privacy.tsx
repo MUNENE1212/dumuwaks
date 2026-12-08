@@ -82,7 +82,7 @@ const Privacy = () => {
               <p>
                 For privacy-related questions or requests under the Kenyan Data Protection Act:
                 <br />
-                Email: privacy@dumuwaks.co.ke
+                Email: support@dumuwaks.co.ke
                 <br />
                 WhatsApp: +254 799 954 672
                 <br />

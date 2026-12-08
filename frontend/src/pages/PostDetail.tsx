@@ -309,9 +309,11 @@ const PostDetail = () => {
               </button>
 
               <button
+                type="button"
+                onClick={() => document.getElementById('post-comment-input')?.focus()}
                 className="flex items-center space-x-2 px-4 py-2 rounded-lg text-ink-muted hover:bg-surface-300 transition-colors"
               >
-                <MessageCircle className="h-5 w-5" />
+                <MessageCircle className="h-5 w-5" aria-hidden="true" />
                 <span className="font-medium">Comment</span>
               </button>
 
@@ -351,6 +353,8 @@ const PostDetail = () => {
                   <MentionTextarea
                     value={commentText}
                     onChange={setCommentText}
+                    id="post-comment-input"
+                    aria-label="Write a comment"
                     placeholder="Write a comment..."
                     className="w-full px-3 py-2 border border-line-strong rounded-lg focus:ring-2 focus:ring-blue-500 bg-surface-300 text-ink"
                     maxLength={500}
@@ -394,7 +398,6 @@ const PostDetail = () => {
                         </div>
                         <div className="flex items-center space-x-4 mt-2 text-sm text-ink-muted">
                           <span>{timeAgo(comment.createdAt)}</span>
-                          <button className="hover:text-blue-400">Like</button>
                           <span>{comment.likesCount} likes</span>
                         </div>
                       </div>

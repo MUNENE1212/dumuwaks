@@ -224,21 +224,7 @@ export const fetchBooking = createAsyncThunk(
   }
 );
 
-export const updateBookingStatus = createAsyncThunk(
-  'bookings/updateStatus',
-  async (data: UpdateBookingStatusData, { rejectWithValue }) => {
-    try {
-      const { bookingId, ...updateData } = data;
-      const response = await axios.put(`/bookings/${bookingId}/status`, updateData);
-      toast.success(response.data.message || 'Booking updated successfully');
-      return response.data;
-    } catch (error: any) {
-      const message = error.response?.data?.message || 'Failed to update booking';
-      toast.error(message);
-      return rejectWithValue(message);
-    }
-  }
-);
+// updateBookingStatus removed: it called PUT /bookings/:id/status, which does not exist, and nothing used it (GAPS P7).
 
 export const fetchBookingStats = createAsyncThunk(
   'bookings/fetchStats',
@@ -772,30 +758,6 @@ const bookingSlice = createSlice({
       })
       .addCase(fetchBooking.rejected, (state, action) => {
         state.isLoading = false;
-        state.error = action.payload as string;
-      });
-
-    // Update booking status
-    builder
-      .addCase(updateBookingStatus.pending, (state) => {
-        state.isUpdating = true;
-        state.error = null;
-      })
-      .addCase(updateBookingStatus.fulfilled, (state, action) => {
-        state.isUpdating = false;
-        const updatedBooking = action.payload.booking;
-        // Update in bookings list
-        const index = state.bookings.findIndex((b) => b._id === updatedBooking._id);
-        if (index !== -1) {
-          state.bookings[index] = updatedBooking;
-        }
-        // Update current booking
-        if (state.currentBooking && state.currentBooking._id === updatedBooking._id) {
-          state.currentBooking = updatedBooking;
-        }
-      })
-      .addCase(updateBookingStatus.rejected, (state, action) => {
-        state.isUpdating = false;
         state.error = action.payload as string;
       });
 

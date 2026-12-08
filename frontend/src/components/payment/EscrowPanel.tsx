@@ -5,6 +5,7 @@ import { Check, Loader2, Lock, ShieldCheck } from 'lucide-react';
 import { useAppSelector } from '@/store/hooks';
 import socketService from '@/services/socket';
 import paymentsService, { EscrowView } from '@/services/payments.service';
+import { whatsappLink, WHATSAPP_INTENTS } from '@/config/brand';
 import { getErrorMessage } from '@/lib/errorUtils';
 
 /**
@@ -301,7 +302,16 @@ const EscrowPanel: React.FC<Props> = ({ bookingId, role, onChange }) => {
       {/* Payments not switched on yet (IntaSend keys pending) */}
       {unpaid && role === 'customer' && !ready && (
         <p className="border-b border-line p-5 text-body-sm text-warn-ink">
-          M-Pesa payments are being switched on. You'll be able to pay here shortly — we'll message you on WhatsApp.
+          M-Pesa payments are not switched on yet, so this booking cannot be paid here today.{' '}
+          <a
+            href={whatsappLink(WHATSAPP_INTENTS.help)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium underline underline-offset-2"
+          >
+            WhatsApp us
+          </a>{' '}
+          and a person will arrange it with you.
         </p>
       )}
 

@@ -156,10 +156,11 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({ onSearch, isSearching = f
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
         {/* Service Category */}
         <div>
-          <label className="mb-2 block text-sm font-medium text-ink-muted">
+          <label htmlFor="sf-serviceCategory" className="mb-2 block text-sm font-medium text-ink-muted">
             What service do you need? *
           </label>
           <select
+            id="sf-serviceCategory"
             {...register('serviceCategory')}
             className="w-full rounded-lg border border-line-strong px-3 sm:px-4 py-2.5 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-opacity-20 text-ink bg-surface-300 text-sm"
           >
@@ -177,13 +178,14 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({ onSearch, isSearching = f
 
         {/* Location */}
         <div>
-          <label className="mb-2 block text-sm font-medium text-ink-muted">
+          <label htmlFor="sf-address" className="mb-2 block text-sm font-medium text-ink-muted">
             <MapPin className="mr-1 inline h-4 w-4" />
             Location *
           </label>
           <div className="space-y-2">
             <div className="flex flex-col sm:flex-row gap-2">
               <input
+            id="sf-address"
                 type="text"
                 {...register('address', {
                   onChange: () => setUseCurrentLocation(false),
@@ -266,13 +268,14 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({ onSearch, isSearching = f
 
         {/* Budget */}
         <div>
-          <label className="mb-2 block text-sm font-medium text-ink-muted">
+          <label htmlFor="sf-budget" className="mb-2 block text-sm font-medium text-ink-muted">
             <DollarSign className="mr-1 inline h-4 w-4" />
             Budget (Optional)
           </label>
           <div className="relative">
             <span className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 text-ink-muted text-sm">KES</span>
             <input
+            id="sf-budget"
               type="number"
               {...register('budget')}
               placeholder="0"
@@ -288,11 +291,12 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({ onSearch, isSearching = f
 
         {/* Preferred Date */}
         <div>
-          <label className="mb-2 block text-sm font-medium text-ink-muted">
+          <label htmlFor="sf-preferredDate" className="mb-2 block text-sm font-medium text-ink-muted">
             <Calendar className="mr-1 inline h-4 w-4" />
             Preferred Date (Optional)
           </label>
           <input
+            id="sf-preferredDate"
             type="date"
             {...register('preferredDate')}
             min={new Date().toISOString().split('T')[0]}
@@ -302,10 +306,11 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({ onSearch, isSearching = f
 
         {/* Description */}
         <div>
-          <label className="mb-2 block text-sm font-medium text-ink-muted">
+          <label htmlFor="sf-description" className="mb-2 block text-sm font-medium text-ink-muted">
             Description (Optional)
           </label>
           <textarea
+            id="sf-description"
             {...register('description')}
             placeholder="Describe the work you need done..."
             rows={3}

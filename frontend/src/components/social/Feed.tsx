@@ -47,6 +47,8 @@ const Feed: React.FC = () => {
               <button
                 key={filter.value}
                 onClick={() => handleFilterChange(filter.value as FeedFilter)}
+                aria-label={filter.label}
+                aria-pressed={activeFilter === filter.value}
                 className={cn(
                   'flex flex-1 items-center justify-center space-x-2 whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-medium transition-all',
                   activeFilter === filter.value
@@ -54,7 +56,7 @@ const Feed: React.FC = () => {
                     : 'text-ink-muted hover:bg-surface-100'
                 )}
               >
-                <Icon className={cn('h-4 w-4', activeFilter === filter.value && filter.color)} />
+                <Icon className={cn('h-4 w-4', activeFilter === filter.value && filter.color)} aria-hidden="true" />
                 <span className="hidden sm:inline">{filter.label}</span>
               </button>
             );

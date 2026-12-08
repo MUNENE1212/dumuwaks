@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Droplets, Zap, Hammer, BrickWall, Paintbrush, AirVent, Flame, Wrench, Check } from 'lucide-react';
 import { BrandMark } from '@/components/brand/BrandMark';
 import { WhatsAppGlyph } from '@/components/common/WhatsAppButton';
+import ToolsBackdrop from '@/components/art/ToolsBackdrop';
 import { whatsappLink, WHATSAPP_INTENTS } from '@/config/brand';
 
 /* Categories mirror Booking.serviceCategory in the backend model. */
@@ -74,10 +75,13 @@ const EXAMPLE_TIMELINE = [
 const Section: React.FC<{
   id?: string;
   className?: string;
+  /** Decorative layer drawn behind the content (e.g. the tools backdrop). */
+  backdrop?: React.ReactNode;
   children: React.ReactNode;
-}> = ({ id, className = '', children }) => (
-  <section id={id} className={`px-4 sm:px-6 ${className}`}>
-    <div className="mx-auto max-w-[1200px]">{children}</div>
+}> = ({ id, className = '', backdrop, children }) => (
+  <section id={id} className={`px-4 sm:px-6 ${backdrop ? 'relative overflow-hidden' : ''} ${className}`}>
+    {backdrop}
+    <div className={`mx-auto max-w-[1200px] ${backdrop ? 'relative' : ''}`}>{children}</div>
   </section>
 );
 
@@ -87,7 +91,7 @@ const Home: React.FC = () => {
       {/* ------------------------------------------------------------
           1 · Promise
           ------------------------------------------------------------ */}
-      <Section className="border-b border-line bg-surface-000 py-14 sm:py-20 lg:py-24">
+      <Section className="border-b border-line bg-surface-000 py-14 sm:py-20 lg:py-24" backdrop={<ToolsBackdrop drift opacity={0.06} />}>
         <div className="grid items-center gap-12 lg:grid-cols-[1.15fr_1fr]">
           <div>
             <p className="eyebrow">Repairs · Kenya</p>

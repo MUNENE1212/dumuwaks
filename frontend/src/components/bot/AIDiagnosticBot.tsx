@@ -180,13 +180,13 @@ export const AIDiagnosticBot: React.FC = () => {
 
         // Navigate to booking confirmation after a delay
         setTimeout(() => {
-          navigate('/booking/create', { state: { prefilledData: bookingData } });
+          navigate('/booking-flow', { state: { prefilledData: bookingData } });
         }, 2500);
 
         return {
           id: Date.now().toString(),
           role: 'bot',
-          content: `✅ **Perfect!** Here's your booking summary:\n\n**Service:** ${bookingData.service}\n**Issue:** ${bookingData.problem}\n**When:** ${bookingData.date} at ${bookingData.time}\n**Where:** ${userInput}\n\n🚀 I'm taking you to the confirmation page now...`,
+          content: `✅ **Perfect!** Here's your booking summary:\n\n**Service:** ${bookingData.service}\n**Issue:** ${bookingData.problem}\n**When:** ${bookingData.date} at ${bookingData.time}\n**Where:** ${userInput}\n\n🚀 I'm taking you to the booking form now. Pick the service there and use the summary above for the description.`,
           timestamp: new Date()
         };
       }

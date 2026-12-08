@@ -140,7 +140,7 @@ const Navbar: React.FC = () => {
           ) : (
             <>
               <Link to="/login" className="btn btn-ghost btn-sm">
-                Sign in
+                Log in
               </Link>
               <Link to="/register" className="btn btn-primary btn-sm">
                 Book a technician
@@ -191,7 +191,7 @@ const Navbar: React.FC = () => {
             ) : (
               <div className="grid grid-cols-2 gap-3 py-4">
                 <Link to="/login" className="btn btn-outline">
-                  Sign in
+                  Log in
                 </Link>
                 <Link to="/register" className="btn btn-primary">
                   Book

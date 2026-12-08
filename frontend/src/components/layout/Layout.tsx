@@ -8,6 +8,8 @@ import WhatsAppButton from '../common/WhatsAppButton';
 
 // Pages that own their full-bleed layout (sections run edge to edge).
 const FULL_BLEED = new Set(['/', '/whatsapp-support']);
+// Auth screens carry their own inline WhatsApp help; the float would cover the form on a phone.
+const AUTH_SCREEN = /^\/(login|register|forgot-password|reset-password|verify-email)(\/|$)/;
 
 const Layout: React.FC = () => {
   const { isAuthenticated } = useAppSelector((state) => state.auth);
@@ -36,7 +38,7 @@ const Layout: React.FC = () => {
         <Footer />
       </div>
       {isAuthenticated && <BottomNavigation />}
-      {!isAuthenticated && <WhatsAppButton />}
+      {!isAuthenticated && !AUTH_SCREEN.test(location.pathname) && <WhatsAppButton />}
     </div>
   );
 };

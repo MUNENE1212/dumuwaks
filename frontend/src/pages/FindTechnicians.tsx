@@ -76,7 +76,7 @@ const FindTechnicians: React.FC = () => {
       const match = matches.find((m) => m._id === selectedMatchId);
       if (match) {
         // Navigate to booking page with match data
-        navigate(`/booking/create`, {
+        navigate('/booking-flow', {
           state: {
             matchId: selectedMatchId,
             technician: match.technician,
