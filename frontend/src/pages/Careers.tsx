@@ -81,7 +81,7 @@ const Careers = () => {
       <div className=" bg-primary-600 text-on-lumen py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <h1 className="text-4xl md:text-5xl font-bold mb-4">Join the Dumuwaks Team</h1>
-          <p className="text-xl text-primary-100 max-w-3xl mx-auto mb-8">
+          <p className="text-xl text-ink-muted max-w-3xl mx-auto mb-8">
             Help us build the future of professional maintenance and repair services in Kenya. We welcome
             developers, designers, and contributors of all skill levels.
           </p>
@@ -96,7 +96,7 @@ const Careers = () => {
               <span>View on GitHub</span>
             </a>
             <a
-              href="mailto:careers@dumuwaks.co.ke?subject=I want to join Dumuwaks"
+              href="mailto:join@dumuwaks.co.ke?subject=I want to join Dumuwaks"
               className="bg-primary-700 text-on-lumen px-8 py-3 rounded-lg font-semibold hover:bg-primary-600 transition-colors border-2 border-line inline-flex items-center justify-center space-x-2"
             >
               <Mail className="h-5 w-5" />
@@ -201,7 +201,7 @@ const Careers = () => {
                   </div>
                 </div>
                 <Button
-                  onClick={() => window.location.href = 'mailto:careers@dumuwaks.co.ke?subject=Application: ' + position.title}
+                  onClick={() => window.location.href = 'mailto:join@dumuwaks.co.ke?subject=Application: ' + position.title}
                   className="mt-4 md:mt-0"
                 >
                   Apply Now
@@ -235,7 +235,7 @@ const Careers = () => {
             <h2 className="text-3xl font-bold text-ink mb-4">
               Ready to Contribute?
             </h2>
-            <p className="text-primary-100 max-w-2xl mx-auto">
+            <p className="text-ink-muted max-w-2xl mx-auto">
               Follow these simple steps to get started with contributing to Dumuwaks
             </p>
           </div>
@@ -269,7 +269,7 @@ const Careers = () => {
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <a
-              href="mailto:careers@dumuwaks.co.ke"
+              href="mailto:join@dumuwaks.co.ke"
               className="inline-flex items-center justify-center space-x-2 bg-primary-600 text-on-lumen px-6 py-3 rounded-lg hover:bg-primary-700 transition-colors"
             >
               <Mail className="h-5 w-5" />

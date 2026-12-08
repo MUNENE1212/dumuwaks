@@ -22,6 +22,7 @@ import Textarea from '@/components/ui/Textarea';
 import Loading from '@/components/ui/Loading';
 import CustomerTicketModal from '@/components/support/CustomerTicketModal';
 import { cn } from '@/lib/utils';
+import { BRAND, whatsappLink, WHATSAPP_INTENTS } from '@/config/brand';
 import axios from '@/lib/axios';
 import toast from 'react-hot-toast';
 import { format } from 'date-fns';
@@ -273,25 +274,34 @@ const Support: React.FC = () => {
 
       {/* Quick Contact */}
       <div className="mb-8 grid gap-4 md:grid-cols-3">
-        <button className="flex items-center space-x-4 rounded-lg border border-line bg-surface-200 p-4 shadow-sm transition-shadow hover:shadow-md">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary-100">
-            <Phone className="h-6 w-6 text-primary-600" />
+        {/* Real lines from config/brand.ts (this block showed a placeholder number and another product's address). */}
+        <a
+          href={whatsappLink(WHATSAPP_INTENTS.help)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center space-x-4 rounded-sm border border-line bg-surface-200 p-4 transition-colors hover:border-line-strong"
+        >
+          <div className="flex h-12 w-12 items-center justify-center rounded-sm bg-surface-300">
+            <Phone className="h-6 w-6 text-lumen-ink" aria-hidden="true" />
           </div>
           <div className="text-left">
-            <h3 className="font-semibold text-ink">Call Us</h3>
-            <p className="text-sm text-ink-muted">+254 700 000 000</p>
+            <h3 className="font-semibold text-ink">WhatsApp or call</h3>
+            <p className="font-mono text-sm text-ink-muted">0799 954 672</p>
           </div>
-        </button>
+        </a>
 
-        <button className="flex items-center space-x-4 rounded-lg border border-line bg-surface-200 p-4 shadow-sm transition-shadow hover:shadow-md">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-green-100">
-            <Mail className="h-6 w-6 text-green-600" />
+        <a
+          href={`mailto:${BRAND.email}`}
+          className="flex items-center space-x-4 rounded-sm border border-line bg-surface-200 p-4 transition-colors hover:border-line-strong"
+        >
+          <div className="flex h-12 w-12 items-center justify-center rounded-sm bg-surface-300">
+            <Mail className="h-6 w-6 text-lumen-ink" aria-hidden="true" />
           </div>
           <div className="text-left">
-            <h3 className="font-semibold text-ink">Email Us</h3>
-            <p className="text-sm text-ink-muted">support@handylink.com</p>
+            <h3 className="font-semibold text-ink">Email us</h3>
+            <p className="text-sm text-ink-muted">{BRAND.email}</p>
           </div>
-        </button>
+        </a>
 
         <button
           onClick={() => setShowNewTicket(true)}
@@ -371,6 +381,7 @@ const Support: React.FC = () => {
             <div className="flex items-center space-x-2">
               <Filter className="h-4 w-4 text-ink-muted" />
               <Select
+                aria-label="Filter tickets by status"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
               >

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
 import AuthHelp from './AuthHelp';
+import ToolsBackdrop from '@/components/art/ToolsBackdrop';
 
 interface AuthShellProps {
   title: string;
@@ -12,7 +13,8 @@ interface AuthShellProps {
 
 /** The frame every auth screen shares: one centred card and a way to reach a person. */
 const AuthShell: React.FC<AuthShellProps> = ({ title, description, children, noHelp }) => (
-  <div className="relative flex items-start justify-center bg-surface-100 px-3 py-6 sm:px-4 sm:py-14">
+  <div className="relative flex items-start justify-center overflow-hidden bg-surface-100 px-3 py-6 sm:px-4 sm:py-14">
+    <ToolsBackdrop />
     <div className="relative w-full max-w-md">
       <Card className="w-full">
         <CardHeader className="space-y-1 px-4 sm:px-6">

@@ -6,6 +6,8 @@ import Loading from '@/components/ui/Loading';
 import Alert from '@/components/ui/Alert';
 import { Filter, Search, Calendar, Package } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Link } from 'react-router-dom';
+import ToolsBackdrop from '@/components/art/ToolsBackdrop';
 
 const MyBookings: React.FC = () => {
   const dispatch = useAppDispatch();
@@ -42,6 +44,8 @@ const MyBookings: React.FC = () => {
     );
   });
 
+  const brandNew = !isLoading && !error && bookings.length === 0 && activeFilter === 'all' && !searchQuery;
+
   return (
     <div className="mx-auto max-w-7xl">
       {/* Header */}
@@ -66,6 +70,9 @@ const MyBookings: React.FC = () => {
         </div>
       )}
 
+      {/* A first-time visitor sees one clear next step, not four zeros and empty filters. */}
+      {!brandNew && (
+        <>
       {/* Filters & Search */}
       <div className="mb-6 space-y-4">
         {/* Search Bar */}
@@ -165,26 +172,42 @@ const MyBookings: React.FC = () => {
         </div>
       </div>
 
+        </>
+      )}
+
       {/* Bookings List */}
       {isLoading ? (
         <div className="flex min-h-[400px] items-center justify-center">
           <Loading size="lg" text="Loading bookings..." />
         </div>
       ) : filteredBookings.length === 0 ? (
-        <div className="rounded-lg border border-line bg-surface-200 p-12 text-center shadow-sm">
-          <Package className="mx-auto h-16 w-16 text-ink-muted" />
+        <div className="relative overflow-hidden rounded-lg border border-line bg-surface-200 p-12 text-center shadow-sm">
+          {brandNew && <ToolsBackdrop />}
+          <div className="relative">
+          <Package className="mx-auto h-16 w-16 text-ink-muted" aria-hidden="true" />
           <h3 className="mt-4 text-lg font-semibold text-ink">
-            No bookings found
+            {brandNew ? 'No bookings yet' : 'No bookings found'}
           </h3>
           <p className="mt-2 text-sm text-ink-muted">
             {activeFilter !== 'all'
               ? `No ${activeFilter} bookings at the moment.`
               : searchQuery
               ? 'No bookings match your search criteria.'
-              : user?.role === 'customer'
-              ? 'Start by finding a technician and creating your first booking.'
-              : 'You have no bookings yet. Customers will find you through our AI matching system.'}
+              : user?.role === 'support' || user?.role === 'admin'
+              ? 'No bookings on the platform match this view.'
+              : user?.role === 'technician'
+              ? 'Customers near you can book you once your profile is complete and you are marked available.'
+              : 'Tell us the job and the area, and we will show you technicians who do it.'}
           </p>
+          {brandNew && (user?.role === 'customer' || user?.role === 'technician') && (
+            <Link
+              to={user?.role === 'technician' ? '/settings' : '/booking-flow'}
+              className="btn btn-primary btn-lg mt-6 inline-flex"
+            >
+              {user?.role === 'technician' ? 'Complete my profile' : 'Book a technician'}
+            </Link>
+          )}
+          </div>
         </div>
       ) : (
         <div className="space-y-4">

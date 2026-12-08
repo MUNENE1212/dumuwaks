@@ -220,11 +220,7 @@ const PostCard: React.FC<PostCardProps> = ({ post }) => {
                       <span>Delete Post</span>
                     </button>
                   </>
-                ) : (
-                  <button className="flex w-full items-center gap-2 px-4 py-2 text-sm text-ink-muted hover:bg-surface-100 transition-colors">
-                    <span>Report Post</span>
-                  </button>
-                )}
+                ) : null /* "Report Post" did nothing; it returns with a report endpoint. */}
               </motion.div>
             )}
           </AnimatePresence>

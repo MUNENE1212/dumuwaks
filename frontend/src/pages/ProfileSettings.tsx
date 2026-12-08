@@ -694,6 +694,9 @@ const ProfileSettings: React.FC = () => {
                   type="button"
                   onClick={handleAvailabilityToggle}
                   disabled={isLoading}
+                  role="switch"
+                  aria-checked={isAvailable}
+                  aria-label="Available for new jobs"
                   className={cn(
                     'relative inline-flex h-8 w-14 items-center rounded-full transition-colors',
                     isAvailable ? 'bg-success' : 'bg-steel/30'

@@ -215,8 +215,14 @@ const SupportDashboard: React.FC = () => {
             <CardHeader>
               <div className="flex items-center justify-between">
                 <CardTitle>Support Tickets</CardTitle>
-                <button className="p-2 hover:bg-surface-200 rounded-lg transition-colors">
-                  <RefreshCw className="h-4 w-4 text-ink-muted" />
+                {/* Was a button with no handler: it now reloads the tickets. */}
+                <button
+                  type="button"
+                  onClick={handleTicketUpdate}
+                  aria-label="Refresh tickets"
+                  className="p-2 hover:bg-surface-200 rounded-lg transition-colors"
+                >
+                  <RefreshCw className="h-4 w-4 text-ink-muted" aria-hidden="true" />
                 </button>
               </div>
 
@@ -382,17 +388,14 @@ const SupportDashboard: React.FC = () => {
                   <Phone className="h-4 w-4" />
                   WhatsApp Onboarding
                 </button>
-                <button className="w-full px-3 py-2 text-sm bg-cyan-600 text-on-lumen rounded-lg hover:bg-cyan-700 transition-colors">
-                  View All Tickets
-                </button>
-                <button className="w-full px-3 py-2 text-sm bg-surface-200 text-ink rounded-lg hover:bg-surface-300 transition-colors">
-                  Knowledge Base
-                </button>
-                <button className="w-full px-3 py-2 text-sm bg-surface-200 text-ink rounded-lg hover:bg-surface-300 transition-colors">
-                  View Reports
-                </button>
-                <button className="w-full px-3 py-2 text-sm bg-surface-200 text-ink rounded-lg hover:bg-surface-300 transition-colors">
-                  Set Status
+                {/* Knowledge Base, View Reports and Set Status had no handler and no
+                    backend behind them; they are gone until they exist (GAPS P5). */}
+                <button
+                  type="button"
+                  onClick={() => setFilter('all')}
+                  className="w-full px-3 py-2 text-sm bg-surface-200 text-ink rounded-lg hover:bg-surface-300 transition-colors"
+                >
+                  View all tickets
                 </button>
               </div>
             </CardContent>

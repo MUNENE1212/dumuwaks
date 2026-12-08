@@ -97,7 +97,7 @@ const HowItWorks = () => {
       <div className="border-b border-line bg-surface-000 py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <h1 className="text-4xl md:text-5xl font-bold mb-4">How Dumuwaks Works</h1>
-          <p className="text-xl text-primary-100 max-w-3xl mx-auto">
+          <p className="text-xl text-ink-muted max-w-3xl mx-auto">
             Get professional maintenance and repair services in 6 simple steps. Your payment is held until you confirm the work is done.
           </p>
         </div>
@@ -219,7 +219,7 @@ const HowItWorks = () => {
             <h2 className="text-3xl font-bold text-ink mb-4">
               Transparent Pricing
             </h2>
-            <p className="text-primary-100 max-w-2xl mx-auto">
+            <p className="text-ink-muted max-w-2xl mx-auto">
               Know exactly what you're paying for. No hidden fees.
             </p>
           </div>

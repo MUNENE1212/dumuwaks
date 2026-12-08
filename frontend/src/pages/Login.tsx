@@ -5,12 +5,15 @@ import { z } from 'zod';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { login, clearError, verifyTwoFactor, cancelTwoFactor, homeFor } from '@/store/slices/authSlice';
-import { Button, Input, Alert } from '@/components/ui';
+import { Button, Input, Alert, PasswordInput } from '@/components/ui';
+import AuthHelp from '@/components/auth/AuthHelp';
+import ToolsBackdrop from '@/components/art/ToolsBackdrop';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
 
 const loginSchema = z.object({
   email: z.string().email('Invalid email address'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
+  // Only "required" here: the rules belong to choosing a password, not to typing one.
+  password: z.string().min(1, 'Enter your password'),
 });
 
 type LoginFormData = z.infer<typeof loginSchema>;
@@ -81,12 +84,13 @@ const Login: React.FC = () => {
   }
 
   return (
-    <div className="flex items-start justify-center py-6 sm:py-14 bg-surface-100 px-3 sm:px-4">
-      <Card className="w-full max-w-md">
+    <div className="relative flex items-start justify-center overflow-hidden py-6 sm:py-14 bg-surface-100 px-3 sm:px-4">
+      <ToolsBackdrop />
+      <Card className="relative w-full max-w-md">
         <CardHeader className="space-y-1 px-4 sm:px-6">
-          <CardTitle className="text-center text-2xl sm:text-3xl font-bold">Welcome Back</CardTitle>
+          <CardTitle className="text-center text-2xl sm:text-3xl font-bold">Log in</CardTitle>
           <CardDescription className="text-center text-sm sm:text-base">
-            Enter your credentials to access your account
+            Use the email and password you signed up with.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -105,24 +109,22 @@ const Login: React.FC = () => {
             <Input
               label="Email"
               type="email"
-              placeholder="john@example.com"
+              autoComplete="email"
+              inputMode="email"
+              placeholder="you@example.com"
               error={errors.email?.message}
               {...register('email')}
             />
 
-            <Input
+            <PasswordInput
               label="Password"
-              type="password"
-              placeholder="••••••••"
+              autoComplete="current-password"
               error={errors.password?.message}
               {...register('password')}
             />
 
-            <div className="flex items-center justify-between">
-              <label className="flex items-center">
-                <input type="checkbox" className="mr-2 h-4 w-4 rounded border-line-strong" />
-                <span className="text-sm text-ink-muted">Remember me</span>
-              </label>
+            {/* "Remember me" was a checkbox wired to nothing: sessions already persist. */}
+            <div className="flex justify-end">
               <Link
                 to="/forgot-password"
                 className="text-sm text-primary-600 hover:text-primary-700"
@@ -138,7 +140,7 @@ const Login: React.FC = () => {
               className="w-full"
               isLoading={isLoading}
             >
-              Sign In
+              Log in
             </Button>
 
             <div className="text-center text-sm text-ink-muted">
@@ -151,6 +153,7 @@ const Login: React.FC = () => {
               </Link>
             </div>
           </form>
+          <AuthHelp />
         </CardContent>
       </Card>
     </div>

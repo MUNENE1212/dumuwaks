@@ -17,6 +17,8 @@ interface MentionTextareaProps {
   maxLength?: number;
   rows?: number;
   disabled?: boolean;
+  id?: string;
+  'aria-label'?: string;
 }
 
 const MentionTextarea: React.FC<MentionTextareaProps> = ({
@@ -26,7 +28,9 @@ const MentionTextarea: React.FC<MentionTextareaProps> = ({
   className = '',
   maxLength,
   rows = 3,
-  disabled = false
+  disabled = false,
+  id,
+  'aria-label': ariaLabel,
 }) => {
   const [suggestions, setSuggestions] = useState<User[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -155,6 +159,8 @@ const MentionTextarea: React.FC<MentionTextareaProps> = ({
   return (
     <div className="relative">
       <textarea
+        id={id}
+        aria-label={ariaLabel}
         ref={textareaRef}
         value={value}
         onChange={handleTextChange}

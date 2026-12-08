@@ -488,7 +488,7 @@ export const DiagnosticFlow: React.FC<DiagnosticProps> = ({
               whileTap={{ scale: 0.98 }}
               onClick={() => {
                 // Navigate to booking with diagnosis info
-                window.location.href = `/booking/create?service=${diagnosis.problemSummary}`;
+                window.location.href = `/booking-flow?service=${encodeURIComponent(diagnosis.problemSummary)}`;
               }}
               className="w-full mt-4 py-3 bg-blue-500 text-on-lumen rounded-lg font-semibold flex items-center justify-center gap-2 hover:shadow-lg transition-all"
             >
@@ -507,7 +507,7 @@ export const DiagnosticFlow: React.FC<DiagnosticProps> = ({
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => {
-              window.location.href = `/booking/create?service=${diagnosis.problemSummary}`;
+              window.location.href = `/booking-flow?service=${encodeURIComponent(diagnosis.problemSummary)}`;
             }}
             className="w-full py-3 bg-surface-200 text-ink-muted rounded-lg font-semibold hover:bg-surface-300 transition-all"
           >
