@@ -8,7 +8,7 @@
  */
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
 import AdminSidebar from '@/components/admin/AdminSidebar';
@@ -31,8 +31,6 @@ const AdminDashboard: React.FC = () => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [pendingApprovals, setPendingApprovals] = useState(0);
-  const [activeDisputes, setActiveDisputes] = useState(0);
-  const [pendingEscrows, setPendingEscrows] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
 
   /**
@@ -64,8 +62,6 @@ const AdminDashboard: React.FC = () => {
 
       // Set badge counts for sidebar
       setPendingApprovals(0);
-      setActiveDisputes(0);
-      setPendingEscrows(0);
     } catch (error) {
       console.error('Error fetching dashboard data:', error);
     } finally {
@@ -192,8 +188,6 @@ const AdminDashboard: React.FC = () => {
         {/* Sidebar */}
         <AdminSidebar
           pendingApprovals={pendingApprovals}
-          activeDisputes={activeDisputes}
-          pendingEscrows={pendingEscrows}
           collapsed={sidebarCollapsed}
           onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
         />

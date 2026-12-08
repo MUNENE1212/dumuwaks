@@ -93,16 +93,12 @@ const Icons = {
  */
 interface AdminSidebarProps {
   pendingApprovals?: number;
-  activeDisputes?: number;
-  pendingEscrows?: number;
   collapsed?: boolean;
   onToggleCollapse?: () => void;
 }
 
 const AdminSidebar: React.FC<AdminSidebarProps> = ({
   pendingApprovals = 0,
-  activeDisputes = 0,
-  pendingEscrows = 0,
   collapsed = false,
   onToggleCollapse,
 }) => {

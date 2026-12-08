@@ -49,8 +49,9 @@ const SetupTwoFactor: React.FC = () => {
       await axios.post('/auth/enable-2fa', { code: code.trim() });
       dispatch(updateUser({ twoFactorEnabled: true }));
       navigate(homeFor({ ...user, twoFactorEnabled: true }), { replace: true });
-    } catch (err: any) {
-      setError(err?.response?.data?.message || 'That code did not work. Try the newest one.');
+    } catch (err) {
+      const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      setError(message || 'That code did not work. Try the newest one.');
     } finally {
       setBusy(false);
     }
