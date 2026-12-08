@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
@@ -12,7 +12,7 @@ import { assignTicket, updateTicketStatus, closeTicket } from '@/services/suppor
 vi.mock('@/lib/axios', () => ({
   default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() },
 }));
-const ax = vi.mocked(axios);
+const ax = axios as unknown as Record<'get' | 'post' | 'put' | 'patch' | 'delete', Mock>;
 
 const auth = (over: Partial<AuthState> = {}): AuthState => ({
   user: null,
@@ -115,7 +115,7 @@ describe('support desk calls use the methods the API has', () => {
     await assignTicket('t1', 'a1');
     await updateTicketStatus('t1', 'in_progress');
     await closeTicket('t1', 'done', 'solved');
-    expect(ax.put.mock.calls.map((c) => c[0])).toEqual([
+    expect(ax.put.mock.calls.map((c: unknown[]) => c[0])).toEqual([
       '/support/tickets/t1/assign',
       '/support/tickets/t1/status',
       '/support/tickets/t1/close',
