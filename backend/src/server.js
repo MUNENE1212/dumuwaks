@@ -28,6 +28,12 @@ app.set('trust proxy', 1);
 // Payments: refuse sandbox keys in production (and live keys elsewhere) before serving anything
 require('./config/payments').assertSafe();
 
+// Email links: a wrong CLIENT_WEB_URL breaks verification quietly, so say so at boot.
+require('./config/clientUrl').warnIfClientUrlWrong();
+// Mail: verify the SMTP login at boot and every 30 minutes; /health reports the state.
+const { startMailMonitor } = require('./services/email.service');
+if (process.env.NODE_ENV !== 'test') startMailMonitor();
+
 connectDB().then(() => {
   // Create indexes after connection
   createIndexes();
@@ -138,19 +144,7 @@ const RELEASE = (() => {
     return 'dev';
   }
 })();
-const healthCheckHandler = async (req, res) => {
-  const { checkDatabaseHealth } = require('./config/db');
-  const dbHealth = await checkDatabaseHealth();
-
-  res.status(dbHealth.isHealthy ? 200 : 503).json({
-    status: dbHealth.isHealthy ? 'healthy' : 'unhealthy',
-    timestamp: new Date().toISOString(),
-    uptime: process.uptime(),
-    release: RELEASE,
-    // public endpoint: never expose hosts, database or collection names
-    database: dbHealth.isHealthy ? 'connected' : 'unavailable'
-  });
-};
+const healthCheckHandler = require('./controllers/health.controller').createHealthHandler(RELEASE);
 
 app.get('/health', healthCheckHandler);
 app.get('/api/v1/health', healthCheckHandler);

@@ -230,10 +230,14 @@ const UserSchema = new Schema({
   },
   emailVerificationToken: String,
   emailVerificationExpires: Date,
+  /** When the last verification link was sent; the backfill skips anyone mailed in the last 24 h. */
+  emailVerificationSentAt: Date,
   phoneVerificationCode: String,
   phoneVerificationExpires: Date,
   passwordResetToken: String,
   passwordResetExpires: Date,
+  /** Tokens issued before this moment are refused (set on password reset). */
+  passwordChangedAt: Date,
   twoFactorSecret: String,
   twoFactorEnabled: {
     type: Boolean,
