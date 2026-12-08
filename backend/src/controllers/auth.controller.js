@@ -619,13 +619,13 @@ exports.verifyEmail = async (req, res) => {
  * Create a fresh verification link for `user`, send it and record when.
  * Returns true when the email was accepted by the mail server.
  */
-const sendFreshVerification = async (user) => {
+const sendFreshVerification = async (user, by) => {
   const verificationToken = user.generateEmailVerificationToken();
   await User.updateOne(
     { _id: user._id },
     { $set: { emailVerificationToken: user.emailVerificationToken, emailVerificationExpires: user.emailVerificationExpires } }
   );
-  await sendVerificationEmail(user, verificationToken);
+  await sendVerificationEmail(user, verificationToken, by);
   await User.updateOne({ _id: user._id }, { $set: { emailVerificationSentAt: new Date() } });
   return true;
 };

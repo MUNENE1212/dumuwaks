@@ -27,6 +27,7 @@ function memberLinks(role?: string): NavItem[] {
     return [
       { to: '/support-dashboard', label: 'Support desk' },
       { to: '/whatsapp-desk', label: 'WhatsApp' },
+      { to: '/mail', label: 'Mail' },
       { to: '/bookings', label: 'Bookings' },
       { to: '/messages', label: 'Messages' },
     ];
@@ -37,7 +38,7 @@ function memberLinks(role?: string): NavItem[] {
     links.push({ to: '/find-technicians', label: 'Technicians' });
   }
   links.push({ to: '/bookings', label: 'Bookings' }, { to: '/messages', label: 'Messages' });
-  if (role === 'admin') links.push({ to: '/support-dashboard', label: 'Support desk' }, { to: '/whatsapp-desk', label: 'WhatsApp' });
+  if (role === 'admin') links.push({ to: '/support-dashboard', label: 'Support desk' }, { to: '/whatsapp-desk', label: 'WhatsApp' }, { to: '/mail', label: 'Mail' });
   return links;
 }
 
