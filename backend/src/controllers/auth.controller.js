@@ -80,6 +80,7 @@ exports.register = async (req, res) => {
     let verificationEmailSent = true;
     try {
       await sendVerificationEmail(user, verificationToken);
+      await User.updateOne({ _id: user._id }, { $set: { emailVerificationSentAt: new Date() } });
     } catch (emailError) {
       verificationEmailSent = false;
       console.error(`Failed to send verification email: ${emailError.code || 'EUNKNOWN'}`);
@@ -400,55 +401,63 @@ exports.logout = async (req, res) => {
   }
 };
 
+/** One log line per refusal or outcome: a reason code, never an address or a token. */
+const logAuth = (flow, code) => console.warn(`[auth] ${flow}: ${code}`);
+
+const hashToken = (token) => crypto.createHash('sha256').update(String(token)).digest('hex');
+
+/** The same answer whether or not an account exists. */
+const RESET_SENT = 'If an account exists for that email, we have sent a link to reset the password. It works for 1 hour.';
+const VERIFY_SENT = 'If that email has an account that still needs confirming, we have sent a new link. It works for 24 hours.';
+
 /**
  * @desc    Forgot password
  * @route   POST /api/v1/auth/forgot-password
  * @access  Public
+ *
+ * Always answers 200 with the same message, so it never says whether an
+ * account exists. The token is stored hashed (sha256), lives 1 hour, and is
+ * cleared when used.
  */
 exports.forgotPassword = async (req, res) => {
   try {
     const { email } = req.body;
-
     const user = await User.findOne({ email });
 
     if (!user) {
-      // Don't reveal if user exists
-      return res.status(200).json({
-        success: true,
-        message: 'If the email exists, a reset link has been sent'
-      });
+      logAuth('forgot-password', 'NO_ACCOUNT');
+      return res.status(200).json({ success: true, message: RESET_SENT });
+    }
+    if (user.status !== 'active') {
+      logAuth('forgot-password', `STATUS_${String(user.status || 'missing').toUpperCase()}`);
+      return res.status(200).json({ success: true, message: RESET_SENT });
     }
 
-    // Generate reset token
-    const resetToken = crypto.randomBytes(32).toString('hex');
+    // generatePasswordResetToken sets passwordResetToken (hashed) and a 1 h expiry.
+    // updateOne writes only these two fields, so an older document that would
+    // fail today's validation can still reset its password.
+    const resetToken = user.generatePasswordResetToken();
+    await User.updateOne(
+      { _id: user._id },
+      { $set: { passwordResetToken: user.passwordResetToken, passwordResetExpires: user.passwordResetExpires } }
+    );
 
-    user.resetPasswordToken = crypto
-      .createHash('sha256')
-      .update(resetToken)
-      .digest('hex');
-
-    user.resetPasswordExpire = Date.now() + 30 * 60 * 1000; // 30 minutes
-
-    await user.save();
-
-    // Send reset email
     try {
-      const resetUrl = `${process.env.CLIENT_WEB_URL || 'http://localhost:5173'}/reset-password/${resetToken}`;
       const emailService = require('../services/email.service');
       await emailService.sendPasswordResetEmail(user, resetToken);
+      logAuth('forgot-password', 'SENT');
     } catch (emailError) {
-      console.error('Password reset email error:', emailError);
-      // Don't fail the request if email fails — token is still valid
+      logAuth('forgot-password', `MAIL_${String(emailError.mailState || 'error').toUpperCase()}`);
     }
 
     res.status(200).json({
       success: true,
-      message: 'If the email exists, a reset link has been sent',
-      // For development only
+      message: RESET_SENT,
+      // For local development only
       ...(process.env.NODE_ENV === 'development' && { resetToken })
     });
   } catch (error) {
-    console.error('Forgot password error:', error);
+    console.error(`Forgot password error: ${error.name || 'Error'}`);
     res.status(500).json({
       success: false,
       message: 'Error processing forgot password request'
@@ -460,6 +469,11 @@ exports.forgotPassword = async (req, res) => {
  * @desc    Reset password
  * @route   POST /api/v1/auth/reset-password/:resetToken
  * @access  Public
+ *
+ * Single use: the token is cleared on success. Every existing session is
+ * logged out (passwordChangedAt; protect refuses older tokens), a
+ * "password changed" email goes out, and the person is sent to log in. No
+ * token is returned: that would skip 2FA for an account that has it.
  */
 exports.resetPassword = async (req, res) => {
   try {
@@ -473,42 +487,47 @@ exports.resetPassword = async (req, res) => {
       });
     }
 
-    // Hash the token from params
-    const resetPasswordToken = crypto
-      .createHash('sha256')
-      .update(resetToken)
-      .digest('hex');
+    const user = await User.findOne({ passwordResetToken: hashToken(resetToken) });
 
-    // Find user with valid token
-    const user = await User.findOne({
-      resetPasswordToken,
-      resetPasswordExpire: { $gt: Date.now() }
-    });
-
-    if (!user) {
+    if (!user || !user.passwordResetExpires || user.passwordResetExpires.getTime() <= Date.now()) {
+      const code = user ? 'TOKEN_EXPIRED' : 'TOKEN_INVALID';
+      logAuth('reset-password', code);
       return res.status(400).json({
         success: false,
-        message: 'Invalid or expired reset token'
+        code,
+        message: code === 'TOKEN_EXPIRED'
+          ? 'This reset link has expired. Ask for a new one.'
+          : 'This reset link is not valid or has already been used. Ask for a new one.'
       });
     }
 
-    // Set new password
-    user.password = password; // Will be hashed by pre-save hook
-    user.resetPasswordToken = undefined;
-    user.resetPasswordExpire = undefined;
-
+    user.password = password; // hashed by the pre-save hook
+    user.passwordResetToken = undefined;
+    user.passwordResetExpires = undefined;
+    user.passwordChangedAt = new Date();
+    user.refreshTokens = [];
+    // The link reached this inbox, which proves the address is theirs.
+    if (!user.isEmailVerified) {
+      user.isEmailVerified = true;
+      user.emailVerificationExpires = undefined;
+    }
     await user.save();
+    logAuth('reset-password', 'RESET');
 
-    // Generate new token
-    const token = generateToken(user._id);
+    try {
+      const emailService = require('../services/email.service');
+      await emailService.sendPasswordChangedEmail(user);
+    } catch (emailError) {
+      logAuth('reset-password', `CHANGED_MAIL_${String(emailError.mailState || 'error').toUpperCase()}`);
+    }
 
     res.status(200).json({
       success: true,
-      message: 'Password reset successful',
-      token
+      code: 'PASSWORD_RESET',
+      message: 'Your password has been changed. Log in with your new password.'
     });
   } catch (error) {
-    console.error('Reset password error:', error);
+    console.error(`Reset password error: ${error.name || 'Error'}`);
     res.status(500).json({
       success: false,
       message: 'Error resetting password'
@@ -520,40 +539,63 @@ exports.resetPassword = async (req, res) => {
  * @desc    Verify email
  * @route   GET /api/v1/auth/verify-email/:token
  * @access  Public
+ *
+ * Answers with a code the page can act on: VERIFIED, ALREADY_VERIFIED,
+ * TOKEN_EXPIRED or TOKEN_INVALID. The hashed token is kept after use, so a
+ * second tap on the same link says "already confirmed" instead of "invalid".
  */
 exports.verifyEmail = async (req, res) => {
   try {
     const { token } = req.params;
-
-    const emailVerificationToken = crypto
-      .createHash('sha256')
-      .update(token)
-      .digest('hex');
-
-    const user = await User.findOne({
-      emailVerificationToken,
-      emailVerificationExpires: { $gt: Date.now() }
-    });
+    const user = await User.findOne({ emailVerificationToken: hashToken(token) });
 
     if (!user) {
+      logAuth('verify-email', 'TOKEN_INVALID');
       return res.status(400).json({
         success: false,
-        message: 'Invalid or expired verification token'
+        code: 'TOKEN_INVALID',
+        message: 'This link is not valid. Log in and ask for a new one.'
       });
     }
 
-    user.isEmailVerified = true;
-    user.emailVerificationToken = undefined;
-    user.emailVerificationExpires = undefined;
+    if (user.isEmailVerified) {
+      logAuth('verify-email', 'ALREADY_VERIFIED');
+      return res.status(200).json({
+        success: true,
+        code: 'ALREADY_VERIFIED',
+        message: 'Your email is already confirmed. You can log in.'
+      });
+    }
 
-    await user.save();
+    if (!user.emailVerificationExpires || user.emailVerificationExpires.getTime() <= Date.now()) {
+      logAuth('verify-email', 'TOKEN_EXPIRED');
+      return res.status(400).json({
+        success: false,
+        code: 'TOKEN_EXPIRED',
+        message: 'This link has expired. Ask for a new one.'
+      });
+    }
+
+    await User.updateOne(
+      { _id: user._id },
+      { $set: { isEmailVerified: true }, $unset: { emailVerificationExpires: '' } }
+    );
+    logAuth('verify-email', 'VERIFIED');
+
+    try {
+      const emailService = require('../services/email.service');
+      await emailService.sendWelcomeEmail(user);
+    } catch (emailError) {
+      logAuth('verify-email', `WELCOME_MAIL_${String(emailError.mailState || 'error').toUpperCase()}`);
+    }
 
     res.status(200).json({
       success: true,
-      message: 'Email verified successfully'
+      code: 'VERIFIED',
+      message: 'Email confirmed.'
     });
   } catch (error) {
-    console.error('Verify email error:', error);
+    console.error(`Verify email error: ${error.name || 'Error'}`);
     res.status(500).json({
       success: false,
       message: 'Error verifying email'
@@ -562,54 +604,66 @@ exports.verifyEmail = async (req, res) => {
 };
 
 /**
+ * Create a fresh verification link for `user`, send it and record when.
+ * Returns true when the email was accepted by the mail server.
+ */
+const sendFreshVerification = async (user) => {
+  const verificationToken = user.generateEmailVerificationToken();
+  await User.updateOne(
+    { _id: user._id },
+    { $set: { emailVerificationToken: user.emailVerificationToken, emailVerificationExpires: user.emailVerificationExpires } }
+  );
+  await sendVerificationEmail(user, verificationToken);
+  await User.updateOne({ _id: user._id }, { $set: { emailVerificationSentAt: new Date() } });
+  return true;
+};
+exports.sendFreshVerification = sendFreshVerification;
+
+/**
  * @desc    Resend verification email
  * @route   POST /api/v1/auth/resend-verification-email
- * @access  Public
+ * @access  Public (optional auth)
+ *
+ * To the public it always answers 200 with one message. A logged-in person
+ * asking for their own address also gets `sent: true|false`, so the banner
+ * can say when the email could not go out.
  */
 exports.resendVerificationEmail = async (req, res) => {
+  const ownAddress = Boolean(req.user && req.user.email && req.user.email === req.body.email);
+  const answer = (sent) => res.status(200).json({
+    success: true,
+    message: VERIFY_SENT,
+    ...(ownAddress && { sent })
+  });
+
   try {
     const { email } = req.body;
-
-    if (!email) {
-      return res.status(400).json({
-        success: false,
-        message: 'Please provide an email address'
-      });
-    }
-
     const user = await User.findOne({ email });
 
-    // Don't reveal if user exists
     if (!user) {
-      return res.status(200).json({
-        success: true,
-        message: 'If the email is registered, a verification link has been sent'
-      });
+      logAuth('resend-verification', 'NO_ACCOUNT');
+      return answer(false);
     }
-
     if (user.isEmailVerified) {
-      return res.status(400).json({
-        success: false,
-        message: 'Email is already verified'
-      });
+      logAuth('resend-verification', 'ALREADY_VERIFIED');
+      return answer(false);
+    }
+    if (user.status !== 'active') {
+      logAuth('resend-verification', `STATUS_${String(user.status || 'missing').toUpperCase()}`);
+      return answer(false);
     }
 
-    // Generate new verification token
-    const verificationToken = user.generateEmailVerificationToken();
-    await user.save();
-
-    await sendVerificationEmail(user, verificationToken);
-
-    res.status(200).json({
-      success: true,
-      message: 'If the email is registered, a verification link has been sent'
-    });
+    try {
+      await sendFreshVerification(user);
+      logAuth('resend-verification', 'SENT');
+      return answer(true);
+    } catch (emailError) {
+      logAuth('resend-verification', `MAIL_${String(emailError.mailState || 'error').toUpperCase()}`);
+      return answer(false);
+    }
   } catch (error) {
-    console.error(`Resend verification error: ${error.code || error.name || 'EUNKNOWN'}`);
-    res.status(500).json({
-      success: false,
-      message: 'Error sending verification email'
-    });
+    console.error(`Resend verification error: ${error.name || 'Error'}`);
+    return answer(false);
   }
 };
 

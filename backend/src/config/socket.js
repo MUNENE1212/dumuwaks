@@ -57,6 +57,23 @@ exports.initializeSocket = (server) => {
         return next(new Error('Authentication error: User not found'));
       }
 
+      // Same rules as the HTTP protect middleware: an inactive account, a
+      // logged-out token, or a token from before a password reset is refused.
+      if (user.status !== 'active') {
+        return next(new Error('Authentication error: Account not active'));
+      }
+      if (user.passwordChangedAt && decoded.iat &&
+          decoded.iat < Math.floor(user.passwordChangedAt.getTime() / 1000)) {
+        return next(new Error('Authentication error: Password changed'));
+      }
+      try {
+        if (await require('./redis').get(`bl:${token}`)) {
+          return next(new Error('Authentication error: Token revoked'));
+        }
+      } catch (_) {
+        // Redis unavailable: same fail-open as the HTTP middleware
+      }
+
       socket.userId = user._id.toString();
       socket.user = user;
       next();

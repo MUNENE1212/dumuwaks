@@ -1,229 +1,222 @@
 const nodemailer = require('nodemailer');
+const templates = require('./email/templates');
 
 /**
  * Email Service
- * Handles all email sending functionality using Nodemailer
+ *
+ * DumuWaks sends from its own domain through the Emen mail server
+ * (mail.ementech.co.ke, Postfix + OpenDKIM), authenticated as noreply@.
+ *
+ * Why the transport is strict:
+ *   - requireTLS on 587: a server or middlebox that drops STARTTLS must not
+ *     get the SMTP password in plain text.
+ *   - envelope.from = EMAIL_FROM, so the address SPF checks is the one the
+ *     From header shows (DMARC alignment).
+ *   - short timeouts, so a dead relay fails a request in seconds, not minutes.
+ *
+ * Why there is a state: from October to December 2026 the old relay refused
+ * our login (535) and nothing noticed. The transport is verified at boot and
+ * every 30 minutes, and /health reports the result as one word.
  */
 
-// Create reusable transporter
-const createTransporter = () => {
-  return nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: process.env.SMTP_PORT,
-    secure: process.env.SMTP_PORT === '465', // true for 465, false for other ports
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS
-    }
-  });
-};
+const MAIL_STATES = ['ok', 'auth_failed', 'unreachable', 'unconfigured', 'unknown', 'error'];
+const CHECK_INTERVAL_MS = 30 * 60 * 1000;
+const TIMEOUT_MS = 10 * 1000;
+
+let transporter = null;
+let mailState = 'unknown';
+let monitor = null;
+
+function isConfigured(env = process.env) {
+  return Boolean(env.SMTP_HOST && env.SMTP_PORT && env.SMTP_USER && env.SMTP_PASS && env.EMAIL_FROM);
+}
+
+/** Map a nodemailer error to a state. No message text leaves this function. */
+function classifyMailError(error) {
+  const code = error && error.code;
+  const responseCode = error && error.responseCode;
+  if (code === 'EAUTH' || responseCode === 535 || responseCode === 534) return 'auth_failed';
+  if (['ECONNECTION', 'ETIMEDOUT', 'ESOCKET', 'EDNS', 'ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND', 'EHOSTUNREACH'].includes(code)) {
+    return 'unreachable';
+  }
+  if (code === 'EUNCONFIGURED') return 'unconfigured';
+  return 'error';
+}
+
+function transportOptions(env = process.env) {
+  const port = parseInt(env.SMTP_PORT, 10);
+  const secure = port === 465; // implicit TLS only on 465
+  return {
+    host: env.SMTP_HOST,
+    port,
+    secure,
+    requireTLS: !secure, // STARTTLS or nothing; never AUTH in the clear
+    auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
+    pool: true,
+    maxConnections: 2,
+    maxMessages: 50,
+    connectionTimeout: TIMEOUT_MS,
+    greetingTimeout: TIMEOUT_MS,
+    socketTimeout: TIMEOUT_MS,
+    tls: { minVersion: 'TLSv1.2' },
+  };
+}
+
+function getTransporter() {
+  if (!isConfigured()) {
+    const err = new Error('SMTP is not configured');
+    err.code = 'EUNCONFIGURED';
+    throw err;
+  }
+  if (!transporter) transporter = nodemailer.createTransport(transportOptions());
+  return transporter;
+}
+
+/** Verify the transport now and cache the state. Never throws. */
+async function checkMail() {
+  if (!isConfigured()) {
+    mailState = 'unconfigured';
+    return mailState;
+  }
+  try {
+    await getTransporter().verify();
+    mailState = 'ok';
+  } catch (error) {
+    mailState = classifyMailError(error);
+    console.error(`[mail] verify failed: ${mailState} (${error.code || 'EUNKNOWN'}${error.responseCode ? ` ${error.responseCode}` : ''})`);
+  }
+  return mailState;
+}
+
+function getMailState() {
+  return mailState;
+}
+
+/** Boot check plus a check every 30 minutes. The timer never holds the process open. */
+function startMailMonitor() {
+  if (monitor) return monitor;
+  checkMail();
+  monitor = setInterval(checkMail, CHECK_INTERVAL_MS);
+  if (monitor.unref) monitor.unref();
+  return monitor;
+}
+
+function stopMailMonitor() {
+  if (monitor) clearInterval(monitor);
+  monitor = null;
+}
+
+/** For tests: forget the transport and the state. */
+function _reset() {
+  stopMailMonitor();
+  if (transporter && transporter.close) transporter.close();
+  transporter = null;
+  mailState = 'unknown';
+}
 
 /**
- * Send generic email
+ * Send one message. Every message has a plain-text part: callers pass
+ * `text`, or `html` and `text` together (templates always produce both).
  */
-exports.sendEmail = async (options) => {
+async function sendEmail(options) {
   try {
-    const transporter = createTransporter();
-
-    const mailOptions = {
-      from: `${process.env.EMAIL_FROM_NAME || 'Dumu Waks'} <${process.env.EMAIL_FROM}>`,
+    const from = process.env.EMAIL_FROM;
+    const info = await getTransporter().sendMail({
+      from: { name: process.env.EMAIL_FROM_NAME || 'DumuWaks', address: from },
+      envelope: { from, to: options.to },
+      replyTo: options.replyTo,
       to: options.to,
       subject: options.subject,
       html: options.html,
-      text: options.text
-    };
-
-    const info = await transporter.sendMail(mailOptions);
-
+      text: options.text,
+    });
+    if (mailState !== 'ok') mailState = 'ok';
     return { success: true, messageId: info.messageId };
   } catch (error) {
-    // One line, no recipient: the class of failure is what an operator needs.
-    // EAUTH (535) means the SMTP credential is wrong; ECONNECTION/ETIMEDOUT
-    // means the relay is unreachable.
+    // One line, no recipient, no server text: the class of failure is what an operator needs.
     const code = error.code || 'EUNKNOWN';
-    console.error(`Email sending error: ${code}${error.responseCode ? ` ${error.responseCode}` : ''} — ${error.message}`);
-    const wrapped = new Error(`Failed to send email: ${error.message}`);
+    const state = classifyMailError(error);
+    if (state === 'auth_failed' || state === 'unreachable' || state === 'unconfigured') mailState = state;
+    console.error(`Email sending error: ${code}${error.responseCode ? ` ${error.responseCode}` : ''} (${state})`);
+    const wrapped = new Error(`Failed to send email: ${state}`);
     wrapped.code = code;
+    wrapped.mailState = state;
     throw wrapped;
   }
-};
+}
 
-/**
- * Send welcome email
- */
-exports.sendWelcomeEmail = async (user) => {
-  const html = `
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-      <h1 style="color: #4CAF50;">Welcome to Dumu Waks! 🎉</h1>
-      <p>Hi ${user.firstName},</p>
-      <p>Thank you for joining Dumu Waks - your AI-powered technician platform!</p>
-      <p>We're excited to have you on board. Here's what you can do next:</p>
-      <ul>
-        <li>Complete your profile</li>
-        <li>Browse available technicians</li>
-        <li>Book your first service</li>
-        <li>Join our community</li>
-      </ul>
-      <p>If you have any questions, feel free to reach out to our support team.</p>
-      <p>Best regards,<br>The Dumu Waks Team</p>
-    </div>
-  `;
+const sendTemplate = (to, message) => sendEmail({ to, ...message });
 
-  return this.sendEmail({
-    to: user.email,
-    subject: 'Welcome to Dumu Waks!',
-    html
-  });
-};
+exports.sendEmail = sendEmail;
+exports.sendVerificationEmail = (user, token) => sendTemplate(user.email, templates.verification(user, token));
+exports.sendPasswordResetEmail = (user, token) => sendTemplate(user.email, templates.passwordReset(user, token));
+exports.sendPasswordChangedEmail = (user) => sendTemplate(user.email, templates.passwordChanged(user));
+exports.sendWelcomeEmail = (user) => sendTemplate(user.email, templates.welcome(user));
 
-/**
- * Send email verification
- */
-exports.sendVerificationEmail = async (user, verificationToken) => {
-  const verificationUrl = `${process.env.CLIENT_WEB_URL}/verify-email/${verificationToken}`;
+exports.sendBookingConfirmationEmail = (booking, customer, technician) =>
+  sendTemplate(
+    customer.email,
+    templates.notice({
+      subject: `Booking confirmed: ${templates.plain(booking.bookingNumber)}`,
+      heading: 'Your booking is confirmed',
+      intro: `Hi ${templates.plain(customer.firstName) || 'there'}, your booking is confirmed. The fundi will contact you to agree the details.`,
+      rows: [
+        ['Booking', booking.bookingNumber],
+        ['Service', booking.serviceCategory],
+        ['Fundi', `${technician.firstName || ''} ${technician.lastName || ''}`.trim()],
+        ['Date', booking.schedule?.date ? new Date(booking.schedule.date).toLocaleDateString('en-KE') : ''],
+        ['Time', booking.schedule?.time],
+        ['Where', booking.location?.address],
+      ],
+      cta: { href: templates.link(`/bookings/${booking._id}`), label: 'View booking' },
+      why: 'You got this email because you booked a job on DumuWaks.',
+    })
+  );
 
-  const html = `
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-      <h1 style="color: #2196F3;">Verify Your Email</h1>
-      <p>Hi ${user.firstName},</p>
-      <p>Please verify your email address by clicking the button below:</p>
-      <a href="${verificationUrl}" style="display: inline-block; padding: 12px 24px; background-color: #2196F3; color: white; text-decoration: none; border-radius: 4px; margin: 20px 0;">
-        Verify Email
-      </a>
-      <p>Or copy and paste this link into your browser:</p>
-      <p style="word-break: break-all; color: #666;">${verificationUrl}</p>
-      <p>This link will expire in 24 hours.</p>
-      <p>If you didn't create an account, please ignore this email.</p>
-      <p>Best regards,<br>The Dumu Waks Team</p>
-    </div>
-  `;
+exports.sendNewBookingToTechnician = (booking, technician, customer) =>
+  sendTemplate(
+    technician.email,
+    templates.notice({
+      subject: `New job request: ${templates.plain(booking.bookingNumber)}`,
+      heading: 'You have a new job request',
+      intro: `Hi ${templates.plain(technician.firstName) || 'there'}, a customer has asked for you.`,
+      rows: [
+        ['Booking', booking.bookingNumber],
+        ['Service', booking.serviceCategory],
+        ['Customer', `${customer.firstName || ''} ${customer.lastName || ''}`.trim()],
+        ['Date', booking.schedule?.date ? new Date(booking.schedule.date).toLocaleDateString('en-KE') : ''],
+        ['Time', booking.schedule?.time],
+        ['Where', booking.location?.address],
+        ['Job', booking.description],
+      ],
+      cta: { href: templates.link(`/bookings/${booking._id}`), label: 'View job' },
+      why: 'You got this email because you are a DumuWaks technician and a customer asked for you.',
+    })
+  );
 
-  return this.sendEmail({
-    to: user.email,
-    subject: 'Verify Your Email - Dumu Waks',
-    html
-  });
-};
+exports.sendPaymentReceipt = (transaction, user) =>
+  sendTemplate(
+    user.email,
+    templates.notice({
+      subject: `Payment receipt: ${templates.plain(transaction.transactionNumber)}`,
+      heading: 'Payment received',
+      intro: `Hi ${templates.plain(user.firstName) || 'there'}, we have received your payment.`,
+      rows: [
+        ['Transaction', transaction.transactionNumber],
+        ['Amount', `KES ${Number(transaction.amount?.gross || 0).toLocaleString('en-KE')}`],
+        ['Method', String(transaction.gateway || '').toUpperCase()],
+        ['Status', transaction.status],
+        ['Date', transaction.createdAt ? new Date(transaction.createdAt).toLocaleString('en-KE') : ''],
+      ],
+      why: 'You got this email because you paid for a job on DumuWaks.',
+    })
+  );
 
-/**
- * Send password reset email
- */
-exports.sendPasswordResetEmail = async (user, resetToken) => {
-  const resetUrl = `${process.env.CLIENT_WEB_URL}/reset-password/${resetToken}`;
-
-  const html = `
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-      <h1 style="color: #F44336;">Reset Your Password</h1>
-      <p>Hi ${user.firstName},</p>
-      <p>You requested to reset your password. Click the button below to continue:</p>
-      <a href="${resetUrl}" style="display: inline-block; padding: 12px 24px; background-color: #F44336; color: white; text-decoration: none; border-radius: 4px; margin: 20px 0;">
-        Reset Password
-      </a>
-      <p>Or copy and paste this link into your browser:</p>
-      <p style="word-break: break-all; color: #666;">${resetUrl}</p>
-      <p>This link will expire in 30 minutes.</p>
-      <p>If you didn't request a password reset, please ignore this email and your password will remain unchanged.</p>
-      <p>Best regards,<br>The Dumu Waks Team</p>
-    </div>
-  `;
-
-  return this.sendEmail({
-    to: user.email,
-    subject: 'Reset Your Password - Dumu Waks',
-    html
-  });
-};
-
-/**
- * Send booking confirmation email
- */
-exports.sendBookingConfirmationEmail = async (booking, customer, technician) => {
-  const html = `
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-      <h1 style="color: #4CAF50;">Booking Confirmed! ✅</h1>
-      <p>Hi ${customer.firstName},</p>
-      <p>Your booking has been confirmed!</p>
-      <div style="background-color: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
-        <h3 style="margin-top: 0;">Booking Details</h3>
-        <p><strong>Booking Number:</strong> ${booking.bookingNumber}</p>
-        <p><strong>Service:</strong> ${booking.serviceCategory}</p>
-        <p><strong>Technician:</strong> ${technician.firstName} ${technician.lastName}</p>
-        <p><strong>Date:</strong> ${new Date(booking.schedule.date).toLocaleDateString()}</p>
-        <p><strong>Time:</strong> ${booking.schedule.time}</p>
-        <p><strong>Location:</strong> ${booking.location.address}</p>
-      </div>
-      <p>The technician will contact you shortly to confirm details.</p>
-      <p>Best regards,<br>The Dumu Waks Team</p>
-    </div>
-  `;
-
-  return this.sendEmail({
-    to: customer.email,
-    subject: `Booking Confirmed - ${booking.bookingNumber}`,
-    html
-  });
-};
-
-/**
- * Send booking notification to technician
- */
-exports.sendNewBookingToTechnician = async (booking, technician, customer) => {
-  const html = `
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-      <h1 style="color: #2196F3;">New Booking Request! 📋</h1>
-      <p>Hi ${technician.firstName},</p>
-      <p>You have a new booking request!</p>
-      <div style="background-color: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
-        <h3 style="margin-top: 0;">Booking Details</h3>
-        <p><strong>Booking Number:</strong> ${booking.bookingNumber}</p>
-        <p><strong>Service:</strong> ${booking.serviceCategory}</p>
-        <p><strong>Customer:</strong> ${customer.firstName} ${customer.lastName}</p>
-        <p><strong>Date:</strong> ${new Date(booking.schedule.date).toLocaleDateString()}</p>
-        <p><strong>Time:</strong> ${booking.schedule.time}</p>
-        <p><strong>Location:</strong> ${booking.location.address}</p>
-        <p><strong>Description:</strong> ${booking.description}</p>
-      </div>
-      <a href="${process.env.CLIENT_WEB_URL}/bookings/${booking._id}" style="display: inline-block; padding: 12px 24px; background-color: #4CAF50; color: white; text-decoration: none; border-radius: 4px; margin: 20px 0;">
-        View Booking
-      </a>
-      <p>Best regards,<br>The Dumu Waks Team</p>
-    </div>
-  `;
-
-  return this.sendEmail({
-    to: technician.email,
-    subject: `New Booking Request - ${booking.bookingNumber}`,
-    html
-  });
-};
-
-/**
- * Send payment receipt
- */
-exports.sendPaymentReceipt = async (transaction, user) => {
-  const html = `
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-      <h1 style="color: #4CAF50;">Payment Receipt 💳</h1>
-      <p>Hi ${user.firstName},</p>
-      <p>Your payment has been processed successfully.</p>
-      <div style="background-color: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
-        <h3 style="margin-top: 0;">Transaction Details</h3>
-        <p><strong>Transaction Number:</strong> ${transaction.transactionNumber}</p>
-        <p><strong>Amount:</strong> KES ${transaction.amount.gross.toLocaleString()}</p>
-        <p><strong>Payment Method:</strong> ${transaction.gateway.toUpperCase()}</p>
-        <p><strong>Status:</strong> ${transaction.status}</p>
-        <p><strong>Date:</strong> ${new Date(transaction.createdAt).toLocaleString()}</p>
-      </div>
-      <p>Thank you for using Dumu Waks!</p>
-      <p>Best regards,<br>The Dumu Waks Team</p>
-    </div>
-  `;
-
-  return this.sendEmail({
-    to: user.email,
-    subject: `Payment Receipt - ${transaction.transactionNumber}`,
-    html
-  });
-};
-
-module.exports = exports;
+exports.MAIL_STATES = MAIL_STATES;
+exports.classifyMailError = classifyMailError;
+exports.transportOptions = transportOptions;
+exports.checkMail = checkMail;
+exports.getMailState = getMailState;
+exports.startMailMonitor = startMailMonitor;
+exports.stopMailMonitor = stopMailMonitor;
+exports._reset = _reset;

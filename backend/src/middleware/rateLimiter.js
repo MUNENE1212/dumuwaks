@@ -12,6 +12,9 @@
 
 const rateLimit = require('express-rate-limit');
 
+/** The address in the body, normalised, so "A@x.com" and "a@x.com" share a counter. */
+const emailKey = (req) => String(req.body?.email || '').trim().toLowerCase();
+
 /**
  * Check if rate limiting is disabled
  * SECURITY: This only applies to general API rate limiting, NOT auth endpoints
@@ -86,8 +89,7 @@ const authLimiter = createRateLimiter({
   skipSuccessfulRequests: true, // Don't count successful logins
   keyGenerator: (req) => {
     // Use IP + email for more granular limiting
-    const email = req.body?.email || '';
-    return `${req.ip}-${email}`;
+    return `${req.ip}-${emailKey(req)}`;
   },
 });
 
@@ -123,10 +125,38 @@ const passwordResetLimiter = createRateLimiter({
     success: false,
     message: 'Too many password reset attempts, please check your email or try again later.',
   },
-  keyGenerator: (req) => {
-    // Limit by email to prevent abuse targeting one user
-    const email = req.body?.email || '';
-    return `pwreset-${email}`;
+  keyGenerator: (req) => `pwreset-${emailKey(req)}`, // limit by email: stops flooding one inbox
+});
+
+/**
+ * Verification Email Limiter
+ * SECURITY: cannot be disabled. Its own counter, so asking for a new
+ * verification link does not use up the password-reset allowance.
+ */
+const verificationLimiter = createRateLimiter({
+  canBeDisabled: false,
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 3, // 3 verification emails per hour per address
+  message: {
+    success: false,
+    message: 'We have sent several links already. Check your inbox and spam folder, or try again in an hour.',
+  },
+  keyGenerator: (req) => `verify-${emailKey(req)}`,
+});
+
+/**
+ * Token Link Limiter (GET verify-email/:token, POST reset-password/:token)
+ * SECURITY: cannot be disabled. Tokens are 256-bit, so this is about load and
+ * noise, not guessing; successful uses are not counted.
+ */
+const tokenLimiter = createRateLimiter({
+  canBeDisabled: false,
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 10, // 10 failed token uses per 15 minutes per IP
+  skipSuccessfulRequests: true,
+  message: {
+    success: false,
+    message: 'Too many attempts with this link. Please wait 15 minutes, or ask for a new link.',
   },
 });
 
@@ -202,6 +232,8 @@ module.exports = {
   authLimiter,
   registerLimiter,
   passwordResetLimiter,
+  verificationLimiter,
+  tokenLimiter,
   twoFactorLimiter,
   apiLimiter,
   strictApiLimiter,

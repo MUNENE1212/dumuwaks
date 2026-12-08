@@ -57,6 +57,16 @@ exports.protect = async (req, res, next) => {
         });
       }
 
+      // A password reset logs out every session: tokens issued before the
+      // change are refused. iat is in seconds; allow the same second.
+      if (req.user.passwordChangedAt && decoded.iat &&
+          decoded.iat < Math.floor(req.user.passwordChangedAt.getTime() / 1000)) {
+        return res.status(401).json({
+          success: false,
+          message: 'Your password was changed. Please log in again.'
+        });
+      }
+
       // Ensure both req.user.id and req.user._id are available for consistency
       req.user.id = req.user._id;
 

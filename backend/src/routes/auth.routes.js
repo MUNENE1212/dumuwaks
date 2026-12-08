@@ -14,12 +14,14 @@ const {
   enable2FA,
   disable2FA
 } = require('../controllers/auth.controller');
-const { protect } = require('../middleware/auth');
+const { protect, optionalAuth } = require('../middleware/auth');
 const { validate } = require('../middleware/validation');
 const {
   authLimiter,
   registerLimiter,
   passwordResetLimiter,
+  verificationLimiter,
+  tokenLimiter,
   twoFactorLimiter
 } = require('../middleware/rateLimiter');
 
@@ -97,7 +99,7 @@ router.post(
  * @route   POST /api/v1/auth/forgot-password
  * @desc    Request password reset email
  * @access  Public
- * @rateLimit 3 requests per hour per email
+ * @rateLimit 3 requests per hour per address
  */
 router.post(
   '/forgot-password',
@@ -113,11 +115,11 @@ router.post(
  * @route   POST /api/v1/auth/reset-password/:resetToken
  * @desc    Reset password using token
  * @access  Public
- * @rateLimit Uses general API limiter
+ * @rateLimit 10 failed attempts per 15 minutes per IP
  */
 router.post(
   '/reset-password/:resetToken',
-  authLimiter,
+  tokenLimiter,
   [
     body('password')
       .isLength({ min: 8 })
@@ -133,18 +135,20 @@ router.post(
  * @route   GET /api/v1/auth/verify-email/:token
  * @desc    Verify email address
  * @access  Public
+ * @rateLimit 10 failed attempts per 15 minutes per IP
  */
-router.get('/verify-email/:token', verifyEmail);
+router.get('/verify-email/:token', tokenLimiter, verifyEmail);
 
 /**
  * @route   POST /api/v1/auth/resend-verification-email
  * @desc    Resend email verification link
  * @access  Public
- * @rateLimit 3 requests per hour per IP (reuses passwordResetLimiter)
+ * @rateLimit 3 requests per hour per address (its own counter)
  */
 router.post(
   '/resend-verification-email',
-  passwordResetLimiter,
+  verificationLimiter,
+  optionalAuth,
   [
     body('email').isEmail().normalizeEmail().withMessage('Valid email is required'),
     validate

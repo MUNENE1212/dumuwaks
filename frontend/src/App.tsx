@@ -34,6 +34,8 @@ import Privacy from './pages/Privacy';
 import InstallPWA from './pages/InstallPWA';
 import InstallApp from './pages/InstallApp';
 import VerifyEmail from './pages/VerifyEmail';
+import ForgotPassword from './pages/ForgotPassword';
+import ResetPassword from './pages/ResetPassword';
 import NotFound from './pages/NotFound';
 import AdminDashboard from './pages/AdminDashboard';
 import AdminDashboardNew from './pages/admin/Dashboard';
@@ -104,6 +106,10 @@ const App: React.FC = () => {
 
             {/* Email Verification */}
             <Route path="verify-email/:token" element={<VerifyEmail />} />
+
+            {/* Password reset (the email links to /reset-password/:token) */}
+            <Route path="forgot-password" element={<ForgotPassword />} />
+            <Route path="reset-password/:token" element={<ResetPassword />} />
 
             {/* Public Pages (no login required) */}
             <Route path="about" element={<About />} />
