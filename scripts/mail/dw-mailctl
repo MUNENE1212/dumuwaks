@@ -281,6 +281,9 @@ class State:
                 "canLogin": a in self.passwd and not self.disabled(a),
                 "canSend": a in self.senders,
                 "appAccount": local in APP_ACCOUNTS,
+                # What the helper will allow, so the site never offers a button it refuses.
+                "canResetPassword": local not in APP_ACCOUNTS,
+                "canDisable": local not in NEVER_DISABLE,
             })
         aliases = []
         for a in sorted(self.aliases):
