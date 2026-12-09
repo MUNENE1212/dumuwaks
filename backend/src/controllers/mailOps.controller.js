@@ -31,9 +31,10 @@ exports.listLog = async (req, res) => {
     const filter = {};
     const { q, user, status, kind } = req.query;
     if (q) filter.to = { $regex: `^${escapeRegex(String(q).trim().toLowerCase())}` };
-    if (user) filter.user = user;
-    if (status) filter.status = status;
-    if (kind) filter.kind = kind;
+    // The route validates these; coerce anyway so no object ever reaches a query.
+    if (user) filter.user = { $eq: String(user) };
+    if (status) filter.status = { $eq: String(status) };
+    if (kind) filter.kind = { $eq: String(kind) };
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
 
     const [items, total] = await Promise.all([
@@ -58,9 +59,10 @@ exports.listLog = async (req, res) => {
  * The link goes to the account's own address; staff never see it.
  */
 exports.resend = async (req, res) => {
-  const { userId, kind } = req.body;
+  const userId = String(req.body.userId);
+  const kind = String(req.body.kind);
   try {
-    const user = await User.findById(userId);
+    const user = await User.findOne({ _id: { $eq: userId } });
     if (!user) return res.status(404).json({ success: false, code: 'NO_USER', message: 'No such user' });
 
     // Customer care works with customers and technicians; staff accounts are the admin's.
@@ -74,7 +76,7 @@ exports.resend = async (req, res) => {
       return res.status(409).json({ success: false, code: 'ALREADY_VERIFIED', message: 'This email address is already verified' });
     }
 
-    const recent = await EmailLog.countDocuments({ user: user._id, kind, by: { $exists: true }, createdAt: { $gte: new Date(Date.now() - HOUR_MS) } });
+    const recent = await EmailLog.countDocuments({ user: user._id, kind: { $eq: kind }, by: { $exists: true }, createdAt: { $gte: new Date(Date.now() - HOUR_MS) } });
     if (recent >= RESENDS_PER_TARGET_PER_HOUR) {
       return res.status(429).json({ success: false, code: 'TOO_MANY', message: `Already sent ${recent} times in the last hour. Ask them to check spam, or try later.` });
     }
