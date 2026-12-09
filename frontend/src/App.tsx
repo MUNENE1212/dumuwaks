@@ -44,6 +44,7 @@ import { AIDiagnosticBot } from './components/bot/AIDiagnosticBot';
 import { useAppSelector } from './store/hooks';
 import { homeFor } from './store/slices/authSlice';
 import SetupTwoFactor from './pages/SetupTwoFactor';
+import MailCenter from './pages/MailCenter';
 import ToBookingFlow from './components/booking/ToBookingFlow';
 import { useSocket } from './hooks/useSocket';
 import { ThemeProvider } from './contexts/ThemeContext';
@@ -157,6 +158,7 @@ const App: React.FC = () => {
             <Route element={<ProtectedRoute allowedRoles={['support', 'admin']} />}>
               <Route path="support-dashboard" element={<SupportDashboard />} />
               <Route path="whatsapp-desk" element={<FeatureErrorBoundary name="WhatsApp desk"><WhatsAppDesk /></FeatureErrorBoundary>} />
+              <Route path="mail" element={<FeatureErrorBoundary name="Mail"><MailCenter /></FeatureErrorBoundary>} />
             </Route>
 
             {/* 404 Page */}

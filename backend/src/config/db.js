@@ -64,6 +64,12 @@ const createIndexes = async () => {
     require('../models/MatchingPreference');
     require('../models/MatchingInteraction');
 
+    // Requiring a model does not build its indexes when autoIndex is off
+    // (production). Collections added since then build theirs explicitly;
+    // createIndexes() only adds what is missing. (GAPS C6: the models above
+    // still rely on indexes made by hand or by `npm run indexes`.)
+    await require('../models/EmailLog').createIndexes();
+
     console.log('✅ Database indexes ensured successfully');
   } catch (error) {
     console.error('❌ Error ensuring indexes:', error.message);
