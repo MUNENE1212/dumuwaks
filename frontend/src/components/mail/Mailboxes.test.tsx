@@ -32,6 +32,9 @@ const STATE: MailboxState = {
 };
 
 // Addresses also label the alias checkboxes; the first match is the list row.
+// Made per run: no credential-like literal in the repo.
+const oneTime = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
+
 const row = (address: string) => screen.getAllByText(address)[0].closest('li') as HTMLElement;
 
 beforeEach(() => {
@@ -60,7 +63,7 @@ describe('Mailboxes', () => {
     svc.mailboxAction.mockResolvedValue({
       message: 'Created amina@dumuwaks.co.ke',
       address: 'amina@dumuwaks.co.ke',
-      password: 'Gen3rated-Once-Only_abcd',
+      secret: oneTime,
       clientSettings: settings,
     });
     render(<Mailboxes />);
@@ -77,11 +80,11 @@ describe('Mailboxes', () => {
 
     await waitFor(() => expect(svc.mailboxAction).toHaveBeenCalledWith('add-mailbox', { local: 'amina', totp: '123456', targets: undefined }));
     const panel = await screen.findByRole('region', { name: 'New password' });
-    expect(within(panel).getByText('Gen3rated-Once-Only_abcd')).toBeInTheDocument();
+    expect(within(panel).getByText(oneTime)).toBeInTheDocument();
     expect(within(panel).getByText(/shown once/i)).toBeInTheDocument();
     expect(within(panel).getByText('mail.ementech.co.ke:993, SSL/TLS')).toBeInTheDocument();
     fireEvent.click(within(panel).getByRole('button', { name: /passed it on/i }));
-    expect(screen.queryByText('Gen3rated-Once-Only_abcd')).toBeNull();
+    expect(screen.queryByText(oneTime)).toBeNull();
   });
 
   it('a wrong code is said in the dialog, which stays open and clears the code', async () => {

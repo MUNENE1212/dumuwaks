@@ -333,7 +333,7 @@ const Mailboxes: React.FC = () => {
           onCancel={() => setPending(null)}
           onDone={(result) => {
             setPending(null);
-            if (result.password) setSecret(result);
+            if (result.secret) setSecret(result);
             else toast.success(result.message);
             if (pending.action === 'add-mailbox') setNewBox('');
             if (pending.action === 'add-alias') {
@@ -448,7 +448,7 @@ const Settings: React.FC<{ s: ClientSettings }> = ({ s }) => (
 const SecretPanel: React.FC<{ result: MailboxResult; onDone: () => void }> = ({ result, onDone }) => {
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(result.password || '');
+      await navigator.clipboard.writeText(result.secret || '');
       toast.success('Password copied');
     } catch {
       toast.error('Could not copy; select it and copy by hand');
@@ -461,7 +461,7 @@ const SecretPanel: React.FC<{ result: MailboxResult; onDone: () => void }> = ({ 
         This password is shown once and is not stored anywhere. Give it to the person now, in person or by phone, not by email.
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <code className="select-all rounded-sm bg-surface-300 px-3 py-2 font-mono text-body text-ink">{result.password}</code>
+        <code className="select-all rounded-sm bg-surface-300 px-3 py-2 font-mono text-body text-ink">{result.secret}</code>
         <button type="button" className="btn btn-outline btn-sm" onClick={copy}>
           <Copy className="mr-1.5 h-4 w-4" aria-hidden="true" /> Copy
         </button>

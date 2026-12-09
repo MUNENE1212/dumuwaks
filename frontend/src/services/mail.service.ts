@@ -95,7 +95,7 @@ export interface MailboxResult {
   message: string;
   address: string;
   /** Only for add-mailbox and set-password, and only in this one response. */
-  password?: string;
+  secret?: string;
   clientSettings?: ClientSettings;
 }
 

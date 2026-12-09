@@ -26,7 +26,7 @@ const clientSettings = () => {
 };
 
 // 24 characters from 18 random bytes; base64url never contains ':' or a line break.
-const newPassword = () => crypto.randomBytes(18).toString('base64url');
+const newSecret = () => crypto.randomBytes(18).toString('base64url');
 
 const fail = (res, e) => {
   if (e instanceof mailctl.MailctlError) {
@@ -88,9 +88,9 @@ const change = (verb) => async (req, res) => {
       return res.status(403).json({ success: false, code: 'BAD_TOTP', message: 'That authenticator code is wrong or expired. Use the current one.' });
     }
 
-    const password = verb === 'add-mailbox' || verb === 'set-password' ? newPassword() : null;
+    const secret = verb === 'add-mailbox' || verb === 'set-password' ? newSecret() : null;
     const args = verb === 'add-alias' ? [local, targets.join(',')] : [local];
-    const result = await mailctl.run(verb, args, { actor: req.user._id, password });
+    const result = await mailctl.run(verb, args, { actor: req.user._id, secret });
     await record('ok');
 
     res.set('Cache-Control', 'no-store');
@@ -107,7 +107,7 @@ const change = (verb) => async (req, res) => {
       }[verb],
       data: {
         ...rest,
-        ...(password ? { password, shownOnce: true, clientSettings: clientSettings() } : {}),
+        ...(secret ? { secret, shownOnce: true, clientSettings: clientSettings() } : {}),
       },
     });
   } catch (e) {

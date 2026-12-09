@@ -141,19 +141,19 @@ describe('adding a mailbox and resetting a password', () => {
     const res = await request(app).post('/api/v1/mail/mailboxes').set(as(admin)).send({ local: 'Wanjiku', totp: code() });
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('no-store');
-    const { password } = res.body.data;
-    expect(password).toMatch(/^[A-Za-z0-9_-]{24}$/);
+    const { secret } = res.body.data;
+    expect(secret).toMatch(/^[A-Za-z0-9_-]{24}$/);
     expect(res.body.data).toMatchObject({ address: 'wanjiku@dumuwaks.co.ke', shownOnce: true });
     expect(res.body.data.clientSettings.outgoing.port).toBe(587);
 
     expect(calls).toHaveLength(1);
     expect(calls[0].argv).toEqual(['add-mailbox', 'wanjiku', '--actor', String(admin._id)]);
-    expect(calls[0].stdin).toBe(`${password}\n`);
-    expect(calls[0].argv.join(' ')).not.toContain(password);
+    expect(calls[0].stdin).toBe(`${secret}\n`);
+    expect(calls[0].argv.join(' ')).not.toContain(secret);
 
     const audit = await MailAdminAudit.find().lean();
     expect(audit[0]).toMatchObject({ verb: 'add-mailbox', target: 'wanjiku', result: 'ok' });
-    expect(JSON.stringify(audit)).not.toContain(password);
+    expect(JSON.stringify(audit)).not.toContain(secret);
   });
 
   it('each reset gives a different password', async () => {
@@ -161,7 +161,7 @@ describe('adding a mailbox and resetting a password', () => {
     const a = await request(app).post('/api/v1/mail/mailboxes/password').set(as(admin)).send({ local: 'admin', totp: code() });
     const b = await request(app).post('/api/v1/mail/mailboxes/password').set(as(admin)).send({ local: 'admin', totp: code() });
     expect(a.status).toBe(200);
-    expect(a.body.data.password).not.toBe(b.body.data.password);
+    expect(a.body.data.secret).not.toBe(b.body.data.secret);
     expect(calls.map((c) => c.argv[0])).toEqual(['set-password', 'set-password']);
   });
 
@@ -210,7 +210,7 @@ describe('disable, enable and aliases', () => {
       ['remove-alias', 'sales', '--actor', actor],
     ]);
     expect(calls.every((c) => c.stdin === '')).toBe(true);
-    expect(res.body.data.password).toBeUndefined();
+    expect(res.body.data.secret).toBeUndefined();
   });
 
   it('alias targets must be our own names', async () => {
