@@ -544,11 +544,11 @@ PaymentPlanSchema.statics.getPopularPlanTypes = function(limit = 5) {
 /**
  * Pre-save validation middleware
  */
-PaymentPlanSchema.pre('save', function(next) {
+PaymentPlanSchema.pre('save', function() {
   // Validate plan-specific data
   const validation = this.validatePlanData();
   if (!validation.isValid) {
-    return next(new Error(`Validation failed: ${validation.errors.join(', ')}`));
+    throw new Error(`Validation failed: ${validation.errors.join(', ')}`);
   }
 
   // Auto-calculate milestone amounts if percentages are set but amounts aren't
@@ -558,10 +558,9 @@ PaymentPlanSchema.pre('save', function(next) {
 
   // Ensure valid date range
   if (this.validFrom && this.validUntil && this.validFrom >= this.validUntil) {
-    return next(new Error('validUntil must be after validFrom'));
+    throw new Error('validUntil must be after validFrom');
   }
 
-  next();
 });
 
 // Export the model

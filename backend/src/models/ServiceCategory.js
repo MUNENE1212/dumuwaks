@@ -132,14 +132,13 @@ ServiceCategorySchema.virtual('technicianCount', {
 // ===== MIDDLEWARE =====
 
 // Generate slug from name before saving
-ServiceCategorySchema.pre('save', function(next) {
+ServiceCategorySchema.pre('save', function() {
   if (this.isModified('name')) {
     this.slug = this.name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');
   }
-  next();
 });
 
 // ===== STATIC METHODS =====

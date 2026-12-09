@@ -689,7 +689,7 @@ UserSchema.virtual('reviews', {
  * with role 'employee', written outside this schema.)
  */
 const ROLES = UserSchema.path('role').enumValues;
-function guardRole(next) {
+function guardRole() {
   const update = this.getUpdate() || {};
   const candidates = [update.role, update.$set && update.$set.role, update.$setOnInsert && update.$setOnInsert.role];
   const bad = candidates.find((r) => r !== undefined && !ROLES.includes(r));
@@ -697,45 +697,35 @@ function guardRole(next) {
     const err = new Error(`Invalid role '${bad}'`);
     err.name = 'ValidationError';
     err.errors = { role: { message: `Invalid role '${bad}'` } };
-    return next(err);
+    throw err;
   }
-  next();
 }
 UserSchema.pre(['updateOne', 'updateMany', 'findOneAndUpdate', 'replaceOne', 'findOneAndReplace'], guardRole);
-UserSchema.pre('insertMany', function (next, docs) {
+UserSchema.pre('insertMany', function (docs) {
   const list = Array.isArray(docs) ? docs : [docs];
   const bad = list.find((d) => d && d.role !== undefined && !ROLES.includes(d.role));
-  if (bad) return next(new Error(`Invalid role '${bad.role}'`));
-  next();
+  if (bad) throw new Error(`Invalid role '${bad.role}'`);
 });
 
 // Hash password before saving
-UserSchema.pre('save', async function(next) {
-  if (!this.isModified('password')) return next();
-
-  try {
-    const salt = await bcrypt.genSalt(12);
-    this.password = await bcrypt.hash(this.password, salt);
-    next();
-  } catch (error) {
-    next(error);
-  }
+UserSchema.pre('save', async function() {
+  if (!this.isModified('password')) return;
+  const salt = await bcrypt.genSalt(12);
+  this.password = await bcrypt.hash(this.password, salt);
 });
 
 // Update lastSeen on save if isOnline changed to false
-UserSchema.pre('save', function(next) {
+UserSchema.pre('save', function() {
   if (this.isModified('isOnline') && !this.isOnline) {
     this.lastSeen = new Date();
   }
-  next();
 });
 
 // Validate work gallery images limit (max 10)
-UserSchema.pre('save', function(next) {
+UserSchema.pre('save', function() {
   if (this.workGalleryImages && this.workGalleryImages.length > 10) {
-    return next(new Error('Maximum 10 work gallery images allowed per technician'));
+    throw new Error('Maximum 10 work gallery images allowed per technician');
   }
-  next();
 });
 
 // ===== METHODS =====
