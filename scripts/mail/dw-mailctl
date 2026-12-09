@@ -1,0 +1,511 @@
+#!/usr/bin/env python3
+"""
+dw-mailctl: DumuWaks mailbox and alias control. The ONLY way the web app
+changes the mail server.
+
+Installed as /usr/local/sbin/dw-mailctl (root:root 0755). The backend runs it
+as `sudo -n /usr/local/sbin/dw-mailctl <verb> ...` through one sudoers rule
+(scripts/mail/sudoers.d-dw-mailctl). It runs as root, so it trusts nothing it
+is given:
+
+  * It only ever touches @dumuwaks.co.ke. The Dovecot password file is shared
+    with ementech.co.ke: every line that is not @dumuwaks.co.ke is written back
+    byte for byte, and the write is refused if that ever would not be so.
+  * Names are checked against a strict pattern; no shell is ever used.
+  * Passwords arrive on stdin, are hashed with `doveadm pw` (stdin), and are
+    never written anywhere in clear, never logged, never put in argv.
+  * Each change: lock -> back up -> write temp files -> verify -> atomic rename.
+  * It cannot delete a mailbox or its mail; that stays a job done by hand.
+
+Verbs (output is one JSON object on stdout; exit 0 ok, 2 refused, 1 failed):
+
+  list
+  add-mailbox   <local>                 password on stdin
+  set-password  <local>                 password on stdin
+  disable       <local>                 login and sending off; mail still delivered
+  enable        <local>
+  add-alias     <local> <target>[,<target>...]   targets: existing mailboxes here
+  remove-alias  <local>
+  queue                                 count of queued mail to/from the domain
+
+  --actor <id>  who asked (logged); required for every change.
+"""
+
+import datetime as _dt
+import fcntl
+import grp
+import json
+import os
+import pwd
+import re
+import shutil
+import subprocess
+import sys
+
+DOMAIN = "dumuwaks.co.ke"
+
+# Paths are constants on purpose: sudo resets the environment, and nothing the
+# caller passes can point this at another file. Tests patch these in-process.
+PATHS = {
+    "mailboxes": "/etc/postfix/virtual_mailboxes",
+    "aliases": "/etc/postfix/virtual_aliases",
+    "sender_login": "/etc/postfix/sender_login",
+    "passwd": "/etc/dovecot/passwd",
+    "maildir_root": "/var/mail/vhosts",
+    "backup_root": "/var/backups/dw-mailctl",
+    "lock": "/run/lock/dw-mailctl.lock",
+}
+BIN = {
+    "postmap": "/usr/sbin/postmap",
+    "doveadm": "/usr/bin/doveadm",
+    "postqueue": "/usr/sbin/postqueue",
+    "logger": "/usr/bin/logger",
+}
+OWNERS = {"passwd": ("dovecot", "dovecot", 0o640), "maildir": ("vmail", "vmail", 0o2770)}
+KEEP_BACKUPS = 30
+
+LOCAL_RE = re.compile(r"^[a-z0-9](?:[a-z0-9_-]|\.(?!\.)){0,62}[a-z0-9]$|^[a-z0-9]$")
+ACTOR_RE = re.compile(r"^[A-Za-z0-9_.:@-]{1,80}$")
+
+# The platform logs in as these with credentials in its env: changing their
+# password or disabling them from the web would break mail. Do it on the box.
+APP_ACCOUNTS = {"noreply", "support"}
+# admin@ receives postmaster@, abuse@ and dmarc@ (RFC 2142); keep it on.
+NEVER_DISABLE = APP_ACCOUNTS | {"admin"}
+# RFC 2142 addresses must always exist.
+PROTECTED_ALIASES = {"postmaster", "abuse"}
+MIN_PASSWORD = 16
+
+
+class Refused(Exception):
+    """The request is understood and not allowed. Exit 2."""
+
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
+# --------------------------------------------------------------------- helpers
+
+def addr(local):
+    return f"{local}@{DOMAIN}"
+
+
+def check_local(local):
+    if not isinstance(local, str) or not LOCAL_RE.match(local):
+        raise Refused("BAD_NAME", "Use 1-64 lower-case letters, digits, '.', '_' or '-', starting and ending with a letter or digit.")
+    return local
+
+
+def is_ours(line, sep):
+    """True if this map/passwd line is for an @dumuwaks.co.ke key."""
+    key = line.split(sep, 1)[0].strip()
+    return key.lower().endswith("@" + DOMAIN)
+
+
+def read_lines(path):
+    with open(path, "r", encoding="utf-8") as f:
+        return f.read().splitlines()
+
+
+def split_lines(lines, sep):
+    ours = [l for l in lines if l.strip() and not l.lstrip().startswith("#") and is_ours(l, sep)]
+    return ours
+
+
+def rebuild(lines, sep, new_ours):  # sep None = any whitespace (Postfix maps)
+    """Keep every line that is not ours, in place and unchanged; put ours where
+    the first of ours was (or at the end)."""
+    out, placed = [], False
+    for l in lines:
+        if l.strip() and not l.lstrip().startswith("#") and is_ours(l, sep):
+            if not placed:
+                out.extend(new_ours)
+                placed = True
+            continue
+        out.append(l)
+    if not placed:
+        out.extend(new_ours)
+    return out
+
+
+def others(lines, sep):
+    return [l for l in lines if not (l.strip() and not l.lstrip().startswith("#") and is_ours(l, sep))]
+
+
+def parse_map(lines):
+    """Postfix map lines -> {key: value} for our domain."""
+    m = {}
+    for l in split_lines(lines, None):
+        parts = l.split(None, 1)
+        if len(parts) == 2:
+            m[parts[0].lower()] = parts[1].strip()
+    return m
+
+
+def parse_passwd(lines):
+    """Dovecot passwd-file lines -> {user: fields list} for our domain."""
+    p = {}
+    for l in split_lines(lines, ":"):
+        fields = l.split(":")
+        p[fields[0].lower()] = fields
+    return p
+
+
+def log(actor, verb, target, result):
+    msg = f"actor={actor} verb={verb} target={target or '-'} result={result}"
+    try:
+        subprocess.run([BIN["logger"], "-t", "dw-mailctl", msg], check=False, timeout=5)
+    except Exception:
+        pass
+
+
+def run(argv, stdin=None, timeout=30):
+    res = subprocess.run(argv, input=stdin, capture_output=True, text=True, timeout=timeout)
+    if res.returncode != 0:
+        # Never echo stdin; stderr of these tools does not contain it.
+        raise RuntimeError(f"{os.path.basename(argv[0])} exited {res.returncode}: {res.stderr.strip()[:200]}")
+    return res.stdout
+
+
+def hash_password(password):
+    if len(password) < MIN_PASSWORD:
+        raise Refused("WEAK_PASSWORD", f"Use at least {MIN_PASSWORD} characters.")
+    if any(c in password for c in "\n\r:"):
+        raise Refused("BAD_PASSWORD", "The password cannot contain ':' or a line break.")
+    out = run([BIN["doveadm"], "pw", "-s", "SSHA256"], stdin=f"{password}\n{password}\n").strip()
+    if not out.startswith("{SSHA256}"):
+        raise RuntimeError("doveadm pw gave no SSHA256 hash")
+    return out
+
+
+def read_password():
+    data = sys.stdin.readline()
+    return data.rstrip("\n").rstrip("\r")
+
+
+# --------------------------------------------------------------------- writing
+
+def backup(stamp, names):
+    d = os.path.join(PATHS["backup_root"], stamp)
+    os.makedirs(d, mode=0o700, exist_ok=True)
+    for n in names:
+        src = PATHS[n]
+        if os.path.exists(src):
+            shutil.copy2(src, os.path.join(d, os.path.basename(src)))
+    # keep the newest KEEP_BACKUPS
+    entries = sorted(e for e in os.listdir(PATHS["backup_root"]) if re.match(r"^\d{8}T\d{6}Z", e))
+    for old in entries[:-KEEP_BACKUPS]:
+        shutil.rmtree(os.path.join(PATHS["backup_root"], old), ignore_errors=True)
+    return d
+
+
+def write_atomic(path, lines, owner=None, mode=None):
+    st = os.stat(path) if os.path.exists(path) else None
+    tmp = f"{path}.dw-mailctl.tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+    if owner:
+        os.chown(tmp, pwd.getpwnam(owner[0]).pw_uid, grp.getgrnam(owner[1]).gr_gid)
+        os.chmod(tmp, owner[2])
+    elif st:
+        os.chown(tmp, st.st_uid, st.st_gid)
+        os.chmod(tmp, mode or (st.st_mode & 0o7777))
+    return tmp
+
+
+def install_map(name, lines, check):
+    """Write a Postfix hash map via a temp file, postmap it, verify lookups on
+    the temp .db, then rename source and .db into place."""
+    path = PATHS[name]
+    tmp = write_atomic(path, lines)
+    try:
+        run([BIN["postmap"], f"hash:{tmp}"])
+        for key, want in check.items():
+            got = subprocess.run([BIN["postmap"], "-q", key, f"hash:{tmp}"], capture_output=True, text=True).stdout.strip()
+            if got != (want or ""):
+                raise RuntimeError(f"{name}: lookup of {key} gave '{got}', expected '{want or ''}'")
+        os.replace(f"{tmp}.db", f"{path}.db")
+        os.replace(tmp, path)
+    finally:
+        for leftover in (tmp, f"{tmp}.db"):
+            if os.path.exists(leftover):
+                os.remove(leftover)
+
+
+def install_passwd(before_lines, new_lines):
+    """The shared Dovecot password file. Refuse unless every non-dumuwaks line
+    survives byte for byte, in order."""
+    if others(before_lines, ":") != others(new_lines, ":"):
+        raise RuntimeError("refusing to write /etc/dovecot/passwd: a line for another domain would change")
+    tmp = write_atomic(PATHS["passwd"], new_lines, owner=OWNERS["passwd"])
+    os.replace(tmp, PATHS["passwd"])
+
+
+def make_maildir(local):
+    base = os.path.join(PATHS["maildir_root"], DOMAIN, local)
+    user, group, mode = OWNERS["maildir"]
+    uid, gid = pwd.getpwnam(user).pw_uid, grp.getgrnam(group).gr_gid
+    for d in (base, *(os.path.join(base, s) for s in ("cur", "new", "tmp"))):
+        os.makedirs(d, exist_ok=True)
+        os.chown(d, uid, gid)
+        os.chmod(d, mode)
+
+
+# --------------------------------------------------------------------- state
+
+class State:
+    def __init__(self):
+        self.mb_lines = read_lines(PATHS["mailboxes"])
+        self.al_lines = read_lines(PATHS["aliases"])
+        self.sl_lines = read_lines(PATHS["sender_login"])
+        self.pw_lines = read_lines(PATHS["passwd"])
+        self.mailboxes = parse_map(self.mb_lines)       # addr -> "dumuwaks.co.ke/local/"
+        self.aliases = parse_map(self.al_lines)         # addr -> "a@d,b@d"
+        self.senders = parse_map(self.sl_lines)         # addr -> addr
+        self.passwd = parse_passwd(self.pw_lines)       # addr -> fields
+
+    def disabled(self, a):
+        f = self.passwd.get(a)
+        return bool(f) and any(x.split("=")[0] == "nologin" for x in (f[7].split() if len(f) > 7 else []))
+
+    def summary(self):
+        mailboxes = []
+        for a in sorted(self.mailboxes):
+            local = a.split("@")[0]
+            mailboxes.append({
+                "address": a,
+                "disabled": self.disabled(a),
+                "canLogin": a in self.passwd and not self.disabled(a),
+                "canSend": a in self.senders,
+                "appAccount": local in APP_ACCOUNTS,
+                # What the helper will allow, so the site never offers a button it refuses.
+                "canResetPassword": local not in APP_ACCOUNTS,
+                "canDisable": local not in NEVER_DISABLE,
+            })
+        aliases = []
+        for a in sorted(self.aliases):
+            targets = [t.strip() for t in self.aliases[a].split(",") if t.strip()]
+            if a in self.mailboxes and targets == [a]:
+                continue  # a mailbox's self-alias, not an alias
+            aliases.append({"address": a, "targets": [t for t in targets if t != a], "keepsCopy": a in targets,
+                            "protected": a.split("@")[0] in PROTECTED_ALIASES})
+        return {"domain": DOMAIN, "mailboxes": mailboxes, "aliases": aliases}
+
+
+def fmt_map(m):
+    return [f"{k} {v}" for k, v in m.items()]
+
+
+# --------------------------------------------------------------------- verbs
+
+def v_list(_args, _actor):
+    return State().summary()
+
+
+def v_add_mailbox(args, actor):
+    local = check_local(args[0])
+    a = addr(local)
+    s = State()
+    if a in s.mailboxes or a in s.passwd:
+        raise Refused("EXISTS", f"{a} already exists.")
+    if a in s.aliases:
+        raise Refused("IS_ALIAS", f"{a} is an alias. Remove the alias first.")
+    hashed = hash_password(read_password())
+    stamp = _dt.datetime.now(_dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    backup(stamp, ["mailboxes", "aliases", "sender_login", "passwd"])
+    make_maildir(local)
+    mb = dict(s.mailboxes); mb[a] = f"{DOMAIN}/{local}/"
+    sl = dict(s.senders); sl[a] = a
+    install_map("mailboxes", rebuild(s.mb_lines, None, fmt_map(mb)), {a: f"{DOMAIN}/{local}/"})
+    install_map("sender_login", rebuild(s.sl_lines, None, fmt_map(sl)), {a: a})
+    pw = {k: ":".join(v) for k, v in s.passwd.items()}
+    pw[a] = f"{a}:{hashed}"
+    install_passwd(s.pw_lines, rebuild(s.pw_lines, ":", list(pw.values())))
+    return {"done": "add-mailbox", "address": a}
+
+
+def v_set_password(args, actor):
+    local = check_local(args[0])
+    a = addr(local)
+    if local in APP_ACCOUNTS:
+        raise Refused("APP_ACCOUNT", f"The platform logs in as {a}. Change its password on the box (runbook), with the env.")
+    s = State()
+    if a not in s.passwd:
+        raise Refused("NO_MAILBOX", f"{a} is not a mailbox.")
+    hashed = hash_password(read_password())
+    stamp = _dt.datetime.now(_dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    backup(stamp, ["passwd"])
+    fields = list(s.passwd[a])
+    fields[1] = hashed
+    pw = {k: ":".join(v) for k, v in s.passwd.items()}
+    pw[a] = ":".join(fields)
+    install_passwd(s.pw_lines, rebuild(s.pw_lines, ":", list(pw.values())))
+    return {"done": "set-password", "address": a}
+
+
+def _set_disabled(local, disabled):
+    a = addr(local)
+    s = State()
+    if a not in s.passwd or a not in s.mailboxes:
+        raise Refused("NO_MAILBOX", f"{a} is not a mailbox.")
+    if disabled and local in NEVER_DISABLE:
+        raise Refused("PROTECTED", f"{a} cannot be disabled from the site.")
+    stamp = _dt.datetime.now(_dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    backup(stamp, ["sender_login", "passwd"])
+    fields = list(s.passwd[a]) + [""] * (8 - len(s.passwd[a]))
+    extra = [x for x in fields[7].split() if x.split("=")[0] not in ("nologin", "reason")]
+    if disabled:
+        extra += ["nologin=y", "reason=Mailbox_disabled"]
+    fields[7] = " ".join(extra)
+    while len(fields) > 2 and fields[-1] == "":
+        fields.pop()
+    pw = {k: ":".join(v) for k, v in s.passwd.items()}
+    pw[a] = ":".join(fields)
+    sl = dict(s.senders)
+    if disabled:
+        sl.pop(a, None)
+    else:
+        sl[a] = a
+    install_passwd(s.pw_lines, rebuild(s.pw_lines, ":", list(pw.values())))
+    install_map("sender_login", rebuild(s.sl_lines, None, fmt_map(sl)), {a: None if disabled else a})
+    return {"done": "disable" if disabled else "enable", "address": a}
+
+
+def v_disable(args, actor):
+    return _set_disabled(check_local(args[0]), True)
+
+
+def v_enable(args, actor):
+    return _set_disabled(check_local(args[0]), False)
+
+
+def v_add_alias(args, actor):
+    local = check_local(args[0])
+    a = addr(local)
+    targets = []
+    for t in (x.strip().lower() for x in args[1].split(",") if x.strip()):
+        if "@" in t:
+            if not t.endswith("@" + DOMAIN):
+                raise Refused("EXTERNAL", "Aliases only forward to our own mailboxes.")
+            t = t[: -len("@" + DOMAIN)]
+        targets.append(check_local(t))
+    if not targets or len(targets) > 10:
+        raise Refused("BAD_TARGETS", "Give 1 to 10 target mailboxes.")
+    s = State()
+    if a in s.mailboxes:
+        raise Refused("IS_MAILBOX", f"{a} is a mailbox, not an alias.")
+    taddrs = []
+    for t in targets:
+        ta = addr(t)
+        if ta not in s.mailboxes:
+            raise Refused("NO_TARGET", f"{ta} is not a mailbox here. Aliases only forward to our own mailboxes.")
+        if ta not in taddrs:
+            taddrs.append(ta)
+    stamp = _dt.datetime.now(_dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    backup(stamp, ["aliases"])
+    al = dict(s.aliases)
+    al[a] = ",".join(taddrs)
+    install_map("aliases", rebuild(s.al_lines, None, fmt_map(al)), {a: ",".join(taddrs)})
+    return {"done": "add-alias", "address": a, "targets": taddrs}
+
+
+def v_remove_alias(args, actor):
+    local = check_local(args[0])
+    a = addr(local)
+    if local in PROTECTED_ALIASES:
+        raise Refused("PROTECTED", f"{a} must exist (RFC 2142).")
+    s = State()
+    if a not in s.aliases or a in s.mailboxes:
+        raise Refused("NO_ALIAS", f"{a} is not an alias.")
+    stamp = _dt.datetime.now(_dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    backup(stamp, ["aliases"])
+    al = dict(s.aliases)
+    del al[a]
+    install_map("aliases", rebuild(s.al_lines, None, fmt_map(al)), {a: None})
+    return {"done": "remove-alias", "address": a}
+
+
+def v_queue(_args, _actor):
+    out = run([BIN["postqueue"], "-j"])
+    total = deferred = 0
+    for line in out.splitlines():
+        try:
+            q = json.loads(line)
+        except ValueError:
+            continue
+        people = [q.get("sender", "")] + [r.get("address", "") for r in q.get("recipients", [])]
+        if any(p.lower().endswith("@" + DOMAIN) for p in people):
+            total += 1
+            if q.get("queue_name") == "deferred":
+                deferred += 1
+    return {"domain": DOMAIN, "queued": total, "deferred": deferred}
+
+
+VERBS = {
+    "list": (v_list, 0, False),
+    "add-mailbox": (v_add_mailbox, 1, True),
+    "set-password": (v_set_password, 1, True),
+    "disable": (v_disable, 1, True),
+    "enable": (v_enable, 1, True),
+    "add-alias": (v_add_alias, 2, True),
+    "remove-alias": (v_remove_alias, 1, True),
+    "queue": (v_queue, 0, False),
+}
+
+
+def main(argv):
+    args, actor = [], None
+    it = iter(argv)
+    for x in it:
+        if x == "--actor":
+            actor = next(it, None)
+        else:
+            args.append(x)
+    if not args or args[0] not in VERBS:
+        print(json.dumps({"ok": False, "code": "USAGE", "message": "verbs: " + ", ".join(VERBS)}))
+        return 2
+    verb, rest = args[0], args[1:]
+    fn, nargs, changes = VERBS[verb]
+    if len(rest) != nargs:
+        print(json.dumps({"ok": False, "code": "USAGE", "message": f"{verb} takes {nargs} argument(s)"}))
+        return 2
+    if changes and (not actor or not ACTOR_RE.match(actor)):
+        print(json.dumps({"ok": False, "code": "NO_ACTOR", "message": "--actor <id> is required for changes"}))
+        return 2
+    target = rest[0] if rest else None
+    lock = open(PATHS["lock"], "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        lock.close()
+        print(json.dumps({"ok": False, "code": "BUSY", "message": "another change is running; try again"}))
+        return 2
+    try:
+        result = fn(rest, actor)
+        if changes:
+            log(actor, verb, target, "ok")
+        print(json.dumps({"ok": True, **result}))
+        return 0
+    except Refused as e:
+        if changes:
+            log(actor, verb, target, f"refused:{e.code}")
+        print(json.dumps({"ok": False, "code": e.code, "message": str(e)}))
+        return 2
+    except Exception as e:  # noqa: BLE001 - one line, no secrets
+        if changes:
+            log(actor, verb, target, "failed")
+        print(json.dumps({"ok": False, "code": "FAILED", "message": str(e)[:300]}))
+        return 1
+    finally:
+        fcntl.flock(lock, fcntl.LOCK_UN)
+        lock.close()
+
+
+if __name__ == "__main__":
+    if os.geteuid() != 0:
+        print(json.dumps({"ok": False, "code": "NOT_ROOT", "message": "run through sudo"}))
+        sys.exit(1)
+    sys.exit(main(sys.argv[1:]))

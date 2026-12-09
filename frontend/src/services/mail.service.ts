@@ -52,6 +52,62 @@ export interface MailHealth {
     | { error: string };
 }
 
+
+export interface Mailbox {
+  address: string;
+  disabled: boolean;
+  canLogin: boolean;
+  canSend: boolean;
+  appAccount: boolean;
+  canResetPassword: boolean;
+  canDisable: boolean;
+}
+export interface MailAlias {
+  address: string;
+  targets: string[];
+  keepsCopy: boolean;
+  protected: boolean;
+}
+export interface ClientSettings {
+  incoming: { protocol: string; host: string; port: number; security: string };
+  outgoing: { protocol: string; host: string; port: number; security: string };
+  username: string;
+}
+export interface MailboxState {
+  domain: string;
+  mailboxes: Mailbox[];
+  aliases: MailAlias[];
+  queue: { queued: number; deferred: number } | null;
+  clientSettings: ClientSettings;
+}
+export interface MailboxAuditRow {
+  _id: string;
+  verb: 'add-mailbox' | 'set-password' | 'disable' | 'enable' | 'add-alias' | 'remove-alias';
+  target?: string;
+  targets?: string[];
+  result: 'ok' | 'refused' | 'failed';
+  code?: string;
+  createdAt: string;
+  actor?: { firstName?: string; lastName?: string; role?: string };
+}
+export type MailboxAction = 'add-mailbox' | 'set-password' | 'disable' | 'enable' | 'add-alias' | 'remove-alias';
+export interface MailboxResult {
+  message: string;
+  address: string;
+  /** Only for add-mailbox and set-password, and only in this one response. */
+  secret?: string;
+  clientSettings?: ClientSettings;
+}
+
+const ACTION_PATH: Record<MailboxAction, string> = {
+  'add-mailbox': '/mail/mailboxes',
+  'set-password': '/mail/mailboxes/password',
+  disable: '/mail/mailboxes/disable',
+  enable: '/mail/mailboxes/enable',
+  'add-alias': '/mail/aliases',
+  'remove-alias': '/mail/aliases/remove',
+};
+
 export interface MailActionError {
   code?: string;
   message: string;
@@ -83,6 +139,19 @@ const mailService = {
   async test(): Promise<string> {
     const res = await axios.post('/mail/test');
     return res.data.message;
+  },
+  async mailboxes(): Promise<MailboxState> {
+    const res = await axios.get('/mail/mailboxes', { quietErrors: true });
+    return res.data.data;
+  },
+  async mailboxAudit(): Promise<MailboxAuditRow[]> {
+    const res = await axios.get('/mail/mailboxes/audit');
+    return res.data.data;
+  },
+  /** Errors are shown inline by the dialog, so no toast. */
+  async mailboxAction(action: MailboxAction, body: { local: string; totp: string; targets?: string[] }): Promise<MailboxResult> {
+    const res = await axios.post(ACTION_PATH[action], body, { quietErrors: true });
+    return { message: res.data.message, ...res.data.data };
   },
 };
 

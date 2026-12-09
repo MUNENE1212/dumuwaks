@@ -3,12 +3,13 @@ import { clsx } from 'clsx';
 import toast from 'react-hot-toast';
 import { AlertCircle, CheckCircle2, Mail, RefreshCw, Search, Send, XCircle } from 'lucide-react';
 import { useAppSelector } from '@/store/hooks';
+import Mailboxes from '@/components/mail/Mailboxes';
 import mailService, { DnsVerdict, MailHealth, MailKind, MailLogEntry, MailLogPage, MailState } from '@/services/mail.service';
 
 /**
  * Mail for staff. Customer care: the sent-mail log and resending a
  * verification or reset link. Admin also: the health panel.
- * (Inbox and Mailboxes are separate pull requests.)
+ * Admin also: mailboxes and aliases (components/mail/Mailboxes).
  */
 
 const KIND_LABEL: Record<MailKind, string> = {
@@ -38,13 +39,13 @@ const when = (iso?: string | null) =>
 
 const name = (u?: { firstName?: string; lastName?: string }) => [u?.firstName, u?.lastName].filter(Boolean).join(' ');
 
-type Tab = 'sent' | 'health';
+type Tab = 'sent' | 'health' | 'mailboxes';
 
 const MailCenter: React.FC = () => {
   const role = useAppSelector((s) => s.auth.user?.role);
   const isAdmin = role === 'admin';
   const [tab, setTab] = useState<Tab>('sent');
-  const tabs: { key: Tab; label: string }[] = [{ key: 'sent', label: 'Sent mail' }, ...(isAdmin ? [{ key: 'health' as Tab, label: 'Health' }] : [])];
+  const tabs: { key: Tab; label: string }[] = [{ key: 'sent', label: 'Sent mail' }, ...(isAdmin ? [{ key: 'health' as Tab, label: 'Health' }, { key: 'mailboxes' as Tab, label: 'Mailboxes' }] : [])];
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -78,6 +79,7 @@ const MailCenter: React.FC = () => {
 
       {tab === 'sent' && <SentMail isAdmin={isAdmin} />}
       {tab === 'health' && isAdmin && <Health />}
+      {tab === 'mailboxes' && isAdmin && <Mailboxes />}
     </div>
   );
 };
