@@ -54,10 +54,10 @@ const spawnRunner = (argv, stdin) =>
 let runner = spawnRunner;
 
 /**
- * run('add-mailbox', ['wanjiku'], { actor, password }) -> helper's JSON result.
+ * run('add-mailbox', ['wanjiku'], { actor, secret }) -> helper's JSON result.
  * Throws MailctlError with an HTTP status.
  */
-async function run(verb, args = [], { actor, password } = {}) {
+async function run(verb, args = [], { actor, secret } = {}) {
   if (runner === spawnRunner && !installed()) {
     throw new MailctlError('NOT_INSTALLED', 'Mailbox control is not installed on the mail server yet.', 503);
   }
@@ -65,7 +65,7 @@ async function run(verb, args = [], { actor, password } = {}) {
   if (actor) argv.push('--actor', String(actor));
   let res;
   try {
-    res = await runner(argv, password ? `${password}\n` : '');
+    res = await runner(argv, secret ? `${secret}\n` : '');
   } catch (e) {
     throw new MailctlError('UNAVAILABLE', `Could not run the mail helper (${e.code || e.name}).`, 503);
   }
