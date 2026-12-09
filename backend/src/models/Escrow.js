@@ -421,13 +421,12 @@ EscrowSchema.virtual('remainingBalance').get(function() {
 /**
  * Pre-save middleware to set expiration date
  */
-EscrowSchema.pre('save', function(next) {
+EscrowSchema.pre('save', function() {
   // Set expiresAt for new escrows
   if (this.isNew && !this.expiresAt) {
     const days = this.autoReleaseAfterDays || 3;
     this.expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
   }
-  next();
 });
 
 /**

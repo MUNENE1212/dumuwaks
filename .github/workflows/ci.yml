@@ -77,6 +77,11 @@ jobs:
       - name: Dependency audit (production, high+)
         run: npm audit --omit=dev --audit-level=high
       - name: Tests
+        # MongoDB driver 7 loads runtime adapters with a dynamic import(), which
+        # Jest's sandbox refuses without this flag (connections then fail with
+        # "Missing required sub-document 'driver'"). Tests only; prod is plain Node.
+        env:
+          NODE_OPTIONS: --experimental-vm-modules
         run: npx jest --ci --forceExit
         timeout-minutes: 15
 

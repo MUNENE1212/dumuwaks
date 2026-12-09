@@ -357,7 +357,7 @@ TransactionSchema.virtual('processingTime').get(function() {
 // ===== MIDDLEWARE =====
 
 // Generate transaction number before saving
-TransactionSchema.pre('save', async function(next) {
+TransactionSchema.pre('save', async function() {
   if (!this.transactionNumber) {
     const count = await mongoose.model('Transaction').countDocuments();
     const date = new Date();
@@ -367,11 +367,10 @@ TransactionSchema.pre('save', async function(next) {
     const sequence = (count + 1).toString().padStart(6, '0');
     this.transactionNumber = `TXN${year}${month}${day}${sequence}`;
   }
-  next();
 });
 
 // Update timestamps based on status changes
-TransactionSchema.pre('save', function(next) {
+TransactionSchema.pre('save', function() {
   if (this.isModified('status')) {
     const now = new Date();
 
@@ -393,7 +392,6 @@ TransactionSchema.pre('save', function(next) {
         break;
     }
   }
-  next();
 });
 
 // ===== METHODS =====

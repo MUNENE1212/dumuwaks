@@ -148,9 +148,8 @@ ConversationSchema.virtual('activeParticipants').get(function() {
 // ===== MIDDLEWARE =====
 
 // Update lastActivity on save
-ConversationSchema.pre('save', function(next) {
+ConversationSchema.pre('save', function() {
   this.metadata.lastActivity = new Date();
-  next();
 });
 
 // Increment message count when a new message is added
