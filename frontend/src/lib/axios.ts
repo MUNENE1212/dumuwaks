@@ -2,6 +2,14 @@ import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { API_URL, STORAGE_KEYS } from '@/config/constants';
 import toast from 'react-hot-toast';
 
+// A caller that shows its own error inline passes { quietErrors: true }:
+// no toast. Sign-out on 401 and the 2FA redirect still happen.
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    quietErrors?: boolean;
+  }
+}
+
 // Create axios instance
 const axiosInstance = axios.create({
   baseURL: API_URL,
@@ -73,6 +81,9 @@ axiosInstance.interceptors.response.use(
 
     const { status, data } = response;
     const isAuthEndpoint = error.config?.url?.includes('/auth');
+    if (error.config?.quietErrors && status !== 401 && data?.code !== 'TWO_FACTOR_REQUIRED') {
+      return Promise.reject(error);
+    }
 
     // Handle specific error statuses
     switch (status) {

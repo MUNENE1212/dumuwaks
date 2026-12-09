@@ -151,6 +151,8 @@ class MailctlTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual([m["address"] for m in res["mailboxes"]], ["admin@dumuwaks.co.ke", "noreply@dumuwaks.co.ke", "support@dumuwaks.co.ke"])
         self.assertTrue(all(m["canLogin"] and m["canSend"] for m in res["mailboxes"]))
+        rights = {m["address"].split("@")[0]: (m["canResetPassword"], m["canDisable"]) for m in res["mailboxes"]}
+        self.assertEqual(rights, {"admin": (True, False), "noreply": (False, False), "support": (False, False)})
         aliases = {a["address"]: a for a in res["aliases"]}
         self.assertEqual(aliases["hello@dumuwaks.co.ke"]["targets"], ["support@dumuwaks.co.ke"])
         self.assertTrue(aliases["postmaster@dumuwaks.co.ke"]["protected"])

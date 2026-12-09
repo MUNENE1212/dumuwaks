@@ -630,6 +630,8 @@ const sendFreshVerification = async (user, by) => {
   return true;
 };
 exports.sendFreshVerification = sendFreshVerification;
+// Step-up checks (mailbox admin) reuse the same TOTP check as login.
+exports.totpOk = totpOk;
 
 /**
  * @desc    Resend verification email
