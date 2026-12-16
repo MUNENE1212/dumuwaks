@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The public, signed-out pages of the SPA (frontend/src/App.tsx). Every
+     other route sits behind ProtectedRoute and is not for search engines.
+     Hand-kept: add a page here when App.tsx gains a public route. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://dumuwaks.co.ke/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
+  <url><loc>https://dumuwaks.co.ke/how-it-works</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://dumuwaks.co.ke/faq</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://dumuwaks.co.ke/about</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://dumuwaks.co.ke/register</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://dumuwaks.co.ke/whatsapp-support</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://dumuwaks.co.ke/careers</loc><changefreq>monthly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://dumuwaks.co.ke/terms</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
+  <url><loc>https://dumuwaks.co.ke/privacy</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
+</urlset>

@@ -1,6 +1,8 @@
 # Dumuwaks — dumuwaks.co.ke
 # SPA served via nginx try_files; every route renders client-side.
-# The content-site sitemap lives in the seo/ Next app (see seo/src/app/sitemap.ts).
+# sitemap.xml (frontend/public) lists the public, signed-out pages.
 User-agent: *
 Allow: /
 Disallow: /admin
+
+Sitemap: https://dumuwaks.co.ke/sitemap.xml
