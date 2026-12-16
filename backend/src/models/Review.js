@@ -256,14 +256,13 @@ ReviewSchema.virtual('hasResponse').get(function() {
 // ===== MIDDLEWARE =====
 
 // Update helpful counts
-ReviewSchema.pre('save', function(next) {
+ReviewSchema.pre('save', function() {
   if (this.isModified('helpful')) {
     this.helpfulCount = this.helpful.length;
   }
   if (this.isModified('notHelpful')) {
     this.notHelpfulCount = this.notHelpful.length;
   }
-  next();
 });
 
 // Update reviewee's rating after saving

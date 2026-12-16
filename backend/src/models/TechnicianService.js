@@ -339,11 +339,10 @@ TechnicianServiceSchema.virtual('completionRate').get(function() {
 // ===== MIDDLEWARE =====
 
 // Validate portfolio images limit (max 15)
-TechnicianServiceSchema.pre('save', function(next) {
+TechnicianServiceSchema.pre('save', function() {
   if (this.portfolioImages && this.portfolioImages.length > 15) {
-    return next(new Error('Maximum 15 portfolio images allowed per service'));
+    throw new Error('Maximum 15 portfolio images allowed per service');
   }
-  next();
 });
 
 // Update technician's service count when creating/deleting

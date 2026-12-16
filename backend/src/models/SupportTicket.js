@@ -284,16 +284,15 @@ SupportTicketSchema.virtual('messageCount').get(function() {
 // ===== MIDDLEWARE =====
 
 // Generate ticket number before validation (so it's available when validation runs)
-SupportTicketSchema.pre('validate', async function(next) {
+SupportTicketSchema.pre('validate', async function() {
   if (this.isNew && !this.ticketNumber) {
     const count = await this.constructor.countDocuments();
     this.ticketNumber = `TKT-${Date.now()}-${(count + 1).toString().padStart(6, '0')}`;
   }
-  next();
 });
 
 // Update timestamps based on status changes
-SupportTicketSchema.pre('save', function(next) {
+SupportTicketSchema.pre('save', function() {
   if (this.isModified('status')) {
     const now = new Date();
 
@@ -326,11 +325,10 @@ SupportTicketSchema.pre('save', function(next) {
       changedBy: this._currentUser // Set via controller
     });
   }
-  next();
 });
 
 // Update first response time
-SupportTicketSchema.pre('save', function(next) {
+SupportTicketSchema.pre('save', function() {
   if (this.isModified('messages') && !this.firstResponseAt && this.messages.length > 0) {
     // Find first support/admin response
     const supportResponse = this.messages.find(m =>
@@ -347,7 +345,6 @@ SupportTicketSchema.pre('save', function(next) {
       }
     }
   }
-  next();
 });
 
 // ===== METHODS =====

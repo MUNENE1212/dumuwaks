@@ -342,22 +342,20 @@ MatchingInteractionSchema.statics.getPopularInteractions = async function(days =
 };
 
 // Pre-save hook to calculate duration
-MatchingInteractionSchema.pre('save', function(next) {
+MatchingInteractionSchema.pre('save', function() {
   if (this.processing?.startTime && this.processing?.endTime) {
     this.processing.duration =
       this.processing.endTime - this.processing.startTime;
   }
-  next();
 });
 
 // Pre-save hook to set data retention
-MatchingInteractionSchema.pre('save', function(next) {
+MatchingInteractionSchema.pre('save', function() {
   if (!this.dataRetention?.deleteAfter) {
     // Default: delete after 90 days
     this.dataRetention = this.dataRetention || {};
     this.dataRetention.deleteAfter = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000);
   }
-  next();
 });
 
 const MatchingInteraction = mongoose.model('MatchingInteraction', MatchingInteractionSchema);

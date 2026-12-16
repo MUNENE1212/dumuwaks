@@ -213,7 +213,7 @@ ServiceApprovalSchema.virtual('daysPending').get(function() {
 // ===== MIDDLEWARE =====
 
 // Add to history on status change
-ServiceApprovalSchema.pre('save', function(next) {
+ServiceApprovalSchema.pre('save', function() {
   if (this.isModified('status') && !this.isNew) {
     this.history.push({
       status: this.status,
@@ -223,11 +223,10 @@ ServiceApprovalSchema.pre('save', function(next) {
       notes: this.reviewNotes
     });
   }
-  next();
 });
 
 // Update time tracking
-ServiceApprovalSchema.pre('save', function(next) {
+ServiceApprovalSchema.pre('save', function() {
   if (this.isModified('status')) {
     const now = new Date();
 
@@ -253,7 +252,6 @@ ServiceApprovalSchema.pre('save', function(next) {
       this.timeTracking.submittedAt = now;
     }
   }
-  next();
 });
 
 // ===== STATIC METHODS =====

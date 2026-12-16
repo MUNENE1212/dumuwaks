@@ -369,7 +369,7 @@ PostSchema.virtual('totalEngagement').get(function() {
 // ===== MIDDLEWARE =====
 
 // Calculate engagement score before saving
-PostSchema.pre('save', function(next) {
+PostSchema.pre('save', function() {
   // Weighted engagement score for feed algorithm
   const weights = {
     like: 1,
@@ -390,11 +390,10 @@ PostSchema.pre('save', function(next) {
   const decayFactor = Math.max(0.1, 1 - (ageInDays * 0.1)); // 10% decay per day
   this.engagementScore *= decayFactor;
 
-  next();
 });
 
 // Extract hashtags from caption
-PostSchema.pre('save', function(next) {
+PostSchema.pre('save', function() {
   if (this.isModified('caption') && this.caption) {
     const hashtagRegex = /#(\w+)/g;
     const matches = this.caption.match(hashtagRegex);
@@ -402,11 +401,10 @@ PostSchema.pre('save', function(next) {
       this.hashtags = [...new Set(matches.map(tag => tag.slice(1).toLowerCase()))];
     }
   }
-  next();
 });
 
 // Update counts when likes/comments change
-PostSchema.pre('save', function(next) {
+PostSchema.pre('save', function() {
   if (this.isModified('likes')) {
     this.likesCount = this.likes.length;
   }
@@ -419,7 +417,6 @@ PostSchema.pre('save', function(next) {
   if (this.isModified('bookmarks')) {
     this.bookmarksCount = this.bookmarks.length;
   }
-  next();
 });
 
 // Update author's posts count
