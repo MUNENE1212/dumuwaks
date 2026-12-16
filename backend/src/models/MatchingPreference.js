@@ -464,9 +464,8 @@ MatchingPreferenceSchema.methods.normalizeWeights = function() {
 };
 
 // Pre-save hook to update lastUpdated
-MatchingPreferenceSchema.pre('save', function(next) {
+MatchingPreferenceSchema.pre('save', function() {
   this.lastUpdated = new Date();
-  next();
 });
 
 const MatchingPreference = mongoose.model('MatchingPreference', MatchingPreferenceSchema);

@@ -636,7 +636,7 @@ BookingSchema.virtual('durationInHours').get(function() {
 // ===== MIDDLEWARE =====
 
 // Generate booking number before saving
-BookingSchema.pre('save', async function(next) {
+BookingSchema.pre('save', async function() {
   if (!this.bookingNumber) {
     const count = await mongoose.model('Booking').countDocuments();
     const date = new Date();
@@ -645,11 +645,10 @@ BookingSchema.pre('save', async function(next) {
     const sequence = (count + 1).toString().padStart(6, '0');
     this.bookingNumber = `BK${year}${month}${sequence}`;
   }
-  next();
 });
 
 // Add to status history when status changes
-BookingSchema.pre('save', function(next) {
+BookingSchema.pre('save', function() {
   if (this.isModified('status')) {
     this.statusHistory.push({
       status: this.status,
@@ -658,16 +657,14 @@ BookingSchema.pre('save', function(next) {
       notes: this._statusChangeNote || '' // Set by controller
     });
   }
-  next();
 });
 
 // Calculate actual duration when job is completed
-BookingSchema.pre('save', function(next) {
+BookingSchema.pre('save', function() {
   if (this.actualStartTime && this.actualEndTime) {
     const diff = this.actualEndTime - this.actualStartTime;
     this.actualDuration = Math.round(diff / (1000 * 60)); // in minutes
   }
-  next();
 });
 
 // ===== METHODS =====

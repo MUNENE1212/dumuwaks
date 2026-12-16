@@ -350,10 +350,10 @@ PricingConfigSchema.virtual('isCurrentlyActive').get(function() {
  * - Tiers should cover all amounts (0 to infinity)
  * - Percentage must be between 0 and 100
  */
-PricingConfigSchema.pre('save', function(next) {
+PricingConfigSchema.pre('save', function() {
   // Skip validation if no booking fee tiers configured
   if (!this.bookingFeeTiers || this.bookingFeeTiers.length === 0) {
-    return next();
+    return;
   }
 
   const activeTiers = this.bookingFeeTiers.filter(tier => tier.isActive);
@@ -364,7 +364,7 @@ PricingConfigSchema.pre('save', function(next) {
       const error = new Error(
         `Booking fee tier "${tier.label || 'unnamed'}" has invalid percentage: ${tier.percentage}. Must be between 0 and 100.`
       );
-      return next(error);
+      throw error;
     }
 
     // Validate minAmount is non-negative
@@ -372,7 +372,7 @@ PricingConfigSchema.pre('save', function(next) {
       const error = new Error(
         `Booking fee tier "${tier.label || 'unnamed'}" has negative minAmount: ${tier.minAmount}. Must be >= 0.`
       );
-      return next(error);
+      throw error;
     }
 
     // Validate maxAmount if not null
@@ -380,7 +380,7 @@ PricingConfigSchema.pre('save', function(next) {
       const error = new Error(
         `Booking fee tier "${tier.label || 'unnamed'}" has maxAmount (${tier.maxAmount}) <= minAmount (${tier.minAmount}).`
       );
-      return next(error);
+      throw error;
     }
   }
 
@@ -396,7 +396,7 @@ PricingConfigSchema.pre('save', function(next) {
       const error = new Error(
         `Booking fee tiers must start at minAmount 0. First tier "${current.label || 'unnamed'}" starts at ${current.minAmount}.`
       );
-      return next(error);
+      throw error;
     }
 
     // Check for gaps between tiers
@@ -408,21 +408,21 @@ PricingConfigSchema.pre('save', function(next) {
         const error = new Error(
           `Booking fee tier "${previous.label || 'unnamed'}" has no upper limit (maxAmount: null), but there's another tier "${current.label || 'unnamed'}" after it.`
         );
-        return next(error);
+        throw error;
       }
 
       if (current.minAmount > expectedMin) {
         const error = new Error(
           `Gap in booking fee tiers: No coverage between ${previous.maxAmount} and ${current.minAmount}. Tiers must be contiguous.`
         );
-        return next(error);
+        throw error;
       }
 
       if (current.minAmount < expectedMin) {
         const error = new Error(
           `Overlap in booking fee tiers: "${previous.label || 'unnamed'}" (${previous.minAmount}-${previous.maxAmount}) overlaps with "${current.label || 'unnamed'}" (${current.minAmount}-${current.maxAmount || 'null'}).`
         );
-        return next(error);
+        throw error;
       }
     }
   }
@@ -437,7 +437,6 @@ PricingConfigSchema.pre('save', function(next) {
     );
   }
 
-  next();
 });
 
 // ===== METHODS =====
