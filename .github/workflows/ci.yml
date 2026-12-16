@@ -77,6 +77,11 @@ jobs:
       - name: Dependency audit (production, high+)
         run: npm audit --omit=dev --audit-level=high
       - name: Tests
+        # MongoDB driver 7 (mongoose 9) loads part of its connection handshake
+        # with a dynamic import(); Jest refuses that unless vm modules are on,
+        # and the handshake then reaches the server without its 'driver' field.
+        env:
+          NODE_OPTIONS: --experimental-vm-modules
         run: npx jest --ci --forceExit
         timeout-minutes: 15
 
