@@ -257,18 +257,17 @@ ServiceSchema.virtual('durationRange').get(function() {
 // ===== MIDDLEWARE =====
 
 // Generate slug from name before saving
-ServiceSchema.pre('save', function(next) {
+ServiceSchema.pre('save', function() {
   if (this.isModified('name')) {
     this.slug = this.name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');
   }
-  next();
 });
 
 // Set approval status based on isCustom flag
-ServiceSchema.pre('save', function(next) {
+ServiceSchema.pre('save', function() {
   if (this.isModified('isCustom')) {
     if (this.isCustom && this.isNew) {
       this.approvalStatus = 'pending';
@@ -276,7 +275,6 @@ ServiceSchema.pre('save', function(next) {
       this.approvalStatus = 'approved';
     }
   }
-  next();
 });
 
 // ===== STATIC METHODS =====
