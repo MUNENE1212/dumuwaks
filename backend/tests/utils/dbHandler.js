@@ -24,10 +24,7 @@ const connect = async () => {
     }
 
     // Connect to test database
-    await mongoose.connect(TEST_DB_URI, {
-      useNewUrlParser: true,
-      useUnifiedTopology: true,
-    });
+    await mongoose.connect(TEST_DB_URI);
 
     console.log('[DB] Connected to test database');
   } catch (error) {
