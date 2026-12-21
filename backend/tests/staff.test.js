@@ -35,6 +35,7 @@ beforeAll(async () => {
   app.use(URL, require('../src/routes/staff.routes'));
   app.use('/api/v1/admin', require('../src/routes/admin.routes'));
   app.use('/api/v1/auth', require('../src/routes/auth.routes'));
+  app.use('/api/v1/users', require('../src/routes/user.routes'));
 });
 afterAll(() => db.closeDatabase());
 beforeEach(async () => {
@@ -156,7 +157,16 @@ it('customers are not staff, and the general user routes cannot touch staff or g
     const res = await api(verb, path, body);
     expect([path, res.status, res.body.code]).toEqual([path, 403, 'USE_STAFF']);
   }
-  expect(await User.findById(customer._id)).toMatchObject({ role: 'customer' });
+  // The profile routes are no way round it either
+  const me = (verb, user, body) => request(app)[verb](`/api/v1/users/${user._id}`).set(as(admin)).send(body);
+  expect((await me('put', cc, { firstName: 'Changed' })).body.code).toBe('USE_STAFF');
+  expect((await me('delete', cc)).body.code).toBe('USE_STAFF');
+  expect((await me('delete', admin)).body.code).toBe('USE_STAFF');
+  await me('put', customer, { role: 'admin', status: 'banned' });
+  await me('put', admin, { status: 'suspended', role: 'support' });
+  expect(await User.findById(admin._id)).toMatchObject({ role: 'admin', status: 'active' });
+  expect(await User.findById(cc._id)).toMatchObject({ role: 'support', status: 'active' });
+  expect(await User.findById(customer._id)).toMatchObject({ role: 'customer', status: 'active' });
   expect((await api('patch', `/users/${customer._id}/status`, { status: 'suspended', reason: 'test' })).status).toBe(200);
 });
 

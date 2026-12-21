@@ -1,4 +1,5 @@
 const User = require('../models/User');
+const { isStaff } = require('../services/staff.service');
 const Booking = require('../models/Booking');
 const Review = require('../models/Review');
 const Post = require('../models/Post');
@@ -229,6 +230,9 @@ exports.updateUser = async (req, res) => {
         message: 'User not found'
       });
     }
+    if (isStaff(user) && String(user._id) !== String(req.user._id)) {
+      return res.status(403).json({ success: false, code: 'USE_STAFF', message: 'This is a staff account. Change it on the Staff page.' });
+    }
 
     // Simple fields
     const simpleFields = [
@@ -275,11 +279,8 @@ exports.updateUser = async (req, res) => {
       user.markModified('availability');
     }
 
-    // Admin-only fields
-    if (req.user.role === 'admin') {
-      if (req.body.role) user.role = req.body.role;
-      if (req.body.status) user.status = req.body.status;
-    }
+    // Role and status are never changed here: /admin/users does it for the
+    // public, /admin/staff for staff (with a 2FA code and an audit row).
 
     // Save the user
     await user.save({ validateModifiedOnly: true });
@@ -323,6 +324,11 @@ exports.deleteUser = async (req, res) => {
         success: false,
         message: 'User not found'
       });
+    }
+
+    // Includes your own: otherwise the last admin could close the platform's only way in.
+    if (isStaff(user)) {
+      return res.status(403).json({ success: false, code: 'USE_STAFF', message: 'Staff accounts are closed on the Staff page, by another admin.' });
     }
 
     // Soft delete
