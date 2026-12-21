@@ -5,7 +5,9 @@ const mongoose = require('mongoose');
  * database is not connected (tests without a DB, a Mongo blip), the entry is
  * dropped and the email still goes.
  */
-async function recordEmail(entry) {
+const pending = new Set();
+
+async function write(entry) {
   try {
     if (mongoose.connection.readyState !== 1) return null;
     const EmailLog = require('../../models/EmailLog');
@@ -28,4 +30,17 @@ async function recordEmail(entry) {
   }
 }
 
-module.exports = { recordEmail };
+/** Senders do not wait for the log row, but it is tracked, so a script can wait before closing the database. */
+function recordEmail(entry) {
+  const p = write(entry);
+  pending.add(p);
+  p.finally(() => pending.delete(p));
+  return p;
+}
+
+/** Wait for every log row still being written (write() never rejects). */
+async function flushEmailLogs() {
+  while (pending.size) await Promise.all([...pending]);
+}
+
+module.exports = { recordEmail, flushEmailLogs };

@@ -15,6 +15,7 @@
 
 require('dotenv').config();
 const mongoose = require('mongoose');
+const { flushEmailLogs } = require('../services/email/log');
 const { CAMPAIGNS } = require('../services/email/campaigns');
 
 function parseArgs(argv) {
@@ -77,8 +78,8 @@ async function main() {
       for (const id of ids) console.log(JSON.stringify((await sender.plan(id)).report, null, 2));
       console.log('Dry run: nothing written or sent.');
     }
-    // Log rows are written without waiting for them; let the last one land.
-    await new Promise((r) => setTimeout(r, 500));
+    // Log rows are written without waiting for them: wait for every one before closing the database
+    await flushEmailLogs();
   } finally {
     await mongoose.disconnect();
     email._reset();
