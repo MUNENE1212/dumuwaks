@@ -70,6 +70,7 @@ const createIndexes = async () => {
     // still rely on indexes made by hand or by `npm run indexes`.)
     await require('../models/EmailLog').createIndexes();
     await require('../models/AdminAudit').createIndexes();
+    await require('../models/IdCheck').createIndexes();
     await require('../models/MailAdminAudit').createIndexes();
 
     console.log('✅ Database indexes ensured successfully');

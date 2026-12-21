@@ -234,6 +234,12 @@ exports.updateUser = async (req, res) => {
       return res.status(403).json({ success: false, code: 'USE_STAFF', message: 'This is a staff account. Change it on the Staff page.' });
     }
 
+    // The badge says this name was checked against an ID, so the name is fixed
+    const renames = ['firstName', 'lastName'].some((f) => req.body[f] !== undefined && String(req.body[f]).trim() !== user[f]);
+    if (renames && user.kyc?.verified && req.user.role !== 'admin') {
+      return res.status(409).json({ success: false, code: 'NAME_CHECKED', message: 'We checked your name against your ID. Message us to change it.' });
+    }
+
     // Simple fields
     const simpleFields = [
       'firstName',

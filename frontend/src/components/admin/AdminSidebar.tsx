@@ -129,6 +129,12 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
       title: 'Management',
       items: [
         {
+          id: 'technicians',
+          label: 'Technicians and IDs',
+          icon: Icons.Users,
+          path: '/technician-desk',
+        },
+        {
           id: 'services',
           label: 'Services',
           icon: Icons.Services,

@@ -12,6 +12,7 @@ import { formatDistanceToNow } from 'date-fns';
 import Feed from '@/components/social/Feed';
 import Loading from '@/components/ui/Loading';
 import EmailVerificationBanner from '@/components/common/EmailVerificationBanner';
+import TechnicianChecklist from '@/components/profile/TechnicianChecklist';
 import AdminDashboard from './AdminDashboard';
 import SupportDashboard from './SupportDashboard';
 
@@ -128,6 +129,7 @@ const Dashboard: React.FC = () => {
   return (
     <div className="pb-20 md:pb-0">
       <EmailVerificationBanner />
+      {user?.role === 'technician' && <TechnicianChecklist />}
       {/* Welcome Header */}
       <motion.div
         {...fadeUp}

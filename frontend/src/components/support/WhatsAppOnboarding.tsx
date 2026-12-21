@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import RatingLabel from '@/components/common/RatingLabel';
 import { useCategories } from '@/hooks/useCategories';
 import { X, User, Search, Calendar, MessageCircle, Check, AlertCircle, Phone, Mail, MapPin } from 'lucide-react';
 import axios from '@/lib/axios';
@@ -449,10 +450,7 @@ const WhatsAppOnboarding: React.FC<WhatsAppOnboardingProps> = ({ isOpen, onClose
                             {tech.firstName} {tech.lastName}
                           </h4>
                           <div className="flex items-center gap-1 text-sm">
-                            <span className="text-yellow-500">★</span>
-                            <span className="text-ink-muted">
-                              {tech.rating.average.toFixed(1)} ({tech.rating.count})
-                            </span>
+                            <RatingLabel rating={tech.rating} />
                           </div>
                           {tech.availability?.isAvailable && (
                             <span className="px-2 py-0.5 bg-green-900/30 text-green-300 text-xs rounded">

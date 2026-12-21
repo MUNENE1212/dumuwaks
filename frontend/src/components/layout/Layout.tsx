@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { Suspense, useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useAppSelector } from '@/store/hooks';
 import Navbar from './Navbar';
@@ -44,7 +44,9 @@ const Layout: React.FC = () => {
           isFullBleed ? '' : 'mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:py-10'
         } ${isAuthenticated ? 'pb-24 md:pb-10' : ''}`}
       >
-        <Outlet />
+        <Suspense fallback={<p role="status" className="py-16 text-center text-ink-muted">Loading…</p>}>
+          <Outlet />
+        </Suspense>
       </main>
       <div className={isAuthenticated ? "pb-16 md:pb-0" : ""}>
         <Footer />

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import RatingLabel from '@/components/common/RatingLabel';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { fetchBooking, cancelBooking } from '@/store/slices/bookingSlice';
@@ -31,7 +32,6 @@ import {
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import toast from 'react-hot-toast';
-import { formatRating } from '@/utils/rating';
 import { getErrorMessage } from '@/lib/errorUtils';
 import type { ImageUploadFormData } from '@/types/workGallery';
 import type { LucideIcon } from 'lucide-react';
@@ -431,11 +431,7 @@ const BookingDetail: React.FC = () => {
                       {booking.technician.firstName} {booking.technician.lastName}
                     </p>
                     <VerifiedBadge user={booking.technician} className="mt-1" />
-                    {booking.technician.rating && (
-                      <p className="text-sm text-ink-muted">
-                        ⭐ {formatRating(booking.technician.rating)}
-                      </p>
-                    )}
+                    <RatingLabel rating={booking.technician.rating} className="text-sm" />
                   </div>
                 </div>
 

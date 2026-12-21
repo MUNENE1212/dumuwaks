@@ -28,6 +28,8 @@ const totpOk = (user, code) => {
 /**
  * Generate JWT Token
  */
+const SIGNUP_SOURCES = User.schema.path('signupSource').enumValues;
+
 const generateToken = (id) => {
   return jwt.sign({ id }, process.env.JWT_SECRET, {
     expiresIn: process.env.JWT_EXPIRE || '7d'
@@ -59,7 +61,8 @@ exports.register = async (req, res) => {
       password,
       role,
       location,
-      marketingOptIn
+      marketingOptIn,
+      src
     } = req.body;
 
     // Check if user already exists
@@ -87,6 +90,7 @@ exports.register = async (req, res) => {
         coordinates: location.coordinates,
         address: location.address
       } : undefined,
+      signupSource: SIGNUP_SOURCES.includes(src) ? src : undefined, // anything else is dropped
       ...consentForNewUser(marketingOptIn, 'register')
     });
 

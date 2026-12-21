@@ -18,7 +18,7 @@ const faqs = [
   },
   {
     question: 'How do I choose a technician?',
-    answer: 'Each technician has a profile with their skills, ratings from customers who booked them, finished jobs and prices. Every technician is labelled ID verified (Dumuwaks has checked their ID) or Not yet verified, so you can choose. You can also set your preferences to show only ID-verified technicians.',
+    answer: 'Each technician has a profile with their skills, ratings from customers who booked them, finished jobs and prices. An “ID checked” badge means our staff compared their ID with their face; no badge means we have not. You can also set your preferences to show only technicians with the badge.',
     category: 'technicians',
     keywords: ['verified', 'choose', 'technician', 'id', 'profile', 'rating'],
   },

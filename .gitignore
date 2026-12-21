@@ -139,3 +139,6 @@ firebase-service-account.json
 .ai/
 # Vite PWA dev build output
 frontend/dev-dist/
+
+# Encrypted ID photos in development
+backend/private/

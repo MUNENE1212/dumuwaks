@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import RatingLabel from '@/components/common/RatingLabel';
 import { clsx } from 'clsx';
 import { Card } from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
@@ -260,10 +261,7 @@ const TechnicianCard: React.FC<TechnicianCardProps> = ({
               </h3>
               <VerifiedBadge user={technician} className="mt-1" />
               <div className="flex items-center gap-2 mt-1">
-                <span className="flex items-center text-sm text-lumen-ink">
-                  <StarIcon className="w-4 h-4 mr-1" />
-                  {formatRating(technician.rating.average)} ({technician.rating.count})
-                </span>
+                <RatingLabel rating={technician.rating} className="text-sm" />
               </div>
             </div>
             <div className="text-right">
@@ -390,10 +388,7 @@ const TechnicianPreviewModal: React.FC<TechnicianPreviewModalProps> = ({
                 </h2>
                 <VerifiedBadge user={technician} size="md" className="mt-1" />
                 <div className="flex items-center gap-2 mt-1">
-                  <span className="flex items-center text-lumen-ink">
-                    <StarIcon className="w-5 h-5 mr-1" />
-                    {formatRating(technician.rating.average)} ({technician.rating.count} reviews)
-                  </span>
+                  <RatingLabel rating={technician.rating} />
                 </div>
                 <p className="text-sm text-steel mt-1">
                   {formatDistance(technician.distance)}
@@ -463,7 +458,7 @@ const TechnicianPreviewModal: React.FC<TechnicianPreviewModalProps> = ({
             </div>
             <div>
               <p className="text-2xl font-bold text-lumen-ink">
-                {formatRating(technician.rating.average)}
+                {technician.rating.count > 0 ? formatRating(technician.rating.average) : 'New'}
               </p>
               <p className="text-xs text-steel">Rating</p>
             </div>

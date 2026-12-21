@@ -1,10 +1,10 @@
 import React from 'react';
 import { clsx } from 'clsx';
-import { ShieldCheck, ShieldQuestion } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 
 /**
- * Every technician is shown as either ID-verified (an admin has checked their ID)
- * or not yet verified. The platform never claims all technicians are verified.
+ * Shown only when our staff have checked this technician's ID. Nothing is shown
+ * otherwise. The platform never claims all technicians are checked.
  */
 
 interface VerifiableUser {
@@ -23,15 +23,11 @@ const VerifiedBadge: React.FC<{ user?: unknown; size?: 'sm' | 'md'; className?: 
   size = 'sm',
   className,
 }) => {
-  const verified = isVerifiedTechnician(user);
-  const Icon = verified ? ShieldCheck : ShieldQuestion;
+  if (!isVerifiedTechnician(user)) return null;
   return (
-    <span
-      className={clsx('chip', verified ? 'bg-ok/10 text-ok-ink' : 'bg-surface-300 text-ink-muted', size === 'md' && 'h-7 px-3', className)}
-      title={verified ? 'Dumuwaks has checked this technician’s ID' : 'Dumuwaks has not checked this technician’s ID yet'}
-    >
-      <Icon className={size === 'md' ? 'h-3.5 w-3.5' : 'h-3 w-3'} />
-      {verified ? 'ID verified' : 'Not yet verified'}
+    <span className={clsx('chip bg-ok/10 text-ok-ink', size === 'md' && 'h-7 px-3', className)} title="DumuWaks has checked this technician’s ID">
+      <ShieldCheck className={size === 'md' ? 'h-3.5 w-3.5' : 'h-3 w-3'} aria-hidden="true" />
+      ID checked
     </span>
   );
 };

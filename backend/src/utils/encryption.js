@@ -33,9 +33,6 @@ if (process.env.ENCRYPTION_KEY) {
   encryptionKeyBuffer = crypto.randomBytes(32);
 }
 
-// Export the key buffer for consistent usage
-module.exports.encryptionKeyBuffer = encryptionKeyBuffer;
-
 /**
  * Encrypt text using AES-256-CBC
  * @param {string} text - Text to encrypt
@@ -155,6 +152,7 @@ function isEncrypted(text) {
 }
 
 module.exports = {
+  encryptionKeyBuffer,
   encrypt,
   decrypt,
   hash,

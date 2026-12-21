@@ -60,9 +60,9 @@ const Register: React.FC = () => {
 
   const onSubmit = async (data: RegisterFormData) => {
     const { confirmPassword, ...userData } = data;
-    const result = await dispatch(registerUser(userData));
+    const result = await dispatch(registerUser({ ...userData, src: searchParams.get('src') || undefined }));
     if (registerUser.fulfilled.match(result)) {
-      navigate('/dashboard');
+      navigate(userData.role === 'technician' ? '/join' : '/dashboard');
     }
   };
 
@@ -75,7 +75,7 @@ const Register: React.FC = () => {
           <CardDescription className="text-center">
             {role === 'technician'
               ? 'Get booked for jobs near you and paid through M-Pesa when the work is done.'
-              : 'Book a vetted fundi. Your money is held until the job is done.'}
+              : 'Book a fundi near you. Your money is held until the job is done.'}
           </CardDescription>
         </CardHeader>
         <CardContent>

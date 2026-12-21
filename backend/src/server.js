@@ -39,6 +39,8 @@ connectDB().then(() => {
   createIndexes();
   // Escrow jobs: STK/payout polling, auto-release/refund, daily reconciliation
   if (process.env.NODE_ENV !== 'test') require('./jobs/payments.jobs').start();
+  // ID photos are deleted 30 days after the decision
+  if (process.env.NODE_ENV !== 'test') require('./jobs/idFiles.job').start();
 });
 
 // ===== MIDDLEWARE =====
@@ -191,6 +193,8 @@ app.use('/api/v1/conversations', require('./routes/conversation.routes'));
 app.use('/api/v1/messages', require('./routes/message.routes'));
 app.use('/api/v1/notifications', require('./routes/notification.routes'));
 app.use('/api/v1/support', require('./routes/support.routes'));
+app.use('/api/v1/kyc', require('./routes/kyc.routes'));
+app.use('/api/v1/admin', require('./routes/launch.routes'));
 app.use('/api/v1/admin/staff', require('./routes/staff.routes'));
 app.use('/api/v1/admin/categories', require('./routes/adminCategory.routes'));
 app.use('/api/v1/admin', require('./routes/admin.routes'));

@@ -1,160 +1,24 @@
 /**
- * Dumu Waks PWA Service Worker
- * Rich Dark Design System - Progressive Web App
+ * DumuWaks service worker: keeps images and fonts, and handles push.
  *
- * Features:
- * - Precaching of static assets
- * - API caching strategies (NetworkFirst, StaleWhileRevalidate)
- * - Image caching with long expiration
- * - Font caching for Google Fonts
+ * It never stores API responses. They belong to whoever is logged in (bookings,
+ * messages, ID photos) and the next person on a shared phone could read them.
+ * It never stores the page itself either: a stored index.html keeps asking for
+ * files that the next deploy removed.
  */
 
-// Workbox will be loaded from CDN or injected during build
 importScripts('https://storage.googleapis.com/workbox-cdn/releases/7.0.0/workbox-sw.js');
 
-const { precacheAndRoute, cleanupOutdatedCaches } = workbox.precaching;
-const { registerRoute, NavigationRoute } = workbox.routing;
-const { NetworkFirst, StaleWhileRevalidate, CacheFirst } = workbox.strategies;
+const { registerRoute } = workbox.routing;
+const { CacheFirst } = workbox.strategies;
 const { ExpirationPlugin } = workbox.expiration;
 const { CacheableResponsePlugin } = workbox.cacheableResponse;
 
-// Skip waiting and claim clients immediately
-self.skipWaiting();
-workbox.core.clientsClaim();
-
-// Configuration - API base URL (adjust for production/staging)
-// Same origin as the app (https://dumuwaks.co.ke/api/v1); nginx proxies /api to the backend.
-const API_BASE_URL = `${self.location.origin}/api/v1`;
-
-// Cache names with versioning
-const CACHE_VERSION = 'v1';
 const CACHES = {
-  bookings: `bookings-api-${CACHE_VERSION}`,
-  technicians: `technicians-api-${CACHE_VERSION}`,
-  posts: `posts-api-${CACHE_VERSION}`,
-  messages: `messages-api-${CACHE_VERSION}`,
-  api: `api-cache-${CACHE_VERSION}`,
-  images: `images-cache-${CACHE_VERSION}`,
-  googleFonts: `google-fonts-cache-${CACHE_VERSION}`,
-  gstaticFonts: `gstatic-fonts-cache-${CACHE_VERSION}`,
+  images: 'images-cache-v2',
+  googleFonts: 'google-fonts-cache-v1',
+  gstaticFonts: 'gstatic-fonts-cache-v1',
 };
-
-// Precache static assets (will be populated by build process)
-precacheAndRoute([
-  { url: '/index.html', revision: null },
-  { url: '/favicon.ico', revision: null },
-]);
-
-// Clean up old caches
-cleanupOutdatedCaches();
-
-// Navigation Route - Serve index.html for navigation requests
-registerRoute(
-  new NavigationRoute(
-    workbox.precaching.createHandlerBoundToURL('/index.html'),
-    {
-      // Allow all navigation requests
-      allowlist: [/^\/$/],
-    }
-  )
-);
-
-// ============================================
-// API CACHING STRATEGIES
-// ============================================
-
-// Bookings API - NetworkFirst (critical data, needs to be fresh)
-registerRoute(
-  new RegExp(`^${API_BASE_URL}/bookings.*`, 'i'),
-  new NetworkFirst({
-    cacheName: CACHES.bookings,
-    networkTimeoutSeconds: 10,
-    plugins: [
-      new ExpirationPlugin({
-        maxEntries: 50,
-        maxAgeSeconds: 24 * 60 * 60, // 24 hours
-      }),
-      new CacheableResponsePlugin({
-        statuses: [0, 200],
-      }),
-    ],
-  }),
-  'GET'
-);
-
-// Technicians API - StaleWhileRevalidate (semi-static, can show cached)
-registerRoute(
-  new RegExp(`^${API_BASE_URL}/technicians.*`, 'i'),
-  new StaleWhileRevalidate({
-    cacheName: CACHES.technicians,
-    plugins: [
-      new ExpirationPlugin({
-        maxEntries: 100,
-        maxAgeSeconds: 2 * 60 * 60, // 2 hours
-      }),
-      new CacheableResponsePlugin({
-        statuses: [0, 200],
-      }),
-    ],
-  }),
-  'GET'
-);
-
-// Posts API - StaleWhileRevalidate (content that updates frequently)
-registerRoute(
-  new RegExp(`^${API_BASE_URL}/posts.*`, 'i'),
-  new StaleWhileRevalidate({
-    cacheName: CACHES.posts,
-    plugins: [
-      new ExpirationPlugin({
-        maxEntries: 200,
-        maxAgeSeconds: 30 * 60, // 30 minutes
-      }),
-      new CacheableResponsePlugin({
-        statuses: [0, 200],
-      }),
-    ],
-  }),
-  'GET'
-);
-
-// Messages API - NetworkFirst (real-time messaging needs fresh data)
-registerRoute(
-  new RegExp(`^${API_BASE_URL}/messages.*`, 'i'),
-  new NetworkFirst({
-    cacheName: CACHES.messages,
-    networkTimeoutSeconds: 10,
-    plugins: [
-      new ExpirationPlugin({
-        maxEntries: 100,
-        maxAgeSeconds: 60 * 60, // 1 hour
-      }),
-      new CacheableResponsePlugin({
-        statuses: [0, 200],
-      }),
-    ],
-  }),
-  'GET'
-);
-
-// Generic API Cache - NetworkFirst fallback for other API calls
-registerRoute(
-  new RegExp(`^${API_BASE_URL}.*`, 'i'),
-  new NetworkFirst({
-    cacheName: CACHES.api,
-    networkTimeoutSeconds: 10,
-    plugins: [
-      new ExpirationPlugin({
-        maxEntries: 100,
-        maxAgeSeconds: 60 * 60, // 1 hour
-      }),
-      new CacheableResponsePlugin({
-        statuses: [0, 200],
-      }),
-    ],
-  }),
-  'GET'
-);
 
 // ============================================
 // STATIC ASSET CACHING
@@ -162,7 +26,7 @@ registerRoute(
 
 // Images - CacheFirst (static assets, long-lived)
 registerRoute(
-  /\.(?:png|jpg|jpeg|svg|gif|webp|ico)$/i,
+  ({ url }) => !url.pathname.startsWith('/api/') && /\.(?:png|jpg|jpeg|svg|gif|webp|ico)$/i.test(url.pathname),
   new CacheFirst({
     cacheName: CACHES.images,
     plugins: [
@@ -218,14 +82,17 @@ registerRoute(
 // SERVICE WORKER LIFECYCLE EVENTS
 // ============================================
 
-self.addEventListener('install', (event) => {
-  console.log('[Service Worker] Installing...');
-  self.skipWaiting();
-});
+self.addEventListener('install', () => self.skipWaiting());
 
 self.addEventListener('activate', (event) => {
-  console.log('[Service Worker] Activated');
-  event.waitUntil(self.clients.claim());
+  // Older versions stored private API responses and the page: delete all of it
+  const keep = (name) => Object.values(CACHES).includes(name);
+  event.waitUntil(
+    caches
+      .keys()
+      .then((names) => Promise.all(names.filter((n) => !keep(n)).map((n) => caches.delete(n))))
+      .then(() => self.clients.claim())
+  );
 });
 
 self.addEventListener('message', (event) => {

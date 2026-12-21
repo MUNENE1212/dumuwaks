@@ -1,4 +1,5 @@
 import React from 'react';
+import RatingLabel from '@/components/common/RatingLabel';
 import { clsx } from 'clsx';
 import { Card } from '@/components/ui/Card';
 import type {
@@ -7,7 +8,6 @@ import type {
   Service,
   AvailableTechnician,
 } from '@/types/booking';
-import { formatRating } from '@/utils/rating';
 import { format } from 'date-fns';
 
 /**
@@ -140,10 +140,7 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
               {technician.firstName} {technician.lastName}
             </h4>
             <div className="flex items-center gap-2 text-sm text-steel mt-1">
-              <span className="flex items-center text-lumen-ink">
-                <StarIcon className="w-4 h-4 mr-1" />
-                {formatRating(technician.rating.average)}
-              </span>
+              <RatingLabel rating={technician.rating} />
               <span>|</span>
               <span>{technician.completedJobs} jobs</span>
             </div>

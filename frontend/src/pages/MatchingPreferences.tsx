@@ -542,7 +542,7 @@ const MatchingPreferences: React.FC = () => {
                       }
                       className="h-4 w-4 rounded border-line-strong text-primary-600 focus:ring-primary-500"
                     />
-                    <span className="text-sm text-ink-muted">Only ID-verified technicians</span>
+                    <span className="text-sm text-ink-muted">Only technicians whose ID we checked</span>
                   </label>
 
                 </div>
