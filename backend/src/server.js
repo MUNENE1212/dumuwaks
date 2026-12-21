@@ -27,6 +27,7 @@ app.set('trust proxy', 1);
 // Connect to MongoDB
 // Payments: refuse sandbox keys in production (and live keys elsewhere) before serving anything
 require('./config/payments').assertSafe();
+require('./config/manualPayments').assertSafe();
 
 // Email links: a wrong CLIENT_WEB_URL breaks verification quietly, so say so at boot.
 require('./config/clientUrl').warnIfClientUrlWrong();
@@ -193,6 +194,7 @@ app.use('/api/v1/conversations', require('./routes/conversation.routes'));
 app.use('/api/v1/messages', require('./routes/message.routes'));
 app.use('/api/v1/notifications', require('./routes/notification.routes'));
 app.use('/api/v1/support', require('./routes/support.routes'));
+app.use('/api/v1/manual-payments', require('./routes/manualPayments.routes'));
 app.use('/api/v1/kyc', require('./routes/kyc.routes'));
 app.use('/api/v1/admin', require('./routes/launch.routes'));
 app.use('/api/v1/admin/staff', require('./routes/staff.routes'));

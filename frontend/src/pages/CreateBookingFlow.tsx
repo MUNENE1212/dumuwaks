@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { PAY } from '@/config/payments';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { clsx } from 'clsx';
@@ -12,7 +13,6 @@ import BookingSummary from '@/components/booking/BookingSummary';
 import BookingConfirmation from '@/components/booking/BookingConfirmation';
 import ServiceDiscovery from '@/components/services/ServiceDiscovery';
 import BookingFeePaymentModal from '@/components/bookings/BookingFeePaymentModal';
-import paymentsService from '@/services/payments.service';
 import LocationInput, { LocationData } from '@/components/booking/LocationInput';
 import PriceEstimate from '@/components/bookings/PriceEstimate';
 import ResumeBookingModal from '@/components/booking/ResumeBookingModal';
@@ -131,11 +131,6 @@ const CreateBookingFlow: React.FC<CreateBookingFlowProps> = () => {
   // Local state
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [showPaymentModal, setShowPaymentModal] = useState(false);
-  // Real escrow: the full price is paid after the technician accepts, not at booking time
-  const [escrowMode, setEscrowMode] = useState(false);
-  useEffect(() => {
-    paymentsService.config().then((c) => setEscrowMode(c.escrow));
-  }, []);
   const [confirmationData, setConfirmationData] =
     useState<BookingConfirmationData | null>(null);
   const [isLoadingTechnicians, setIsLoadingTechnicians] = useState(false);
@@ -784,8 +779,8 @@ const CreateBookingFlow: React.FC<CreateBookingFlowProps> = () => {
         const booking = result.data.booking;
 
         dispatch(setCreatedBooking(booking));
-        if (booking.paymentProvider === 'intasend') {
-          toast.success("Request sent. You'll pay into escrow once the technician accepts.");
+        if (booking.paymentProvider !== 'legacy') {
+          toast.success('Request sent. You pay once the technician accepts.');
           navigate(`/bookings/${booking._id}`);
         } else {
           setShowPaymentModal(true);
@@ -822,8 +817,8 @@ const CreateBookingFlow: React.FC<CreateBookingFlowProps> = () => {
         const booking = result.booking;
 
         dispatch(setCreatedBooking(booking));
-        if (booking.paymentProvider === 'intasend') {
-          toast.success("Request sent. You'll pay into escrow once the technician accepts.");
+        if (booking.paymentProvider !== 'legacy') {
+          toast.success('Request sent. You pay once the technician accepts.');
           navigate(`/bookings/${booking._id}`);
         } else {
           setShowPaymentModal(true);
@@ -865,7 +860,7 @@ const CreateBookingFlow: React.FC<CreateBookingFlowProps> = () => {
           scheduledDate: bookingFlow.scheduledDate,
           scheduledTime: bookingFlow.scheduledTime,
           nextSteps: [
-            'Your booking has been confirmed and escrow deposit received.',
+            'Your booking is confirmed and we have received your deposit.',
             'The technician will be notified of your booking.',
             'You can contact the technician through our messaging system.',
             'On the scheduled date, the technician will arrive to complete the job.',
@@ -1024,12 +1019,10 @@ const CreateBookingFlow: React.FC<CreateBookingFlowProps> = () => {
                   This technician uses the standard payment plan.
                 </p>
                 <p className="text-bone font-medium mt-2">
-                  {escrowMode ? 'Full price held in escrow' : '20% deposit required upfront'}
+                  {PAY.badge}
                 </p>
                 <p className="text-sm text-steel mt-1">
-                  {escrowMode
-                    ? 'You pay by M-Pesa after the technician accepts. They are paid when you confirm the work.'
-                    : 'Remaining balance due after job completion'}
+                  {PAY.whenAccepted}
                 </p>
               </Card>
             )}
@@ -1393,9 +1386,7 @@ const CreateBookingFlow: React.FC<CreateBookingFlowProps> = () => {
           >
             {bookingFlow.isSubmitting
               ? 'Processing...'
-              : escrowMode
-                ? 'Send booking request'
-                : `Pay Deposit (KES ${bookingFlow.escrowDeposit.toLocaleString()})`}
+              : 'Send booking request'}
           </Button>
         )}
       </div>

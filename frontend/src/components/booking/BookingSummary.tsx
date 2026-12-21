@@ -1,4 +1,5 @@
 import React from 'react';
+import { PAY } from '@/config/payments';
 import RatingLabel from '@/components/common/RatingLabel';
 import { clsx } from 'clsx';
 import { Card } from '@/components/ui/Card';
@@ -273,16 +274,16 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
           <div className="bg-charcoal rounded-lg p-3 mt-3">
             <div className="flex justify-between items-center">
               <div>
-                <p className="text-bone font-medium">Escrow Deposit Required</p>
+                <p className="text-bone font-medium">Deposit</p>
                 <p className="text-xs text-steel">
-                  {paymentPlan?.depositPercentage || 20}% of total - Refundable
+                  {paymentPlan?.depositPercentage || 20}% of total
                 </p>
               </div>
               <div className="text-right">
                 <p className="text-lumen-ink font-bold text-lg">
                   {formatPrice(escrowDeposit)}
                 </p>
-                <p className="text-xs text-steel">Due now</p>
+                <p className="text-xs text-steel">Due when the technician accepts</p>
               </div>
             </div>
           </div>
@@ -301,9 +302,8 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
       <div className="bg-charcoal/50 rounded-lg p-4 text-sm text-steel">
         <p className="font-medium text-bone mb-2">Important:</p>
         <ul className="list-disc list-inside space-y-1 text-xs">
-          <li>Your deposit is held in escrow until job completion</li>
-          <li>Full refund if technician cancels or no-shows</li>
-          <li>Remaining balance is due after job verification</li>
+          <li>{PAY.short}</li>
+          <li>If the technician cancels, you get back everything you have paid</li>
           <li>
             By proceeding, you agree to our{' '}
             <a href="/terms" className="text-lumen-ink hover:underline">

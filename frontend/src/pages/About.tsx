@@ -1,4 +1,5 @@
 import { Users, Target, Award, Heart, Zap, Shield } from 'lucide-react';
+import { PAY } from '@/config/payments';
 import { Card } from '../components/ui/Card';
 
 const About = () => {
@@ -16,7 +17,7 @@ const About = () => {
     {
       icon: Heart,
       title: 'Protection',
-      description: 'Your M-Pesa payment is held until you confirm the work. Report a problem and it stays frozen.',
+      description: PAY.short,
     },
     {
       icon: Award,
@@ -34,7 +35,7 @@ const About = () => {
           <h1 className="text-4xl md:text-5xl font-bold mb-4">About Dumuwaks</h1>
           <p className="text-xl text-ink-muted max-w-3xl">
             Book technicians for home and business repairs in Kenya, on the web or WhatsApp.
-            Pay by M-Pesa — the money is held until you confirm the job is done.
+            {PAY.short}
           </p>
         </div>
       </div>
@@ -119,13 +120,12 @@ const About = () => {
               </p>
               <p>
                 So we built Dumuwaks: you describe the job, choose a technician by their ratings and
-                finished work, and pay by M-Pesa into escrow. The technician is paid only when you
-                confirm the work is done.
+                finished work, and pay by M-Pesa. {PAY.short}
               </p>
               <p>
                 We cover plumbing, electrical work, carpentry, masonry, painting, AC and fridge repair
                 and welding. Every price is agreed before the job, and if something goes wrong the
-                payment stays frozen until the Dumuwaks team has spoken to you both.
+                DumuWaks team talks to you both before anyone is paid.
               </p>
               <p className="font-semibold">
                 We're not just fixing things - we're building trust, one repair at a time.

@@ -1,4 +1,5 @@
 import React from 'react';
+import { PAY, PAYMENT_PROVIDER } from '@/config/payments';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Droplets, Zap, Hammer, BrickWall, Paintbrush, AirVent, Flame, Wrench, Check } from 'lucide-react';
 import { BrandMark } from '@/components/brand/BrandMark';
@@ -28,41 +29,35 @@ const STEPS = [
   {
     n: '02',
     title: 'Choose your technician',
-    body: 'See technicians near you with their ratings, finished jobs, price range and whether their ID is verified, before you commit.',
+    body: 'See technicians near you with their ratings, finished jobs, price range and whether we have checked their ID, before you commit.',
   },
   {
     n: '03',
     title: 'Pay when it works',
-    body: 'Pay by M-Pesa. The money is held until you confirm the job is done, then released to the technician.',
+    body: PAY.whenAccepted,
   },
 ];
 
 /* Every figure here comes from backend/src/config/fees.js. Change them together. */
 const FACTS = [
-  {
-    value: 'Held',
-    unit: '',
-    label: 'Your M-Pesa payment',
-    note: 'Released only after you confirm the job, or 3 days after completion if you raise nothing.',
-  },
+  PAYMENT_PROVIDER === 'intasend'
+    ? { value: 'Held', unit: '', label: 'Your M-Pesa payment', note: 'Released only after you confirm the job, or 3 days after completion if you raise nothing.' }
+    : { value: '2', unit: 'parts', label: 'Deposit, then balance', note: 'The deposit confirms the booking. The balance is due after you confirm the work.' },
   {
     value: '0',
     unit: '%',
     label: 'Cancellation fee',
     note: 'When you cancel more than 24 hours ahead. Tiers rise to 75% inside 2 hours.',
   },
-  {
-    value: '7',
-    unit: 'days',
-    label: 'Dispute hold',
-    note: 'Funds stay frozen while a disagreement is reviewed. Nobody is paid until it is settled.',
-  },
-  {
-    value: '14',
-    unit: 'days',
-    label: 'Auto-refund',
-    note: 'If a paid job never starts, the money comes back to you.',
-  },
+  ...(PAYMENT_PROVIDER === 'intasend'
+    ? [
+        { value: '7', unit: 'days', label: 'Dispute hold', note: 'Funds stay frozen while a disagreement is reviewed. Nobody is paid until it is settled.' },
+        { value: '14', unit: 'days', label: 'Auto-refund', note: 'If a paid job never starts, the money comes back to you.' },
+      ]
+    : [
+        { value: '100', unit: '%', label: 'If the technician cancels', note: 'You get back everything you have paid.' },
+        { value: '7.5', unit: '%', label: 'Our fee', note: 'Plus VAT, from the technician’s share. You pay the agreed price, nothing added.' },
+      ]),
 ];
 
 const EXAMPLE_TIMELINE = [
@@ -103,8 +98,7 @@ const Home: React.FC = () => {
               <span className="block text-ink-muted">Kazi ya kudumu.</span>
             </h1>
             <p className="mt-6 max-w-[34rem] text-lead text-ink-muted">
-              Book a plumber, electrician or fundi you can check before they arrive. Pay by M-Pesa — we hold the money
-              until you say the job is done.
+              Book a plumber, electrician or fundi you can check before they arrive. {PAY.short}
             </p>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
               <Link to="/booking-flow" className="btn btn-primary btn-lg">
@@ -154,8 +148,8 @@ const Home: React.FC = () => {
                   <dd className="mt-1 font-mono text-spec text-ink">KES 2,500</dd>
                 </div>
                 <div className="border-t border-line px-5 py-4">
-                  <dt className="eyebrow">Held by Dumuwaks</dt>
-                  <dd className="mt-1 font-mono text-spec text-lumen-ink">KES 2,500</dd>
+                  <dt className="eyebrow">{PAYMENT_PROVIDER === 'intasend' ? 'Held by DumuWaks' : 'Deposit paid'}</dt>
+                  <dd className="mt-1 font-mono text-spec text-lumen-ink">{PAYMENT_PROVIDER === 'intasend' ? 'KES 2,500' : 'KES 500'}</dd>
                 </div>
               </dl>
               <ol className="px-5 py-5">
@@ -262,9 +256,9 @@ const Home: React.FC = () => {
         <div className="grid gap-10 lg:grid-cols-[1fr_1.6fr]">
           <div>
             <p className="eyebrow">Your money</p>
-            <h2 className="mt-3 text-title">Nobody gets paid for a job that isn’t done.</h2>
+            <h2 className="mt-3 text-title">{PAY.heading}</h2>
             <p className="mt-4 text-body text-ink-muted">
-              Every payment goes through Dumuwaks escrow by M-Pesa. These are the rules, as the system runs them.
+              {PAY.intro}
             </p>
             <Link
               to="/how-it-works"

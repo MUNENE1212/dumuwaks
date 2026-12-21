@@ -1,4 +1,102 @@
-# Payments & escrow (IntaSend)
+# Payments
+
+There are two ways a booking is paid. `paymentProvider` on the booking says which:
+
+| Provider | When | How |
+|---|---|---|
+| `manual_mpesa` | **Now** (the default while IntaSend is not set up) | M-Pesa to our own Till or Paybill, confirmed by staff by hand |
+| `intasend` | When IntaSend keys are live | STK push into an escrow wallet, paid out automatically |
+| `legacy` | Old records only | 20% booking fee |
+
+What the site tells people about paying comes from `paymentWording.json`
+(three copies: `backend/src/config`, `frontend/src/config`, `seo/src/lib`;
+`tests/paymentWording.test.js` keeps them the same and fails if any page
+promises escrow while payments are by hand). Change `provider` there when
+the way we take money changes.
+
+## Manual M-Pesa (`manual_mpesa`)
+
+Code: `backend/src/services/payments/manual.service.js`, routes
+`/api/v1/manual-payments`, models `ManualPayment` and `ManualLedgerEntry`.
+Tests: `backend/tests/manualPayments.test.js`. Staff page: `/payments-desk`.
+
+### Switched off until we have a number
+
+```
+MANUAL_MPESA_ENABLED=false   # true only once the number below is checked
+MPESA_PAY_TYPE=              # till | paybill
+MPESA_PAY_NUMBER=            # 5 to 7 digits
+MPESA_PAY_NAME=              # the name M-Pesa shows the customer, exactly
+DEPOSIT_PERCENT=20
+```
+
+Switched off, no number is shown anywhere, codes are refused, nothing is
+due, and the booking page tells the customer to message us on WhatsApp.
+Switched on with a missing or malformed type, number or name, **the server
+refuses to start** (`assertSafe`), so customers are never shown a blank or
+wrong number.
+
+Before switching on: read the number and the name back character by
+character from the Safaricom paperwork with the director, then pay KES 10
+to it from a staff phone and check the name M-Pesa shows. A lawyer should
+confirm that holding a customer's deposit is allowed for our business type.
+
+### The flow
+
+1. Technician accepts → a **deposit** of `DEPOSIT_PERCENT`% is due.
+2. Customer pays to the Till/Paybill (Paybill account = booking number) and
+   types the M-Pesa code. A code is only a claim.
+3. Support or an admin finds the code on the M-Pesa statement and types the
+   **amount the statement shows**. If it differs, they are shown the
+   difference and must say "yes, that arrived": short means the rest is
+   asked for, extra goes back as a refund. A code not on the statement is
+   sent back with a reason the customer reads.
+4. The technician cannot mark *en route* (402) until the deposit is confirmed.
+5. After the customer confirms the work, the **balance** is due, the same way.
+6. With everything in, the technician's share (price minus 7.5% fee and its
+   VAT) appears under **To send**. Only an admin sends it, by hand, and types
+   the M-Pesa code of that payment. It is refused when the payout number is
+   missing or changed in the last 24 hours, when the amount differs, or twice.
+7. Cancellation follows `config/fees.js` tiers on what was paid; a technician
+   cancelling returns everything.
+8. A problem report (`POST /bookings/:id/dispute`) stops every payout. An
+   admin closes it with a refund amount and notes both people read; the rest
+   goes to the technician.
+
+### How it stays correct
+
+- `settle()` works out from the booking and the money really moved what is
+  owed next, and makes the open rows match. It is safe to run any number of
+  times and runs under a per-booking `JobLock`, so two staff clicking at once
+  give one result.
+- One M-Pesa code pays once, across every booking (partial unique index).
+- Staff cannot confirm, send or decide on a booking they are part of.
+- `ManualLedgerEntry` is append-only: the model refuses updates and deletes.
+  Every confirm, refusal, payout and decision is also in `AdminAudit`.
+- **Daily close** lists every code in and out for a Nairobi day. Each must be
+  on that day's M-Pesa statement with the same amount. It also shows what was
+  received and not yet sent on.
+
+### Phase C: Daraja (a separate PR, later — plan only)
+
+Start only when the director has our own shortcode with Daraja access **and**
+10 jobs have been paid by hand.
+
+- **STK push** for deposit and balance on our own shortcode. The confirmed
+  callback, checked again with a transaction status query, does exactly what
+  staff do by hand (`confirm` with the amount Safaricom reports). Manual code
+  entry stays as the fallback. Keep the same `ManualPayment` rows and ledger,
+  so it stays one history.
+- **New credentials.** The old ones are treated as leaked (server compromise
+  found 2026-12-19). Callback URLs on `https://dumuwaks.co.ke` with a secret;
+  the ngrok addresses in `mpesa.service.js` go.
+- **Payouts (B2C)** need separate Safaricom approval. They stay manual until then.
+- **Cards:** compare Paystack if customers ask. Direct Stripe is out for a
+  Kenyan company today.
+
+---
+
+# IntaSend escrow (`intasend`)
 
 Every booking's full agreed price is collected by M-Pesa into an IntaSend
 escrow wallet. It stays there until the customer confirms the work (or 3 days

@@ -19,6 +19,7 @@ import ScrollToTop from './components/common/ScrollToTop';
 
 // Opened pages only: the first visit is often a phone on 3G
 const JoinSteps = lazy(() => import('./pages/JoinSteps'));
+const PaymentsDesk = lazy(() => import('./pages/PaymentsDesk'));
 const TechnicianDesk = lazy(() => import('./pages/TechnicianDesk'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const FindTechnicians = lazy(() => import('./pages/FindTechnicians'));
@@ -166,6 +167,7 @@ const App: React.FC = () => {
             <Route element={<ProtectedRoute allowedRoles={['support', 'admin']} />}>
               <Route path="support-dashboard" element={<SupportDashboard />} />
               <Route path="whatsapp-desk" element={<FeatureErrorBoundary name="WhatsApp desk"><WhatsAppDesk /></FeatureErrorBoundary>} />
+              <Route path="payments-desk" element={<FeatureErrorBoundary name="Payments"><PaymentsDesk /></FeatureErrorBoundary>} />
               <Route path="technician-desk" element={<FeatureErrorBoundary name="Technicians"><TechnicianDesk /></FeatureErrorBoundary>} />
               <Route path="mail" element={<FeatureErrorBoundary name="Mail"><MailCenter /></FeatureErrorBoundary>} />
             </Route>

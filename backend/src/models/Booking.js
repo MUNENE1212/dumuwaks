@@ -101,13 +101,21 @@ const BookingSchema = new Schema({
     ref: 'Escrow'
   },
 
-  // Every booking is paid into real escrow (services/payments): technician
-  // accepts → customer pays the full price → held → released on confirmation.
-  // `legacy` (20% booking fee) is kept only so old records still read correctly.
+  // manual_mpesa: deposit and balance to our own M-Pesa number, confirmed by staff
+  //   (services/payments/manual.service). The default until escrow has live keys.
+  // intasend: the full price held in escrow (services/payments/escrow.engine).
+  // legacy: the 20% booking fee, kept only so old records still read correctly.
   paymentProvider: {
     type: String,
-    enum: ['legacy', 'intasend'],
-    default: 'intasend'
+    enum: ['legacy', 'intasend', 'manual_mpesa'],
+    default: () => (require('../config/payments').isConfigured() ? 'intasend' : 'manual_mpesa')
+  },
+
+  // How an admin ended a dispute on a manual_mpesa booking
+  manualSettlement: {
+    refund: Number,
+    by: { type: Schema.Types.ObjectId, ref: 'User' },
+    at: Date
   },
 
   // Deposit tracking
@@ -830,5 +838,14 @@ BookingSchema.statics.findNearLocation = function(longitude, latitude, maxDistan
     }
   });
 };
+
+// Money follows the booking: whatever moved it to a new state, work out what is
+// due or owed now. Kept here because a dozen places change a booking's status.
+BookingSchema.pre('save', function () {
+  this.$locals.settle = this.paymentProvider === 'manual_mpesa' && this.isModified('status') && !this.isNew;
+});
+BookingSchema.post('save', async function () {
+  if (this.$locals.settle) await require('../services/payments/manual.service').onBookingChanged(this._id);
+});
 
 module.exports = mongoose.model('Booking', BookingSchema);

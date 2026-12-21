@@ -172,7 +172,7 @@ const BookingFeePaymentModal: React.FC<BookingFeePaymentModalProps> = ({
           <div>
             <h2 id="booking-fee-payment-title" className="text-xl font-bold text-bone">Pay Booking Fee</h2>
             <p className="text-sm text-steel mt-1">
-              Secure payment protected by escrow
+              Pay by M-Pesa
             </p>
           </div>
           <button
@@ -193,7 +193,7 @@ const BookingFeePaymentModal: React.FC<BookingFeePaymentModalProps> = ({
               {amount.toLocaleString()} {currency}
             </div>
             <div className="text-xs text-success mt-1">
-              20% refundable booking deposit
+              Booking deposit
             </div>
           </div>
 
@@ -323,11 +323,11 @@ const BookingFeePaymentModal: React.FC<BookingFeePaymentModalProps> = ({
             <ul className="space-y-1 text-sm text-steel">
               <li className="flex items-center gap-2">
                 <CheckCircle className="w-4 h-4 text-success" />
-                Funds held securely in escrow
+                You get a receipt by email
               </li>
               <li className="flex items-center gap-2">
                 <CheckCircle className="w-4 h-4 text-success" />
-                100% refundable if you cancel
+                Refunded if you cancel more than 24 hours before
               </li>
               <li className="flex items-center gap-2">
                 <CheckCircle className="w-4 h-4 text-success" />

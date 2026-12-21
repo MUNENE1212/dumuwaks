@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { PAY } from '@/config/payments';
 import { BrandLockup } from '../brand/BrandMark';
 import { BRAND, SITE_HOST, whatsappLink } from '@/config/brand';
 
@@ -45,8 +46,7 @@ const Footer = () => {
         <div className="col-span-2 max-w-xs sm:col-span-3 lg:col-span-1">
           <BrandLockup size={40} />
           <p className="mt-5 text-body-sm text-ink-muted">
-            Book technicians across Kenya on the web or on WhatsApp, pay by M-Pesa, and your money is held
-            until the job is done.
+            Book technicians across Kenya on the web or on WhatsApp. {PAY.short}
           </p>
           <dl className="mt-6 space-y-2 font-mono text-spec text-ink">
             <div className="flex gap-3">

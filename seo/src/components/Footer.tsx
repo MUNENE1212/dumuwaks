@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { PAY } from '@/lib/payments';
 import { SITE_NAME, SITE_URL, APP_URL } from '@/lib/constants';
 
 export default function Footer() {
@@ -11,8 +12,7 @@ export default function Footer() {
               <span style={{ color: '#0090C5' }}>Dumu</span> Waks
             </h3>
             <p style={{ fontSize: 14, color: '#9BA4B0', lineHeight: 1.7 }}>
-              Book technicians for repairs in Kenya. Pay by M-Pesa, held until the job is done.
-              Price agreed upfront. M-Pesa payments held in escrow.
+              Book technicians for repairs in Kenya. Price agreed upfront. {PAY.short}
             </p>
           </div>
 

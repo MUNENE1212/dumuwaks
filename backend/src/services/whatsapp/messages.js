@@ -6,6 +6,8 @@
  * WhatsApp formatting: *bold*, _italic_.
  */
 
+const wording = require('../../config/paymentWording.json');
+const PAY = wording[wording.provider];
 const config = require('../../config/whatsapp');
 
 const CATEGORIES = [
@@ -65,11 +67,11 @@ const M = {
       `Job: ${categoryLabel}`,
       locationText ? `Where: ${locationText}` : null,
       '',
-      'A Dumuwaks coordinator will match you with a technician and message you in this chat with their name, price and whether their ID is verified, before anyone comes.',
+      'A Dumuwaks coordinator will match you with a technician and message you in this chat with their name, price and whether we have checked their ID, before anyone comes.',
       '',
       hasAccount
         ? `You can also track it online: ${link('/bookings')}`
-        : `Payment is by M-Pesa and is held until you confirm the job is done.`,
+        : PAY.short,
     ]
       .filter((l) => l !== null)
       .join('\n'),

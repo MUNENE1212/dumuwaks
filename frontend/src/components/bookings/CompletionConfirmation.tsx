@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { PAY } from '@/config/payments';
 import { CheckCircle, XCircle, AlertCircle } from 'lucide-react';
 import { Booking, confirmCompletion } from '@/store/slices/bookingSlice';
 import { useAppDispatch } from '@/store/hooks';
@@ -177,7 +178,7 @@ const CompletionConfirmation: React.FC<CompletionConfirmationProps> = ({ booking
           )}
 
           <p className="text-xs text-yellow-400 mt-4">
-            <strong>Note:</strong> Approving releases the held payment to the technician. If you don't respond within 3 days of the technician marking the job done, it is released automatically — report a problem before then if something is wrong.
+            {PAY.confirmNote}
           </p>
         </div>
       </div>

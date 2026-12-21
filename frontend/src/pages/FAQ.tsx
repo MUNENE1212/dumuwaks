@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PAY } from '@/config/payments';
 import { ChevronDown, ChevronUp, HelpCircle } from 'lucide-react';
 import { Card } from '../components/ui/Card';
 
@@ -9,11 +10,11 @@ const FAQ = () => {
   const faqs = [
     {
       question: 'How do I book a technician on Dumuwaks?',
-      answer: 'Describe the problem and choose a technician and a time, on the web or by sending BOOK on WhatsApp to +254 799 954 672. When the technician accepts, you pay the agreed price by M-Pesa. Dumuwaks holds it, and the technician is paid only after you confirm the work is done.',
+      answer: 'Describe the problem and choose a technician and a time, on the web or by sending BOOK on WhatsApp to +254 799 954 672. ' + PAY.whenAccepted,
     },
     {
       question: 'What happens to my money if something goes wrong?',
-      answer: 'Your payment is held in escrow until you confirm the job. If the technician cancels, or the job never starts within 14 days, you get it all back. If you report a problem, the money is frozen until the Dumuwaks team has spoken to you both and resolved it.',
+      answer: PAY.wrong,
     },
     {
       question: 'How do I choose a technician?',
@@ -21,11 +22,11 @@ const FAQ = () => {
     },
     {
       question: 'What payment methods does Dumuwaks accept?',
-      answer: 'M-Pesa. You pay the full agreed price once the technician accepts. It is released to the technician when you confirm the work, or 3 days after they mark it done if you report nothing.',
+      answer: PAY.methods,
     },
     {
       question: 'What if I\'m not satisfied with the work?',
-      answer: 'Tap Report a problem on the booking before confirming. The payment stays frozen while the Dumuwaks team talks to you and the technician; it can be released, refunded, or split depending on what happened.',
+      answer: PAY.unhappy,
     },
     {
       question: 'How much does Dumuwaks charge?',
@@ -33,7 +34,7 @@ const FAQ = () => {
     },
     {
       question: 'Can I cancel a booking?',
-      answer: 'Yes. More than 24 hours before the scheduled time you get everything back. Closer to the time, part goes to the technician for the slot they kept: 25% within 24 hours, 50% within 6 hours, 75% within 2 hours. If the technician cancels, you get a full refund.',
+      answer: PAY.cancel,
     },
     {
       question: 'Can I get help urgently?',

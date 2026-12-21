@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
+import { PAY } from '@/lib/payments';
 import Link from 'next/link';
 import { SITE_NAME, SITE_URL, APP_URL } from '@/lib/constants';
 
 export const metadata: Metadata = {
   title: 'How Dumuwaks Works - Book a Technician in 3 Simple Steps',
   description:
-    'How to book a technician on Dumuwaks: describe the problem, choose a technician, pay by M-Pesa into escrow. The technician is paid when you confirm the work.',
+    `How to book a technician on DumuWaks: describe the problem and choose a technician. ${PAY.short}`,
   alternates: { canonical: `${SITE_URL}/how-it-works` },
   openGraph: {
     title: `How It Works | ${SITE_NAME}`,
@@ -43,12 +44,11 @@ const steps = [
     number: '3',
     title: 'Book & Pay Securely via M-Pesa',
     description:
-      'When the technician accepts, pay the agreed price by M-Pesa. Dumuwaks holds it and pays the technician only after you confirm the work is done.',
+      PAY.whenAccepted,
     details: [
-      'Secure M-Pesa STK push payment',
-      'Paid to the technician only when you confirm',
-      'Funds held in escrow for protection',
-      'Full refund if the technician cancels or never starts',
+      PAY.badge,
+      'Pay by M-Pesa',
+      'If the technician cancels, you get back everything you have paid',
     ],
   },
 ];
@@ -67,7 +67,7 @@ const forTechnicians = [
   {
     number: '3',
     title: 'Complete & Get Paid',
-    description: 'The customer pays into escrow before you travel. When they confirm the work, you are paid by M-Pesa or bank.',
+    description: PAY.technician,
   },
 ];
 

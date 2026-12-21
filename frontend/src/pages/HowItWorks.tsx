@@ -1,4 +1,5 @@
 import { Search, UserCheck, Calendar, CreditCard, Wrench, Star, MessageCircle, Shield, DollarSign } from 'lucide-react';
+import { PAY } from '@/config/payments';
 import { Card } from '../components/ui/Card';
 
 const HowItWorks = () => {
@@ -21,17 +22,17 @@ const HowItWorks = () => {
     {
       icon: Calendar,
       title: 'Book Your Service',
-      description: 'Choose your preferred date and time. Once a technician accepts, you pay the full price by M-Pesa and Dumuwaks holds it. Mark it urgent and we look for someone today.',
+      description: `Choose your preferred date and time. ${PAY.whenAccepted}`,
     },
     {
       icon: Wrench,
       title: 'Technician Arrives',
-      description: 'The technician travels once your payment is held, and marks the job done when finished.',
+      description: PAY.travel,
     },
     {
       icon: Star,
-      title: 'Rate & Pay Balance',
-      description: 'Confirm the work is done and the held payment goes to the technician. Report a problem and it stays frozen until it is sorted.',
+      title: 'Confirm, Pay and Rate',
+      description: PAY.finish,
     },
   ];
 
@@ -72,7 +73,7 @@ const HowItWorks = () => {
     {
       icon: Shield,
       title: 'Secure Payments',
-      description: 'Customers pay into escrow before you travel, so the money is there. You\'re paid by M-Pesa or bank as soon as they confirm.',
+      description: PAY.technician,
     },
     {
       icon: UserCheck,
@@ -98,7 +99,7 @@ const HowItWorks = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <h1 className="text-4xl md:text-5xl font-bold mb-4">How Dumuwaks Works</h1>
           <p className="text-xl text-ink-muted max-w-3xl mx-auto">
-            Get professional maintenance and repair services in 6 simple steps. Your payment is held until you confirm the work is done.
+            Get professional maintenance and repair services in simple steps. {PAY.short}
           </p>
         </div>
       </div>
@@ -226,23 +227,19 @@ const HowItWorks = () => {
 
           <div className="grid md:grid-cols-3 gap-8 max-w-5xl mx-auto">
             <Card className="p-6 text-center">
-              <div className="font-mono text-4xl text-lumen-ink mb-2">Held</div>
+              <div className="font-mono text-4xl text-lumen-ink mb-2">M-Pesa</div>
               <h3 className="font-semibold text-ink mb-2">
-                Full price in escrow
+                {PAY.badge}
               </h3>
-              <p className="text-sm text-ink-muted">
-                Paid by M-Pesa after the technician accepts, held by Dumuwaks until you confirm the work
-              </p>
+              <p className="text-sm text-ink-muted">{PAY.whenAccepted}</p>
             </Card>
 
             <Card className="p-6 text-center">
-              <div className="font-mono text-4xl text-ok-ink mb-2">3 days</div>
+              <div className="font-mono text-4xl text-ok-ink mb-2">0%</div>
               <h3 className="font-semibold text-ink mb-2">
-                To raise a problem
+                Fee to cancel early
               </h3>
-              <p className="text-sm text-ink-muted">
-                After the technician marks the job done. With no report, the payment is released automatically
-              </p>
+              <p className="text-sm text-ink-muted">More than 24 hours before the scheduled time</p>
             </Card>
 
             <Card className="p-6 text-center">
