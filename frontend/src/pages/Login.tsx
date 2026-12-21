@@ -5,6 +5,13 @@ import { z } from 'zod';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { login, clearError, verifyTwoFactor, cancelTwoFactor, homeFor } from '@/store/slices/authSlice';
+import { takeReturn } from '@/lib/returnTo';
+
+/** Customers go back where they were (a booking link); everyone else to their own home. */
+const afterSignIn = (user: Parameters<typeof homeFor>[0]) => {
+  const back = takeReturn();
+  return back && ['customer', 'corporate'].includes(user?.role ?? '') ? back : homeFor(user);
+};
 import { Button, Input, Alert, PasswordInput } from '@/components/ui';
 import AuthHelp from '@/components/auth/AuthHelp';
 import ToolsBackdrop from '@/components/art/ToolsBackdrop';
@@ -37,7 +44,7 @@ const Login: React.FC = () => {
   const onSubmit = async (data: LoginFormData) => {
     const result = await dispatch(login(data));
     if (login.fulfilled.match(result) && !result.payload.requires2FA) {
-      navigate(homeFor(result.payload.user), { replace: true });
+      navigate(afterSignIn(result.payload.user), { replace: true });
     }
   };
 
@@ -45,7 +52,7 @@ const Login: React.FC = () => {
     e.preventDefault();
     if (!twoFactorTempToken) return;
     const result = await dispatch(verifyTwoFactor({ tempToken: twoFactorTempToken, code }));
-    if (verifyTwoFactor.fulfilled.match(result)) navigate(homeFor(result.payload.user), { replace: true });
+    if (verifyTwoFactor.fulfilled.match(result)) navigate(afterSignIn(result.payload.user), { replace: true });
   };
 
   if (twoFactorTempToken) {

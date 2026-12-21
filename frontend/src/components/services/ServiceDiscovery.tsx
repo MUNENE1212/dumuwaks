@@ -34,7 +34,7 @@ interface ServiceDiscoveryProps {
  * Every category can be booked, listed services or not: you describe the job.
  * It has no database id, so its categoryId (the slug) is what the booking uses.
  */
-const anyJob = (c: ServiceCategory): Service => ({
+export const anyJob = (c: ServiceCategory): Service => ({
   _id: `${ANY_JOB}${c.slug}`,
   categoryId: c.slug,
   name: `${c.displayName || c.name}: describe your job`,

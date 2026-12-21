@@ -60,7 +60,7 @@ router.post('/path', protect, authorize('customer'), [body('field').notEmpty(), 
 
 **Reports** (`docs/REPORTS.md`): misconduct reports; suspend/ban in one Mongo transaction with `AdminAudit` (tests need a replica set); never reveal the reporter to the person reported.
 
-**WhatsApp** (`services/whatsapp/`, `docs/WHATSAPP.md`): Evolution API gateway; inbound bot → `WhatsAppRequest` desk inbox; `notification.service` mirrors booking/payment notifications to WhatsApp.
+**WhatsApp** (`services/whatsapp/`, `docs/WHATSAPP.md`): Evolution API gateway; inbound bot → `WhatsAppRequest` desk inbox; `notification.service` mirrors booking/payment notifications to WhatsApp. The assistant in the ementech backend uses `/api/v1/bot/*` (`X-Bot-Key`, read-only except filing a problem as a support ticket); booking links `/booking-flow?category=&technician=&area=&src=wa` fill the form, never submit it.
 
 **Fees** (`config/fees.js`): Platform 7.5% (+16% VAT on it) from the technician's share, tiered cancellation (0-75%), escrow auto-release 3 days after completion, auto-refund 14 days, dispute hold 7 days.
 

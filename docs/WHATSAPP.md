@@ -113,3 +113,138 @@ WhatsApp updates**. Failures never break the booking flow; they are recorded in
 | `POST /api/v1/whatsapp/webhook-sync`, `/logout` | admin |
 
 Tests: `backend/tests/whatsapp.test.js`, `backend/tests/whatsappEvolution.test.js`.
+
+
+## The assistant's API (`/api/v1/bot/*`)
+
+For the WhatsApp assistant on 0799 954 672, which runs in the ementech backend on the
+same server. Code: `backend/src/routes/bot.routes.js`, `services/bot.service.js`.
+Tests: `backend/tests/botApi.test.js`.
+
+- Every route needs the header `X-Bot-Key`, compared in constant time with `BOT_API_KEY`
+  (at least 32 characters, in both services' env files). No key set on the server: every
+  route answers 404. Wrong or missing key: 401.
+- 60 requests a minute in all. No CORS: it is mounted before the CORS middleware, so no
+  browser can call it. Phone numbers are never logged.
+- Responses never contain a phone number, surname, ID photo or exact location.
+
+### `GET /api/v1/bot/technicians?category=<slug>&area=<town>` (or `&lat=&lng=`)
+
+Up to 3 technicians who are active, **ID-checked**, available and have that trade, nearest
+first, within 40 km. `rating` is `null` until someone has reviewed them. Real response:
+
+```json
+{
+  "success": true,
+  "message": "Technicians",
+  "data": {
+    "technicians": [
+      {
+        "id": "6b299e921eb1174aa0a6120d",
+        "firstName": "Otieno",
+        "trade": "Plumbing",
+        "area": "Ruiru",
+        "distanceKm": 1,
+        "idChecked": true,
+        "rating": null,
+        "bookingLink": "https://dumuwaks.co.ke/booking-flow?category=plumbing&technician=6b299e921eb1174aa0a6120d&area=Ruiru&src=wa"
+      }
+    ],
+    "area": "Ruiru",
+    "trade": "Plumbing"
+  }
+}
+```
+
+Nobody found (`reason` is `none_in_trade` when nobody at all offers it, `none_in_area` when
+nobody is near):
+
+```json
+{
+  "success": true,
+  "message": "Nobody found",
+  "data": {
+    "technicians": [],
+    "reason": "none_in_area",
+    "area": "Mombasa",
+    "trade": "Plumbing"
+  }
+}
+```
+
+Unknown trade or area: `400` with the accepted values (`accepted.category` or `accepted.area`, shortened here):
+
+```json
+{
+  "success": false,
+  "code": "UNKNOWN_TRADE",
+  "message": "Unknown trade",
+  "accepted": {
+    "category": [
+      "electrical",
+      "plumbing",
+      "cctv-security",
+      "networking-wifi",
+      "…"
+    ]
+  }
+}
+```
+
+### `GET /api/v1/bot/bookings/<bookingNumber>?phone=<07… | +2547… | 2547…>`
+
+Only when the phone is the customer's or the technician's on that booking. A wrong phone and
+an unknown booking get the **same** 404. 5 tries an hour per booking number, right or wrong.
+
+```json
+{
+  "success": true,
+  "message": "Booking",
+  "data": {
+    "bookingNumber": "BK2612009001",
+    "status": "Accepted by the technician",
+    "date": "2026-12-29",
+    "trade": "Plumbing",
+    "nextStep": "Open the booking to pay the deposit, so the technician can travel.",
+    "link": "https://dumuwaks.co.ke/bookings/6b299e931eb1174aa0a6120e"
+  }
+}
+```
+
+```json
+{
+  "success": false,
+  "code": "NOT_FOUND",
+  "message": "No booking with that number for that phone"
+}
+```
+
+### `POST /api/v1/bot/problems`
+
+Body: `phone`, optional `bookingNumber`, `description` (20 to 2000 characters), `category`
+(`booking | payment | complaint | technical | general | other`) and `idempotencyKey`
+(8 to 100 characters, e.g. the WhatsApp message id). It makes a **support ticket**
+(`source: whatsapp`), not a misconduct report: a WhatsApp number does not prove who someone
+is. Staff can turn it into a report. The account and booking are linked only when the phone
+matches them; a caller with no account is kept as a phone number for staff to call back.
+`201` the first time, `200` with the same ticket for a repeat:
+
+```json
+{
+  "success": true,
+  "message": "Filed",
+  "data": {
+    "ticketNumber": "TKT-1797889684880-000001",
+    "status": "open"
+  }
+}
+```
+
+### Booking links
+
+`https://dumuwaks.co.ke/booking-flow?category=&service=&technician=&area=&src=wa`
+(the `bookingLink` in a technician result is one). The app checks each value against real
+data and ignores a bad one, then starts at the first step still missing: with a trade and a
+technician, at step 3. Logged out, the person signs in or up and comes back with everything
+still filled in. A link never carries a price, phone or name, and never submits anything.
+Bookings made from it are stored with `src: 'wa'`, so they can be counted.

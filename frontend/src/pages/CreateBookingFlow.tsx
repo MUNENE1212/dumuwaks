@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { PAY } from '@/config/payments';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
+import { isBookingLink, readBookingLink, SRC_KEY } from './bookingLink';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { clsx } from 'clsx';
 import { Card } from '@/components/ui/Card';
@@ -151,6 +152,8 @@ const CreateBookingFlow: React.FC<CreateBookingFlowProps> = () => {
 
   // Get location state for matching flow
   const locationState = location.state as LocationState | null;
+  const [linkParams] = useSearchParams();
+  const fromLink = useMemo(() => isBookingLink(linkParams), [linkParams]);
 
   // Check if user has a saved address in profile
   const hasSavedAddress = useMemo(() => {
@@ -240,6 +243,35 @@ const CreateBookingFlow: React.FC<CreateBookingFlowProps> = () => {
     }
   }, [locationState, dispatch, getStartingStep]);
 
+  // A booking link (from WhatsApp): fill what it names, start at the first step still missing
+  useEffect(() => {
+    if (!fromLink) return undefined;
+    let gone = false;
+    readBookingLink(linkParams).then((fill) => {
+      if (gone) return;
+      dispatch(resetBookingFlow());
+      if (fill.src) sessionStorage.setItem(SRC_KEY, fill.src);
+      else sessionStorage.removeItem(SRC_KEY); // each link says for itself where it came from
+      if (fill.service) dispatch(setSelectedService(fill.service as unknown as Service));
+      if (fill.technicians) dispatch(setAvailableTechnicians(fill.technicians));
+      if (fill.technician) {
+        dispatch(setSelectedTechnician(fill.technician));
+        const plan = fill.technician.paymentPlans?.[0];
+        if (plan) dispatch(setSelectedPaymentPlan(plan));
+        dispatch(setEscrowDeposit(calculateEscrowDeposit(fill.technician.priceRange?.min || 0, plan?.depositPercentage || 20)));
+      }
+      if (fill.town) {
+        setLocationData({ address: fill.town.name, city: fill.town.name, county: '', landmarks: '', accessInstructions: '', coordinates: fill.town.at });
+      }
+      dispatch(setBookingStep(fill.step));
+    });
+    return () => {
+      gone = true;
+    };
+    // Only the link the page opened with
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Sync locationData with bookingFlow.location
   useEffect(() => {
     dispatch(setBookingLocation({
@@ -274,7 +306,7 @@ const CreateBookingFlow: React.FC<CreateBookingFlowProps> = () => {
    */
   useEffect(() => {
     // Skip if coming from matching flow (locationState exists)
-    if (locationState?.matchId || locationState?.serviceCategory) {
+    if (locationState?.matchId || locationState?.serviceCategory || fromLink) {
       setIsInitialized(true);
       return;
     }
@@ -811,10 +843,12 @@ const CreateBookingFlow: React.FC<CreateBookingFlowProps> = () => {
             accessInstructions: bookingFlow.location.accessInstructions,
           },
           estimatedDuration: bookingFlow.estimatedDuration,
+          src: sessionStorage.getItem(SRC_KEY) === 'wa' ? 'wa' : undefined, // counted: bookings from WhatsApp
         };
 
         const result = await dispatch(createBooking(bookingData as any)).unwrap();
         const booking = result.booking;
+        sessionStorage.removeItem(SRC_KEY);
 
         dispatch(setCreatedBooking(booking));
         if (booking.paymentProvider !== 'legacy') {

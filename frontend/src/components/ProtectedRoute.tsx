@@ -1,6 +1,7 @@
 import React from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAppSelector } from '@/store/hooks';
+import { rememberReturn } from '@/lib/returnTo';
 
 interface ProtectedRouteProps {
   allowedRoles?: string[];
@@ -11,6 +12,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRoles }) => {
   const location = useLocation();
 
   if (!isAuthenticated) {
+    rememberReturn(location.pathname + location.search); // e.g. a booking link: back to it after signing in
     return <Navigate to="/login" replace />;
   }
 

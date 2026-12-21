@@ -96,6 +96,9 @@ const corsOptions = {
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
 };
 
+// The WhatsApp assistant's API: server to server, behind a key, and deliberately without CORS
+app.use('/api/v1/bot', express.json({ limit: '20kb' }), require('./routes/bot.routes'));
+
 app.use(cors(corsOptions));
 
 // Body Parser
