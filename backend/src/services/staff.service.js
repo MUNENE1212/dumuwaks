@@ -104,7 +104,7 @@ async function load(id) {
 }
 
 /** Each returns { user, mailed?, detail? }. `actor` is the admin's id. */
-const ACTIONS = {
+const ACTIONS = new Map(Object.entries({
   /** New sign-in link; the old password and sessions stop working. */
   async 'reset-password'(user, _body, actor) {
     const token = await lockWithLink(user);
@@ -163,18 +163,19 @@ const ACTIONS = {
     await user.save({ validateModifiedOnly: true });
     return { user, detail: { from, to: 'active' } };
   },
-};
+}));
 
 const NOT_ON_YOURSELF = new Set(['reset-2fa', 'role', 'deactivate', 'activate', 'reset-password']);
 
 async function act(action, targetId, body, actorId) {
-  if (!Object.prototype.hasOwnProperty.call(ACTIONS, action)) throw new StaffError(404, 'NOT_FOUND', 'No such action.');
+  const run = ACTIONS.get(action);
+  if (typeof run !== 'function') throw new StaffError(404, 'NOT_FOUND', 'No such action.');
   if (NOT_ON_YOURSELF.has(action) && String(targetId) === String(actorId)) {
     throw new StaffError(409, 'SELF', 'You cannot do this to your own account. Ask another admin, or hand the account over.');
   }
   const user = await load(targetId);
   if (!isStaff(user)) throw new StaffError(409, 'NOT_STAFF', 'This is not a staff account. Use Users instead.');
-  return ACTIONS[action](user, body, actorId);
+  return run(user, body, actorId);
 }
 
 const audit = (entry) => AdminAudit.create(entry);
@@ -182,4 +183,4 @@ const recent = () =>
   AdminAudit.find({ action: /^staff\./ }).sort({ createdAt: -1 }).limit(50)
     .populate('actor', 'firstName lastName').populate('target', 'firstName lastName').lean();
 
-module.exports = { STAFF_ROLES, PUBLIC_ROLES, isStaff, StaffError, list, invite, act, audit, recent, view, ACTION_NAMES: Object.keys(ACTIONS) };
+module.exports = { STAFF_ROLES, PUBLIC_ROLES, isStaff, StaffError, list, invite, act, audit, recent, view, ACTION_NAMES: [...ACTIONS.keys()] };
