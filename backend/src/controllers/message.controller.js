@@ -1,5 +1,6 @@
 const Message = require('../models/Message');
 const Conversation = require('../models/Conversation');
+const mongoose = require('mongoose');
 const { getIO } = require('../config/socket');
 
 /**
@@ -42,18 +43,15 @@ exports.sendMessage = async (req, res) => {
       status: 'sent'
     });
 
-    // Update conversation's last message
-    conv.lastMessage = message._id;
-    conv.lastMessageAt = new Date();
-
-    // Increment unread count for other participants
-    conv.participants.forEach(participant => {
-      if (participant.user.toString() !== req.user.id) {
-        participant.unreadCount = (participant.unreadCount || 0) + 1;
-      }
-    });
-
-    await conv.save();
+    // One atomic update: messages sent at the same moment are all counted
+    await Conversation.updateOne(
+      { _id: conv._id },
+      {
+        $set: { lastMessage: message._id, lastMessageAt: new Date() },
+        $inc: { 'participants.$[other].unreadCount': 1 },
+      },
+      { arrayFilters: [{ 'other.user': { $ne: new mongoose.Types.ObjectId(req.user.id) } }] }
+    );
 
     await message.populate('sender', 'firstName lastName profilePicture');
 
@@ -165,35 +163,22 @@ exports.getMessages = async (req, res) => {
 exports.markAsRead = async (req, res) => {
   try {
     const { conversation } = req.body;
-
-    // Update all unread messages
-    await Message.updateMany(
-      {
-        conversation,
-        sender: { $ne: req.user.id },
-        'readBy.user': { $ne: req.user.id }
-      },
-      {
-        $push: {
-          readBy: {
-            user: req.user.id,
-            readAt: new Date()
-          }
-        },
-        $set: { status: 'read' }
-      }
-    );
-
-    // Reset unread count in conversation
-    const conv = await Conversation.findById(conversation);
-    const participant = conv.participants.find(
-      p => p.user.toString() === req.user.id
-    );
-    if (participant) {
-      participant.unreadCount = 0;
-      participant.lastReadAt = new Date();
-      await conv.save();
+    if (!mongoose.Types.ObjectId.isValid(String(conversation || ''))) {
+      return res.status(400).json({ success: false, message: 'Valid conversation ID is required' });
     }
+    const conv = await Conversation.exists({ _id: new mongoose.Types.ObjectId(String(conversation)), 'participants.user': new mongoose.Types.ObjectId(req.user.id) });
+    if (!conv) {
+      return res.status(403).json({ success: false, message: 'Not a participant in this conversation' });
+    }
+    // Same as the socket event: clears the count and tells every device this person has
+    const io = (() => {
+      try {
+        return getIO();
+      } catch (_) {
+        return { to: () => ({ emit: () => {} }) }; // no socket server (scripts, tests)
+      }
+    })();
+    await require('../socketHandlers/messaging.handler').markConversationRead(io, String(req.user.id), conv._id);
 
     res.status(200).json({
       success: true,

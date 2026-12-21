@@ -10,14 +10,24 @@ const {
 } = require('../controllers/conversation.controller');
 const { protect } = require('../middleware/auth');
 const { validate } = require('../middleware/validation');
+const { createRateLimiter } = require('../middleware/rateLimiter');
 
 const router = express.Router();
+
+// 10 new conversations an hour per person
+const startLimit = createRateLimiter({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  keyGenerator: (req) => `conv-${req.user._id}`,
+  message: 'You have started many conversations this hour. Wait a while and try again.',
+});
 
 router.get('/', protect, getConversations);
 
 router.post(
   '/',
   protect,
+  startLimit,
   [
     body('type')
       .isIn(['direct', 'group', 'booking', 'support'])

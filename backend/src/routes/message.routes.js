@@ -10,14 +10,24 @@ const {
 } = require('../controllers/message.controller');
 const { protect } = require('../middleware/auth');
 const { validate } = require('../middleware/validation');
+const { createRateLimiter } = require('../middleware/rateLimiter');
 
 const router = express.Router();
+
+// 20 messages a minute per person. The app keeps the draft and shows this message.
+const sendLimit = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 20,
+  keyGenerator: (req) => `msg-${req.user._id}`,
+  message: 'You are sending messages very fast. Wait a minute and send again; your message is still here.',
+});
 
 router.get('/', protect, getMessages);
 
 router.post(
   '/',
   protect,
+  sendLimit,
   [
     body('conversation').isMongoId().withMessage('Valid conversation ID is required'),
     body('type')
