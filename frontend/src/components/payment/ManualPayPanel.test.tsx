@@ -19,7 +19,9 @@ const base: api.ManualPayView = {
 const as = (role: string) => ({ preloadedState: { auth: { user: { _id: 'u1', role }, isAuthenticated: true } } as never });
 
 describe('ManualPayPanel', () => {
-  beforeEach(() => vi.mocked(api.getManualPay).mockReset());
+  beforeEach(() => {
+    vi.mocked(api.getManualPay).mockReset();
+  });
 
   it('switched off: no number, and a way to reach us', async () => {
     vi.mocked(api.getManualPay).mockResolvedValue({ ...base, enabled: false, payTo: null });
