@@ -1,5 +1,5 @@
 const User = require('../models/User');
-const { isStaff } = require('../services/staff.service');
+const { isStaff, PUBLIC_ROLES } = require('../services/staff.service');
 const Booking = require('../models/Booking');
 const Review = require('../models/Review');
 const Post = require('../models/Post');
@@ -279,8 +279,15 @@ exports.updateUser = async (req, res) => {
       user.markModified('availability');
     }
 
-    // Role and status are never changed here: /admin/users does it for the
-    // public, /admin/staff for staff (with a 2FA code and an audit row).
+    // Admins may move the public between public roles. Staff roles and staff
+    // accounts change only through /admin/staff (2FA code and audit row).
+    if (req.user.role === 'admin' && !isStaff(user)) {
+      if (req.body.role && !PUBLIC_ROLES.includes(req.body.role)) {
+        return res.status(403).json({ success: false, code: 'USE_STAFF', message: 'Staff roles are given on the Staff page.' });
+      }
+      if (req.body.role) user.role = req.body.role;
+      if (req.body.status) user.status = req.body.status;
+    }
 
     // Save the user
     await user.save({ validateModifiedOnly: true });

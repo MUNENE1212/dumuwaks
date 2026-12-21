@@ -162,7 +162,7 @@ it('customers are not staff, and the general user routes cannot touch staff or g
   expect((await me('put', cc, { firstName: 'Changed' })).body.code).toBe('USE_STAFF');
   expect((await me('delete', cc)).body.code).toBe('USE_STAFF');
   expect((await me('delete', admin)).body.code).toBe('USE_STAFF');
-  await me('put', customer, { role: 'admin', status: 'banned' });
+  expect((await me('put', customer, { role: 'admin', status: 'banned' })).body.code).toBe('USE_STAFF');
   await me('put', admin, { status: 'suspended', role: 'support' });
   expect(await User.findById(admin._id)).toMatchObject({ role: 'admin', status: 'active' });
   expect(await User.findById(cc._id)).toMatchObject({ role: 'support', status: 'active' });
