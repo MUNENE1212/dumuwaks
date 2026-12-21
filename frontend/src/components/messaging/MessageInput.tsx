@@ -3,7 +3,8 @@ import VoiceNoteRecorder from './VoiceNoteRecorder';
 import { socketService } from '@/services/socket';
 
 interface MessageInputProps {
-  onSend: (message: { text?: string; type: 'text' | 'audio' | 'image' | 'location'; audioBlob?: Blob; duration?: number }) => void;
+  /** Resolve to false when the message did not go: the draft is kept. */
+  onSend: (message: { text?: string; type: 'text' | 'audio' | 'image' | 'location'; audioBlob?: Blob; duration?: number }) => void | Promise<boolean | void>;
   disabled?: boolean;
   placeholder?: string;
   conversationId?: string;
@@ -52,14 +53,15 @@ const MessageInput: React.FC<MessageInputProps> = ({
     }, 2000);
   };
 
-  const handleSend = () => {
+  const handleSend = async () => {
     const trimmedMessage = message.trim();
     if (!trimmedMessage || disabled) return;
 
-    onSend({
+    const sent = await onSend({
       text: trimmedMessage,
       type: 'text',
     });
+    if (sent === false) return; // refused (e.g. sending too fast): keep what they wrote
 
     setMessage('');
     setIsTyping(false);

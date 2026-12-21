@@ -1,370 +1,166 @@
 /**
- * Messaging Socket Handler
- * Handles real-time messaging events: delivery status, read receipts, typing indicators
+ * Messaging over sockets: delivery and read receipts, typing, reactions,
+ * edits, presence and voice-note progress. Every event checks that the
+ * sender is an active participant (guards.js), and anything sent to a room
+ * goes to the room of the message's own conversation, never one the client names.
+ *
+ * Messages themselves are sent through the API (POST /api/v1/messages).
  *
  * @module socketHandlers/messaging.handler
  */
-
+const mongoose = require('mongoose');
 const Message = require('../models/Message');
 const Conversation = require('../models/Conversation');
+const { requireParticipant, valid } = require('./guards');
 
-/**
- * Register messaging socket handlers
- * @param {import('socket.io').Server} io - Socket.IO server instance
- */
+const room = (conversationId) => `conversation:${conversationId}`;
+const PRESENCE = ['online', 'away', 'offline'];
+
+/** The message, if it exists and this socket's person is an active participant in its conversation. */
+async function messageFor(socket, messageId) {
+  if (!valid(String(messageId || ''))) return null;
+  const message = await Message.findById(new mongoose.Types.ObjectId(String(messageId)));
+  if (!message) return null;
+  const conversation = await requireParticipant(socket, String(message.conversation));
+  return conversation ? { message, conversation } : null;
+}
+
+/** Clear one person's unread count and tell every device they have. */
+async function markConversationRead(io, userId, conversationId) {
+  const me = new mongoose.Types.ObjectId(userId);
+  const cid = new mongoose.Types.ObjectId(String(conversationId));
+  const unreadFilter = { conversation: cid, sender: { $ne: me }, 'readBy.user': { $ne: me } };
+  // Who to tell must be read before the update, or nobody is left to tell
+  const senders = await Message.find(unreadFilter).distinct('sender');
+  const now = new Date();
+  const result = await Message.updateMany(unreadFilter, { $push: { readBy: { user: me, readAt: now } }, $set: { status: 'read' } });
+  await Conversation.updateOne({ _id: cid, 'participants.user': me }, { $set: { 'participants.$.unreadCount': 0, 'participants.$.lastReadAt': now } });
+  senders.forEach((s) => io.to(String(s)).emit('conversation:read', { conversationId: String(cid), readBy: userId, readAt: now }));
+  io.to(userId).emit('conversation:marked_read', { conversationId: String(cid), updatedCount: result.modifiedCount });
+  return result.modifiedCount;
+}
+
 function registerMessagingHandlers(io) {
   io.on('connection', (socket) => {
-    // ===== MESSAGE DELIVERY STATUS =====
-
-    /**
-     * Handle message delivered event
-     * Emitted when a message reaches the recipient's device
-     */
-    socket.on('message:delivered', async ({ messageId, conversationId }) => {
+    const refuse = (message = 'Not authorized') => socket.emit('error', { message });
+    /** Relay an event to the others in a conversation, only from a participant. */
+    const relay = (event, shape) => async (data = {}) => {
       try {
-        const message = await Message.findById(messageId);
-        if (!message) {
-          return socket.emit('error', { message: 'Message not found' });
-        }
+        const conversation = await requireParticipant(socket, data.conversationId);
+        if (!conversation) return;
+        socket.to(room(conversation._id)).emit(event, { ...shape(data), conversationId: String(conversation._id), userId: socket.userId });
+      } catch (error) {
+        console.error(`Error handling ${event}:`, error.message);
+      }
+    };
 
-        // Verify user is a participant in this conversation
-        const conversation = await Conversation.findById(message.conversation);
-        if (!conversation || !conversation.participants.some(p => p.user.toString() === socket.userId)) {
-          return socket.emit('error', { message: 'Not authorized' });
-        }
-
-        // Update message status to delivered
-        if (message.status === 'sent') {
-          message.status = 'delivered';
-          await message.save();
-
-          // Notify the sender that message was delivered
-          io.to(message.sender.toString()).emit('message:delivered', {
-            messageId,
-            conversationId,
-            deliveredAt: new Date()
-          });
+    socket.on('message:delivered', async ({ messageId } = {}) => {
+      try {
+        const found = await messageFor(socket, messageId);
+        if (!found) return refuse();
+        const { message } = found;
+        if (message.status === 'sent' && String(message.sender) !== socket.userId) {
+          await Message.updateOne({ _id: message._id, status: 'sent' }, { $set: { status: 'delivered' } });
+          io.to(String(message.sender)).emit('message:delivered', { messageId: String(message._id), conversationId: String(message.conversation), deliveredAt: new Date() });
         }
       } catch (error) {
-        socket.emit('error', { message: 'Failed to update delivery status' });
+        refuse('Failed to update delivery status');
       }
+      return undefined;
     });
 
-    /**
-     * Handle message read event
-     * Emitted when recipient opens/views the message
-     */
-    socket.on('message:read', async ({ messageId, conversationId }) => {
+    socket.on('message:read', async ({ messageId } = {}) => {
       try {
-        const message = await Message.findById(messageId);
-        if (!message) {
-          return socket.emit('error', { message: 'Message not found' });
-        }
-
-        // Verify user is a participant in this conversation
-        const conversation = await Conversation.findById(message.conversation);
-        if (!conversation || !conversation.participants.some(p => p.user.toString() === socket.userId)) {
-          return socket.emit('error', { message: 'Not authorized' });
-        }
-
-        // Check if user already read this message
-        const alreadyRead = message.readBy.some(
-          receipt => receipt.user.toString() === socket.userId
+        const found = await messageFor(socket, messageId);
+        if (!found) return refuse();
+        const { message } = found;
+        const me = new mongoose.Types.ObjectId(socket.userId);
+        const readAt = new Date();
+        const done = await Message.updateOne(
+          { _id: message._id, sender: { $ne: me }, 'readBy.user': { $ne: me } },
+          { $push: { readBy: { user: me, readAt } }, $set: { status: 'read' } }
         );
-
-        if (!alreadyRead) {
-          // Add read receipt
-          message.readBy.push({
-            user: socket.userId,
-            readAt: new Date()
-          });
-
-          // Update status to read if not already
-          if (message.status !== 'read') {
-            message.status = 'read';
-          }
-
-          await message.save();
-
-          // Notify the sender that message was read
-          io.to(message.sender.toString()).emit('message:read', {
-            messageId,
-            conversationId,
-            readAt: new Date(),
-            readBy: socket.userId
-          });
+        if (done.modifiedCount) {
+          io.to(String(message.sender)).emit('message:read', { messageId: String(message._id), conversationId: String(message.conversation), readAt, readBy: socket.userId });
         }
       } catch (error) {
-        console.error('Error handling message:read:', error);
-        socket.emit('error', { message: 'Failed to update read status' });
+        refuse('Failed to update read status');
       }
+      return undefined;
     });
 
-    /**
-     * Handle mark all messages as read in conversation
-     */
-    socket.on('conversation:mark_read', async ({ conversationId }) => {
+    socket.on('conversation:mark_read', async ({ conversationId } = {}) => {
       try {
-        // Verify user is participant
-        const conversation = await Conversation.findById(conversationId);
-        if (!conversation) {
-          return socket.emit('error', { message: 'Conversation not found' });
-        }
-
-        const isParticipant = conversation.participants.some(
-          p => p.user.toString() === socket.userId
-        );
-        if (!isParticipant) {
-          return socket.emit('error', { message: 'Not a participant' });
-        }
-
-        // Mark all unread messages as read
-        const result = await Message.updateMany(
-          {
-            conversation: conversationId,
-            sender: { $ne: socket.userId },
-            'readBy.user': { $ne: socket.userId }
-          },
-          {
-            $push: {
-              readBy: {
-                user: socket.userId,
-                readAt: new Date()
-              }
-            },
-            $set: { status: 'read' }
-          }
-        );
-
-        // Update conversation unread count
-        const participant = conversation.participants.find(
-          p => p.user.toString() === socket.userId
-        );
-        if (participant) {
-          participant.unreadCount = 0;
-          participant.lastReadAt = new Date();
-          await conversation.save();
-        }
-
-        // Notify message senders about read status
-        const unreadMessages = await Message.find({
-          conversation: conversationId,
-          sender: { $ne: socket.userId },
-          'readBy.user': { $ne: socket.userId }
-        }).distinct('sender');
-
-        unreadMessages.forEach(senderId => {
-          io.to(senderId.toString()).emit('conversation:read', {
-            conversationId,
-            readBy: socket.userId,
-            readAt: new Date()
-          });
-        });
-
-        socket.emit('conversation:marked_read', {
-          conversationId,
-          updatedCount: result.modifiedCount
-        });
+        const conversation = await requireParticipant(socket, conversationId);
+        if (!conversation) return refuse('Not a participant');
+        await markConversationRead(io, socket.userId, conversation._id);
       } catch (error) {
-        console.error('Error handling conversation:mark_read:', error);
-        socket.emit('error', { message: 'Failed to mark conversation as read' });
+        refuse('Failed to mark conversation as read');
       }
+      return undefined;
     });
 
-    // ===== TYPING INDICATORS =====
-
-    /**
-     * Handle typing start event
-     */
-    socket.on('typing:start', async ({ conversationId }) => {
+    socket.on('typing:start', async ({ conversationId } = {}) => {
       try {
-        const conversation = await Conversation.findById(conversationId)
-          .populate('participants.user', 'firstName lastName');
-
-        if (!conversation) {
-          return socket.emit('error', { message: 'Conversation not found' });
-        }
-
-        // Get user info for typing indicator
-        const user = conversation.participants.find(
-          p => p.user._id.toString() === socket.userId
-        );
-
-        if (user) {
-          // Emit to all other participants in the conversation
-          socket.to(`conversation:${conversationId}`).emit('typing:start', {
-            conversationId,
-            userId: socket.userId,
-            userName: `${user.user.firstName} ${user.user.lastName}`
-          });
-        }
+        const conversation = await requireParticipant(socket, conversationId);
+        if (!conversation) return;
+        const u = socket.user || {};
+        socket.to(room(conversation._id)).emit('typing:start', { conversationId: String(conversation._id), userId: socket.userId, userName: `${u.firstName || ''} ${u.lastName || ''}`.trim() });
       } catch (error) {
-        console.error('Error handling typing:start:', error);
+        console.error('Error handling typing:start:', error.message);
       }
     });
+    socket.on('typing:stop', relay('typing:stop', () => ({})));
+    socket.on('presence:update', relay('presence:update', (d) => ({ status: PRESENCE.includes(d.status) ? d.status : 'online', timestamp: new Date() })));
+    socket.on('voice:upload_start', relay('voice:upload_start', (d) => ({ duration: Number.isFinite(d.duration) ? Math.min(Math.max(d.duration, 0), 600) : undefined })));
+    socket.on('voice:upload_complete', relay('voice:upload_complete', (d) => ({ messageId: valid(String(d.messageId || '')) ? d.messageId : undefined })));
 
-    /**
-     * Handle typing stop event
-     */
-    socket.on('typing:stop', ({ conversationId }) => {
-      socket.to(`conversation:${conversationId}`).emit('typing:stop', {
-        conversationId,
-        userId: socket.userId
-      });
-    });
-
-    // ===== MESSAGE REACTIONS =====
-
-    /**
-     * Handle message reaction
-     */
-    socket.on('message:react', async ({ messageId, emoji }) => {
+    socket.on('message:react', async ({ messageId, emoji } = {}) => {
       try {
-        const message = await Message.findById(messageId);
-        if (!message) {
-          return socket.emit('error', { message: 'Message not found' });
-        }
-
-        // Verify user is a participant in this conversation
-        const conversation = await Conversation.findById(message.conversation);
-        if (!conversation || !conversation.participants.some(p => p.user.toString() === socket.userId)) {
-          return socket.emit('error', { message: 'Not authorized' });
-        }
-
-        // Check if user already reacted with this emoji
-        const existingReaction = message.reactions.find(
-          r => r.user.toString() === socket.userId && r.emoji === emoji
-        );
-
-        if (existingReaction) {
-          // Remove reaction (toggle)
-          message.reactions = message.reactions.filter(
-            r => !(r.user.toString() === socket.userId && r.emoji === emoji)
-          );
-        } else {
-          // Remove any previous reaction from this user first
-          message.reactions = message.reactions.filter(
-            r => r.user.toString() !== socket.userId
-          );
-          // Add new reaction
-          message.reactions.push({
-            user: socket.userId,
-            emoji,
-            createdAt: new Date()
-          });
-        }
-
+        if (typeof emoji !== 'string' || emoji.length === 0 || emoji.length > 16) return refuse('Choose a reaction');
+        const found = await messageFor(socket, messageId);
+        if (!found) return refuse();
+        const { message } = found;
+        const mine = (r) => String(r.user) === socket.userId;
+        const same = message.reactions.find((r) => mine(r) && r.emoji === emoji);
+        message.reactions = message.reactions.filter((r) => !mine(r));
+        if (!same) message.reactions.push({ user: socket.userId, emoji, createdAt: new Date() });
         await message.save();
-
-        // Broadcast reaction update to conversation
-        io.to(`conversation:${message.conversation}`).emit('message:reaction', {
-          messageId,
-          reactions: message.reactions,
-          userId: socket.userId,
-          emoji
-        });
+        io.to(room(message.conversation)).emit('message:reaction', { messageId: String(message._id), reactions: message.reactions, userId: socket.userId, emoji });
       } catch (error) {
-        console.error('Error handling message:react:', error);
-        socket.emit('error', { message: 'Failed to add reaction' });
+        refuse('Failed to add reaction');
       }
+      return undefined;
     });
 
-    // ===== MESSAGE DELETION =====
-
-    /**
-     * Handle message deleted event (broadcast to others)
-     */
-    socket.on('message:deleted', async ({ messageId, conversationId, deleteForEveryone }) => {
+    // Deleting happens through the API, which tells everyone. This only repeats a deletion that really happened.
+    socket.on('message:deleted', async ({ messageId } = {}) => {
       try {
-        if (deleteForEveryone) {
-          // Broadcast deletion to all participants
-          io.to(`conversation:${conversationId}`).emit('message:deleted', {
-            messageId,
-            conversationId,
-            deletedBy: socket.userId
-          });
-        }
+        const found = await messageFor(socket, messageId);
+        if (!found) return refuse();
+        const { message } = found;
+        if (!message.isDeleted || String(message.sender) !== socket.userId) return refuse();
+        socket.to(room(message.conversation)).emit('message:deleted', { messageId: String(message._id), conversationId: String(message.conversation), deletedBy: socket.userId });
       } catch (error) {
-        console.error('Error handling message:deleted:', error);
+        console.error('Error handling message:deleted:', error.message);
       }
+      return undefined;
     });
 
-    // ===== MESSAGE EDITING =====
-
-    /**
-     * Handle message edited event
-     */
-    socket.on('message:edited', async ({ messageId, conversationId, newText }) => {
+    socket.on('message:edited', async ({ messageId, newText } = {}) => {
       try {
-        const message = await Message.findById(messageId);
-        if (!message) {
-          return socket.emit('error', { message: 'Message not found' });
-        }
-
-        // Verify sender
-        if (message.sender.toString() !== socket.userId) {
-          return socket.emit('error', { message: 'Not authorized' });
-        }
-
-        // Edit message (this uses the model method)
+        const found = await messageFor(socket, messageId);
+        if (!found || String(found.message.sender) !== socket.userId) return refuse();
+        if (typeof newText !== 'string' || !newText.trim() || newText.length > 5000) return refuse('Write the new text');
+        const { message } = found;
         await message.edit(newText);
-
-        // Broadcast edit to conversation
-        io.to(`conversation:${conversationId}`).emit('message:edited', {
-          messageId,
-          conversationId,
-          text: message.text,
-          isEdited: true,
-          editedAt: message.editedAt
-        });
+        io.to(room(message.conversation)).emit('message:edited', { messageId: String(message._id), conversationId: String(message.conversation), text: message.text, isEdited: true, editedAt: message.editedAt });
       } catch (error) {
-        console.error('Error handling message:edited:', error);
-        socket.emit('error', { message: 'Failed to edit message' });
+        refuse('Failed to edit message');
       }
-    });
-
-    // ===== PRESENCE UPDATES =====
-
-    /**
-     * Handle user presence update for conversations
-     */
-    socket.on('presence:update', async ({ conversationId, status }) => {
-      try {
-        socket.to(`conversation:${conversationId}`).emit('presence:update', {
-          userId: socket.userId,
-          conversationId,
-          status,
-          timestamp: new Date()
-        });
-      } catch (error) {
-        console.error('Error handling presence:update:', error);
-      }
-    });
-
-    // ===== VOICE NOTE EVENTS =====
-
-    /**
-     * Handle voice note upload start
-     */
-    socket.on('voice:upload_start', ({ conversationId, duration }) => {
-      socket.to(`conversation:${conversationId}`).emit('voice:upload_start', {
-        userId: socket.userId,
-        conversationId,
-        duration
-      });
-    });
-
-    /**
-     * Handle voice note upload complete
-     */
-    socket.on('voice:upload_complete', ({ conversationId, messageId }) => {
-      socket.to(`conversation:${conversationId}`).emit('voice:upload_complete', {
-        userId: socket.userId,
-        conversationId,
-        messageId
-      });
+      return undefined;
     });
   });
 }
 
-module.exports = { registerMessagingHandlers };
+module.exports = { registerMessagingHandlers, markConversationRead };

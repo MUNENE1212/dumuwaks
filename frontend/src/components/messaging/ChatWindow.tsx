@@ -12,6 +12,7 @@ import MessageInput from './MessageInput';
 import TypingIndicator from './TypingIndicator';
 import { Conversation } from '@/types';
 import socketService from '@/services/socket';
+import ReportPerson from '@/components/reports/ReportPerson';
 
 interface ChatWindowProps {
   conversation: Conversation | null;
@@ -106,17 +107,31 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ conversation }) => {
         })
       );
     } else if (data.text) {
-      await dispatch(
+      const result = await dispatch(
         sendMessage({
           conversation: conversation._id,
           type: data.type,
           text: data.text,
         })
       );
+      if (sendMessage.rejected.match(result)) return false; // the slice shows why; the draft stays
     }
 
     scrollToBottom();
+    return true;
   };
+
+  /** The one other person in a two-person chat, to report. */
+  const other = (() => {
+    if (!conversation || conversation.type === 'group' || !user) return null;
+    const people: { _id: string; firstName?: string }[] = [];
+    conversation.participants.forEach((p) => {
+      const u = typeof p.user === 'string' ? { _id: p.user } : p.user ? { _id: p.user._id, firstName: p.user.firstName } : null;
+      if (u && String(u._id) !== String(user._id)) people.push(u);
+    });
+    return people.length === 1 ? people[0] : null;
+  })();
+  const bookingId = typeof conversation?.booking === 'string' ? conversation.booking : conversation?.booking?._id;
 
   const handleReact = (messageId: string, emoji: string) => {
     dispatch(addReaction({ messageId, emoji }));
@@ -212,7 +227,9 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ conversation }) => {
 
           {/* Actions */}
           <div className="flex items-center gap-1 md:gap-2">
-            {/* Voice/video call and "more" buttons removed: no calling feature or menu exists yet. */}
+            {other && user && ['customer', 'technician', 'corporate'].includes(user.role) && (
+              <ReportPerson targetUser={String(other._id)} name={other.firstName || 'this person'} conversation={conversation._id} booking={bookingId} />
+            )}
           </div>
         </div>
       </div>

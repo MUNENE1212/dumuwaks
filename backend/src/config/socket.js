@@ -1,14 +1,13 @@
 const socketIO = require('socket.io');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
-const Conversation = require('../models/Conversation');
-const Booking = require('../models/Booking');
 const { registerTrackingHandlers } = require('../socketHandlers/tracking.handler');
 const { registerBookingNotificationHandlers } = require('../socketHandlers/bookingNotification.handler');
 const { registerMessagingHandlers } = require('../socketHandlers/messaging.handler');
 const { registerAvailabilityHandlers } = require('../socketHandlers/availability.handler');
 const { registerPricingHandlers } = require('../socketHandlers/pricing.handler');
 const { registerAnalyticsHandlers } = require('../socketHandlers/analytics.handler');
+const { requireParticipant, requireBookingParty } = require('../socketHandlers/guards');
 
 /**
  * Socket.IO Configuration
@@ -84,8 +83,6 @@ exports.initializeSocket = (server) => {
 
   // Connection handler
   io.on('connection', (socket) => {
-    console.log(`✅ User connected: ${socket.userId}`);
-
     // Join user's personal room
     socket.join(socket.userId);
 
@@ -97,85 +94,65 @@ exports.initializeSocket = (server) => {
     // Update user online status
     updateUserOnlineStatus(socket.userId, true);
 
-    // Handle user joining conversation (with participant validation)
-    socket.on('join_conversation', async (conversationId) => {
+    // Conversation rooms. The app sends conversation:join; join_conversation is the older name.
+    const joinConversation = async (conversationId) => {
       try {
-        const conversation = await Conversation.findById(conversationId);
-        if (!conversation) {
-          return socket.emit('error', { message: 'Conversation not found' });
-        }
-        const isParticipant = conversation.participants.some(
-          p => p.user.toString() === socket.userId
-        );
-        if (!isParticipant) {
+        if (!(await requireParticipant(socket, conversationId))) {
           return socket.emit('error', { message: 'Not a participant in this conversation' });
         }
         socket.join(`conversation:${conversationId}`);
       } catch (error) {
         socket.emit('error', { message: 'Failed to join conversation' });
       }
-    });
+      return undefined;
+    };
+    const leaveConversation = (conversationId) => socket.leave(`conversation:${conversationId}`);
+    socket.on('join_conversation', joinConversation);
+    socket.on('conversation:join', joinConversation);
+    socket.on('leave_conversation', leaveConversation);
+    socket.on('conversation:leave', leaveConversation);
 
-    // Handle user leaving conversation
-    socket.on('leave_conversation', (conversationId) => {
-      socket.leave(`conversation:${conversationId}`);
-    });
+    // Older typing events: only from someone in the conversation
+    const relayTyping = (event) => async ({ conversationId } = {}) => {
+      try {
+        if (!(await requireParticipant(socket, conversationId))) return;
+        socket.to(`conversation:${conversationId}`).emit(event, { userId: socket.userId, conversationId });
+      } catch (_) {
+        /* ignore: typing is best effort */
+      }
+    };
+    socket.on('typing', relayTyping('user_typing'));
+    socket.on('stop_typing', relayTyping('user_stop_typing'));
 
-    // Handle typing indicator
-    socket.on('typing', ({ conversationId }) => {
-      socket.to(`conversation:${conversationId}`).emit('user_typing', {
-        userId: socket.userId,
-        conversationId
-      });
-    });
-
-    // Handle stop typing
-    socket.on('stop_typing', ({ conversationId }) => {
-      socket.to(`conversation:${conversationId}`).emit('user_stop_typing', {
-        userId: socket.userId,
-        conversationId
-      });
-    });
-
-    // Handle booking updates (with participant validation)
+    // Booking rooms: its customer, its technician, or staff
     socket.on('subscribe_booking', async (bookingId) => {
       try {
-        const booking = await Booking.findById(bookingId);
-        if (!booking) {
-          return socket.emit('error', { message: 'Booking not found' });
-        }
-        const userId = socket.userId;
-        const isParticipant =
-          booking.customer?.toString() === userId ||
-          booking.technician?.toString() === userId ||
-          socket.user?.role === 'admin' ||
-          socket.user?.role === 'support';
-        if (!isParticipant) {
+        if (!(await requireBookingParty(socket, bookingId))) {
           return socket.emit('error', { message: 'Not authorized for this booking' });
         }
         socket.join(`booking:${bookingId}`);
       } catch (error) {
         socket.emit('error', { message: 'Failed to subscribe to booking' });
       }
+      return undefined;
     });
 
     socket.on('unsubscribe_booking', (bookingId) => {
       socket.leave(`booking:${bookingId}`);
     });
 
-    // Handle location updates (for technician tracking)
-    socket.on('update_location', ({ bookingId, location }) => {
-      socket.to(`booking:${bookingId}`).emit('technician_location', {
-        technicianId: socket.userId,
-        location,
-        timestamp: new Date()
-      });
-    });
+    // Location goes through tracking:* (tracking.handler.js), which checks the technician.
+    // The old update_location relay checked nothing and is gone.
 
     // Handle disconnect
-    socket.on('disconnect', () => {
-      console.log(`❌ User disconnected: ${socket.userId}`);
-      updateUserOnlineStatus(socket.userId, false);
+    // Offline only when their last device has gone: closing one tab keeps the phone online
+    socket.on('disconnect', async () => {
+      try {
+        const left = await io.in(socket.userId).fetchSockets();
+        if (left.length === 0) updateUserOnlineStatus(socket.userId, false);
+      } catch (_) {
+        updateUserOnlineStatus(socket.userId, false);
+      }
     });
 
     // Handle errors
@@ -260,6 +237,12 @@ exports.disconnectUser = (userId) => {
 /**
  * Broadcast to all connected users
  */
+/** Take someone out of a conversation's room on every device, at once. */
+exports.leaveConversationRoom = (userId, conversationId) => {
+  if (!io) return;
+  io.in(String(userId)).socketsLeave(`conversation:${conversationId}`);
+};
+
 exports.broadcast = (event, data) => {
   if (!io) return;
   io.emit(event, data);
