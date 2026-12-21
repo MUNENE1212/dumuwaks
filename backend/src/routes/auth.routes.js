@@ -54,7 +54,9 @@ router.post(
       .withMessage('Password must contain uppercase, lowercase, number and special character'),
     body('role')
       .optional()
-      .isIn(['customer', 'technician', 'corporate', 'support'])
+      // Never a staff role: anyone can call this route. Staff accounts come from
+      // scripts/provision-staff.js.
+      .isIn(['customer', 'technician', 'corporate'])
       .withMessage('Invalid role'),
     validate
   ],
