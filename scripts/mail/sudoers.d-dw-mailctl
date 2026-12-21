@@ -1,0 +1,7 @@
+# /etc/sudoers.d/dw-mailctl   root:root 0440   (check with: visudo -cf <file>)
+#
+# The DumuWaks backend runs as appuser. It may run the mail helper as root,
+# and nothing else through this file. The helper takes fixed verbs, checks
+# every argument itself and only ever touches @dumuwaks.co.ke.
+# Source: dumuwaks repo, scripts/mail/. Runbook: scripts/mail/README.md.
+appuser ALL=(root) NOPASSWD: /usr/local/sbin/dw-mailctl

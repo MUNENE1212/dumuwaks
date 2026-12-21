@@ -5,6 +5,7 @@ const { protect, authorize } = require('../middleware/auth');
 const { validate } = require('../middleware/validation');
 const EmailLog = require('../models/EmailLog');
 const ctrl = require('../controllers/mailOps.controller');
+const mailboxes = require('../controllers/mailboxes.controller');
 
 const router = express.Router();
 
@@ -50,5 +51,34 @@ router.post(
 router.get('/health', deskLimiter, authorize('admin'), ctrl.health);
 router.post('/check', testLimiter, authorize('admin'), ctrl.recheck);
 router.post('/test', testLimiter, authorize('admin'), ctrl.sendTest);
+
+// ===== Mailboxes and aliases (admin) =====
+// Same rule as the helper, checked first so a typo never reaches root.
+const LOCAL = /^[a-z0-9](?:[a-z0-9_-]|\.(?!\.)){0,62}[a-z0-9]$|^[a-z0-9]$/;
+const changeLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 20,
+  keyGenerator: staffKey,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, code: 'TOO_MANY', message: 'Twenty mailbox changes in an hour is the limit. Try again later.' },
+});
+const totp = body('totp').isString().matches(/^\d{6}$/).withMessage('Enter the 6-digit code from your authenticator');
+const local = body('local').isString().trim().toLowerCase().matches(LOCAL).withMessage('Use lower-case letters, digits, ".", "_" or "-"');
+
+router.get('/mailboxes', deskLimiter, authorize('admin'), mailboxes.list);
+router.get('/mailboxes/audit', deskLimiter, authorize('admin'), mailboxes.audit);
+router.post('/mailboxes', changeLimiter, authorize('admin'), [local, totp, validate], mailboxes.addMailbox);
+router.post('/mailboxes/password', changeLimiter, authorize('admin'), [local, totp, validate], mailboxes.setPassword);
+router.post('/mailboxes/disable', changeLimiter, authorize('admin'), [local, totp, validate], mailboxes.disable);
+router.post('/mailboxes/enable', changeLimiter, authorize('admin'), [local, totp, validate], mailboxes.enable);
+router.post(
+  '/aliases',
+  changeLimiter,
+  authorize('admin'),
+  [local, body('targets').isArray({ min: 1, max: 10 }), body('targets.*').isString().trim().toLowerCase().matches(LOCAL), totp, validate],
+  mailboxes.addAlias
+);
+router.post('/aliases/remove', changeLimiter, authorize('admin'), [local, totp, validate], mailboxes.removeAlias);
 
 module.exports = router;
