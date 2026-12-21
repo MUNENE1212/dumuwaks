@@ -42,12 +42,6 @@ jobs:
     name: Backend tests
     runs-on: ubuntu-latest
     services:
-      mongodb:
-        image: mongo:7.0
-        ports: ['27017:27017']
-        options: >-
-          --health-cmd "mongosh --quiet --eval 'db.runCommand({ping:1}).ok'"
-          --health-interval 5s --health-timeout 5s --health-retries 20
       redis:
         image: redis:7-alpine
         ports: ['6379:6379']
@@ -56,7 +50,8 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       NODE_ENV: test
-      TEST_MONGODB_URI: mongodb://localhost:27017/dumuwaks_test
+      # A one-node replica set: misconduct reports change three documents in one transaction
+      TEST_MONGODB_URI: mongodb://localhost:27017/dumuwaks_test?directConnection=true
       JWT_SECRET: ci-only-not-a-real-secret-a9f8c7b6e5d4c3b2a1f0e9d8c7b6a5f4
       JWT_REFRESH_SECRET: ci-only-not-a-real-secret-b0c1d2e3f4a5b6c7d8e9f0a1b2c3
       REDIS_HOST: localhost
@@ -73,6 +68,14 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: backend/package-lock.json
+      - name: Start MongoDB (replica set, for transactions)
+        working-directory: .
+        run: |
+          docker run -d --name mongo -p 27017:27017 mongo:7.0 --replSet rs0 --bind_ip_all
+          for i in $(seq 60); do docker exec mongo mongosh --quiet --eval 'db.runCommand({ping:1}).ok' >/dev/null 2>&1 && break; sleep 1; done
+          docker exec mongo mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"localhost:27017"}]})'
+          for i in $(seq 60); do [ "$(docker exec mongo mongosh --quiet --eval 'db.hello().isWritablePrimary')" = "true" ] && break; sleep 1; done
+          docker exec mongo mongosh --quiet --eval 'db.hello().isWritablePrimary' | grep -qx true
       - run: npm ci
       - name: Dependency audit (production, high+)
         run: npm audit --omit=dev --audit-level=high

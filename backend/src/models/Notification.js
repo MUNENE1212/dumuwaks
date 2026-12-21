@@ -81,7 +81,8 @@ const NotificationSchema = new Schema({
       // Achievement notifications
       'milestone_reached',
       'badge_earned',
-      'level_up'
+      'level_up',
+      'report_closed'
     ],
     required: true
   },

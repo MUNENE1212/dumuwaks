@@ -196,6 +196,7 @@ app.use('/api/v1/notifications', require('./routes/notification.routes'));
 app.use('/api/v1/support', require('./routes/support.routes'));
 app.use('/api/v1/manual-payments', require('./routes/manualPayments.routes'));
 app.use('/api/v1/kyc', require('./routes/kyc.routes'));
+app.use('/api/v1/reports', require('./routes/reports.routes'));
 app.use('/api/v1/admin', require('./routes/launch.routes'));
 app.use('/api/v1/admin/staff', require('./routes/staff.routes'));
 app.use('/api/v1/admin/categories', require('./routes/adminCategory.routes'));

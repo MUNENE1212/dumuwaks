@@ -24,6 +24,7 @@ import { createConversation, fetchConversations } from '@/store/slices/messaging
 import { fetchTechnicianGallery } from '@/store/slices/workGallerySlice';
 import toast from 'react-hot-toast';
 import { MessageCircle } from 'lucide-react';
+import ReportPerson from '@/components/reports/ReportPerson';
 import { getErrorMessage } from '@/lib/errorUtils';
 import { WorkGalleryCarousel, WorkGalleryLightbox } from '@/components/workgallery';
 import type { WorkGalleryImage } from '@/types/workGallery';
@@ -284,6 +285,10 @@ const TechnicianProfile: React.FC = () => {
             <span>Message</span>
           </Button>
         </div>
+
+        {user && user._id !== technician._id && ['customer', 'corporate', 'technician'].includes(user.role) && (
+          <ReportPerson targetUser={technician._id} name={technician.firstName} className="mt-3" />
+        )}
 
         {/* Booking Required Notice */}
         {!isCheckingBooking && !hasActiveBooking && (

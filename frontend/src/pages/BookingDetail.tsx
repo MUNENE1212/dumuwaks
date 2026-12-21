@@ -9,6 +9,7 @@ import Loading from '@/components/ui/Loading';
 import BookingFeePaymentModal from '@/components/bookings/BookingFeePaymentModal';
 import EscrowPanel from '@/components/payment/EscrowPanel';
 import ManualPayPanel from '@/components/payment/ManualPayPanel';
+import ReportPerson from '@/components/reports/ReportPerson';
 import TechnicianStatusActions from '@/components/bookings/TechnicianStatusActions';
 import CompletionConfirmation from '@/components/bookings/CompletionConfirmation';
 import WorkGalleryUploadModal from '@/components/workgallery/WorkGalleryUploadModal';
@@ -521,6 +522,17 @@ const BookingDetail: React.FC = () => {
                   </div>
                 )}
               </div>
+            </div>
+          )}
+
+          {/* Report the other person on this booking */}
+          {((isCustomer && booking.technician) || (isTechnician && booking.customer)) && (
+            <div className="flex justify-end">
+              {isCustomer && booking.technician ? (
+                <ReportPerson targetUser={booking.technician._id} name={booking.technician.firstName} booking={booking._id} />
+              ) : booking.customer ? (
+                <ReportPerson targetUser={booking.customer._id} name={booking.customer.firstName} booking={booking._id} />
+              ) : null}
             </div>
           )}
 

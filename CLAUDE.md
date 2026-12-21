@@ -58,6 +58,8 @@ router.post('/path', protect, authorize('customer'), [body('field').notEmpty(), 
 
 **Payments** (`services/payments/`, `docs/PAYMENTS.md`): now `manual_mpesa` (deposit then balance to our own Till/Paybill, staff confirm codes at `/payments-desk`, admin sends payouts; switched off until `MANUAL_MPESA_ENABLED` and a checked number; wording from `paymentWording.json`, never promise escrow while manual). Later IntaSend: Full price held in an escrow wallet; append-only `LedgerEntry`; `Payout` state machine (initiated before sending, unknown outcomes go to review, never auto-resent); webhooks only trigger a re-read from IntaSend; jobs in `jobs/payments.jobs.js` (instance 0 + Mongo lock). With IntaSend live, every booking is escrow (`paymentProvider` defaults to `intasend` once configured): technician accepts → customer pays full price → held → released; the legacy 20% fee path remains only for old records.
 
+**Reports** (`docs/REPORTS.md`): misconduct reports; suspend/ban in one Mongo transaction with `AdminAudit` (tests need a replica set); never reveal the reporter to the person reported.
+
 **WhatsApp** (`services/whatsapp/`, `docs/WHATSAPP.md`): Evolution API gateway; inbound bot → `WhatsAppRequest` desk inbox; `notification.service` mirrors booking/payment notifications to WhatsApp.
 
 **Fees** (`config/fees.js`): Platform 7.5% (+16% VAT on it) from the technician's share, tiered cancellation (0-75%), escrow auto-release 3 days after completion, auto-refund 14 days, dispute hold 7 days.
