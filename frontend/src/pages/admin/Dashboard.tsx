@@ -19,6 +19,7 @@ import FeeConfiguration from '@/pages/admin/FeeConfiguration';
 import { getDashboardStats } from '@/services/admin.service';
 import type { DashboardMetrics } from '@/types/admin';
 import FinancePanel from '@/components/admin/FinancePanel';
+import TractionPanel from '@/components/admin/TractionPanel';
 
 /**
  * Admin Dashboard Page Component
@@ -140,6 +141,10 @@ const AdminDashboard: React.FC = () => {
       return <FinancePanel />;
     }
 
+    // Traction KPIs for the weekly review
+    if (path === '/admin/traction') {
+      return <TractionPanel />;
+    }
 
 
     // User management

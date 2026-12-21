@@ -155,6 +155,17 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
       ],
     },
     {
+      title: 'Analytics',
+      items: [
+        {
+          id: 'traction',
+          label: 'Traction',
+          icon: Icons.Reports,
+          path: '/admin/traction',
+        },
+      ],
+    },
+    {
       title: 'System',
       items: [
         {
