@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { categoryField } = require('../services/category.service');
 
 const Schema = mongoose.Schema;
 
@@ -116,10 +117,7 @@ const PostSchema = new Schema({
   portfolioDetails: {
     title: String,
     projectType: String,
-    category: {
-      type: String,
-      enum: ['plumbing', 'electrical', 'carpentry', 'masonry', 'painting', 'hvac', 'welding', 'other']
-    },
+    category: categoryField(),
     completionDate: Date,
     duration: String, // e.g., "2 days"
     materials: [String],

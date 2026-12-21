@@ -137,8 +137,8 @@ export interface BookingServiceLocation {
  */
 export interface CreateBookingData {
   // WORD BANK service reference
-  service: string; // Service ID from WORD BANK
-  serviceCategory?: string; // Category ID
+  service?: string; // a listed service's id; none when the customer describes the job
+  serviceCategory?: string; // category slug or id
   serviceType?: string; // For backward compatibility
 
   // Technician and payment plan

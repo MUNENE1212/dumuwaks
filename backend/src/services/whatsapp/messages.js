@@ -16,6 +16,13 @@ const CATEGORIES = [
   { key: 'painting', label: 'Painting', words: ['paint', 'rangi'] },
   { key: 'hvac', label: 'AC & fridges', words: ['ac', 'aircon', 'fridge', 'friji', 'freezer', 'hvac', 'cooling'] },
   { key: 'welding', label: 'Welding', words: ['weld', 'gate', 'grill', 'metal', 'chomelea'] },
+  { key: 'cctv-security', label: 'CCTV & security', words: ['cctv', 'camera', 'alarm', 'intercom'] },
+  { key: 'networking-wifi', label: 'Wi-Fi & networking', words: ['wifi', 'wi-fi', 'router', 'internet', 'network'] },
+  { key: 'computer-laptop-repair', label: 'Computer & laptop repair', words: ['laptop', 'computer', 'desktop'] },
+  { key: 'phone-repair', label: 'Phone repair', words: ['phone', 'simu'] },
+  { key: 'tv-home-theatre', label: 'TV mounting', words: ['tv', 'television', 'theatre'] },
+  { key: 'solar-installation', label: 'Solar', words: ['solar', 'inverter'] },
+  { key: 'appliance-repair', label: 'Appliance repair', words: ['cooker', 'washing', 'microwave', 'oven', 'appliance'] },
   { key: 'other', label: 'Something else', words: ['other', 'nyingine'] },
 ];
 
@@ -41,7 +48,7 @@ const M = {
       '*4* Join as a technician',
     ].join('\n'),
 
-  askCategory: () => ['What needs fixing? Reply with a number.', '', numbered(CATEGORIES)].join('\n'),
+  askCategory: () => ['What do you need? Reply with a number, or type it.', '', numbered(CATEGORIES)].join('\n'),
 
   askDescription: (categoryLabel) =>
     `${categoryLabel}. Describe the problem in one message — what broke and where. You can send a photo with a caption.`,

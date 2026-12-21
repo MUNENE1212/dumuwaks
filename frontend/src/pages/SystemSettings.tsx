@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useCategories } from '@/hooks/useCategories';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Settings, DollarSign, Percent, Tag, Save, AlertCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -12,6 +13,7 @@ import {
 import Loading from '@/components/ui/Loading';
 
 const SystemSettings: React.FC = () => {
+  const { options: categories } = useCategories();
   const [pricingConfig, setPricingConfig] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -444,14 +446,9 @@ const SystemSettings: React.FC = () => {
                   }
                   className="w-full px-3 py-2 border border-line rounded-lg bg-surface-200 text-ink"
                 >
-                  <option value="plumbing">Plumbing</option>
-                  <option value="electrical">Electrical</option>
-                  <option value="carpentry">Carpentry</option>
-                  <option value="masonry">Masonry</option>
-                  <option value="painting">Painting</option>
-                  <option value="hvac">HVAC</option>
-                  <option value="welding">Welding</option>
-                  <option value="other">Other</option>
+                  {categories.map((c) => (
+                    <option key={c.value} value={c.value}>{c.label}</option>
+                  ))}
                 </select>
               </div>
               <div>

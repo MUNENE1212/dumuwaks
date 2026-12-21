@@ -6,7 +6,7 @@ import Button from '@/components/ui/Button';
 import ServiceCategoryGrid from './ServiceCategoryGrid';
 import ServiceChips from './ServiceChips';
 import CustomServiceForm from './CustomServiceForm';
-import type { ServiceCategory, Service } from '@/types/service';
+import { ANY_JOB, type ServiceCategory, type Service } from '@/types/service';
 import {
   fetchCategories,
   fetchServicesByCategory,
@@ -29,6 +29,24 @@ interface ServiceDiscoveryProps {
   showCustomServiceOption?: boolean;
   className?: string;
 }
+
+/**
+ * Every category can be booked, listed services or not: you describe the job.
+ * It has no database id, so its categoryId (the slug) is what the booking uses.
+ */
+const anyJob = (c: ServiceCategory): Service => ({
+  _id: `${ANY_JOB}${c.slug}`,
+  categoryId: c.slug,
+  name: `${c.displayName || c.name}: describe your job`,
+  description: c.description,
+  icon: c.icon,
+  basePriceMin: 0,
+  basePriceMax: 0,
+  estimatedDuration: '',
+  isActive: true,
+  isCustom: false,
+  approvalStatus: 'approved',
+});
 
 /**
  * ServiceDiscovery Component
@@ -250,17 +268,17 @@ const ServiceDiscovery: React.FC<ServiceDiscoveryProps> = ({
             </Button>
             <div>
               <h2 className="text-lg font-semibold text-bone uppercase">
-                {selectedCategory.name}
+                {selectedCategory.displayName || selectedCategory.name}
               </h2>
               <p className="text-sm text-steel">
-                {services.length} {services.length === 1 ? 'service' : 'services'} available
+                {selectedCategory.description}
               </p>
             </div>
           </div>
 
           {/* Service Chips */}
           <ServiceChips
-            services={services.filter((s) => s.isActive)}
+            services={[anyJob(selectedCategory), ...services.filter((s) => s.isActive)]}
             selectedServiceId={selectedService?._id}
             onServiceSelect={handleServiceSelect}
             loading={loading}

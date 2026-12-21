@@ -1,4 +1,5 @@
 import axios from '@/lib/axios';
+import type { AvailableTechnician } from '@/types/booking';
 import type {
   Service,
   CustomServiceFormData,
@@ -19,6 +20,26 @@ import type {
 
 const API_BASE = '/services';
 
+interface ApiService {
+  _id: string;
+  category: string;
+  basePrice?: { min?: number; max?: number };
+  estimatedDuration?: { min?: number; max?: number };
+  [key: string]: unknown;
+}
+
+/** Everyone who can be booked for a kind of work (its slug or id), best rated first. */
+export const getCategoryTechnicians = async (category: string): Promise<AvailableTechnician[]> => {
+  const response = await axios.get(`${API_BASE}/categories/${encodeURIComponent(category)}/technicians`);
+  return response.data.data;
+};
+
+/** Offer a kind of work that is not listed. It is on your profile at once. */
+export const suggestCategory = async (name: string): Promise<{ slug: string; displayName: string; isActive: boolean; message: string }> => {
+  const response = await axios.post(`${API_BASE}/categories/suggest`, { name }, { quietErrors: true });
+  return { ...response.data.data, message: response.data.message };
+};
+
 /**
  * Get all active service categories
  * @returns Promise with categories array
@@ -36,8 +57,16 @@ export const getCategories = async (): Promise<CategoryApiResponse> => {
 export const getCategoryServices = async (
   categoryId: string
 ): Promise<ServiceApiResponse> => {
-  const response = await axios.get(`${API_BASE}/category/${categoryId}`);
-  return response.data;
+  const { data: res } = await axios.get(`${API_BASE}/category/${categoryId}`);
+  // The API nests the services in the category and stores ranges as objects
+  const services = (res.data?.services ?? []).map((s: ApiService) => ({
+    ...s,
+    categoryId: s.category,
+    basePriceMin: s.basePrice?.min ?? 0,
+    basePriceMax: s.basePrice?.max ?? s.basePrice?.min ?? 0,
+    estimatedDuration: s.estimatedDuration?.min ? `${s.estimatedDuration.min} to ${s.estimatedDuration.max} minutes` : '',
+  }));
+  return { ...res, data: services };
 };
 
 /**

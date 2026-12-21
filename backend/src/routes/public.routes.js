@@ -190,7 +190,7 @@ router.get('/technicians', async (req, res) => {
 
     // Filter by service category
     if (serviceCategory) {
-      query['skills.category'] = serviceCategory;
+      query['skills.category'] = (await require('../services/category.service').toSlug(String(serviceCategory))) || String(serviceCategory);
     }
 
     // Filter by location

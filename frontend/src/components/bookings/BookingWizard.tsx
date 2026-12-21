@@ -15,25 +15,8 @@ import { useSwipeGestures } from '@/hooks/useSwipeGestures';
 import { hapticMedium } from '@/lib/haptics';
 import { CameraCapture } from '@/components/camera';
 import { bookingStepSchemas } from '@/lib/validation';
+import { STARTER_CATEGORIES as SERVICE_CATEGORIES } from '@/config/categories';
 
-const SERVICE_CATEGORIES = [
-  { value: 'plumbing', label: 'Plumbing' },
-  { value: 'electrical', label: 'Electrical' },
-  { value: 'carpentry', label: 'Carpentry' },
-  { value: 'painting', label: 'Painting' },
-  { value: 'cleaning', label: 'Cleaning' },
-  { value: 'appliance_repair', label: 'Appliance Repair' },
-  { value: 'hvac', label: 'HVAC' },
-  { value: 'locksmith', label: 'Locksmith' },
-  { value: 'landscaping', label: 'Landscaping' },
-  { value: 'roofing', label: 'Roofing' },
-  { value: 'flooring', label: 'Flooring' },
-  { value: 'masonry', label: 'Masonry' },
-  { value: 'welding', label: 'Welding' },
-  { value: 'pest_control', label: 'Pest Control' },
-  { value: 'general_handyman', label: 'General Handyman' },
-  { value: 'other', label: 'Other' },
-];
 
 interface BookingWizardProps {
   matchId?: string;

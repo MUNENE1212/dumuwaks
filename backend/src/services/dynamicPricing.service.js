@@ -353,7 +353,7 @@ async function calculateDynamicPrice(params) {
  */
 async function getMarketRates() {
   try {
-    const categories = ['plumbing', 'electrical', 'carpentry', 'masonry', 'painting', 'hvac', 'welding'];
+    const categories = await require('./category.service').activeSlugs();
     const rates = {};
 
     for (const category of categories) {
@@ -390,7 +390,7 @@ async function getMarketRates() {
  */
 async function getSurgeAlerts() {
   try {
-    const categories = ['plumbing', 'electrical', 'carpentry', 'masonry', 'painting', 'hvac', 'welding'];
+    const categories = await require('./category.service').activeSlugs();
     const alerts = [];
 
     for (const category of categories) {

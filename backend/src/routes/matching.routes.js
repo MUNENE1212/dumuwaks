@@ -1,4 +1,5 @@
 const express = require('express');
+const categories = require('../services/category.service');
 const { body, param } = require('express-validator');
 const {
   findTechnicians,
@@ -28,11 +29,9 @@ router.post(
   '/find-technicians',
   [
     body('serviceCategory')
-      .isIn([
-        'plumbing', 'electrical', 'carpentry', 'painting', 'cleaning',
-        'appliance_repair', 'hvac', 'locksmith', 'landscaping', 'roofing',
-        'flooring', 'masonry', 'welding', 'pest_control', 'general_handyman', 'other'
-      ])
+      .custom(async (v) => {
+        if (!(await categories.isKnown(v))) throw new Error('unknown category');
+      })
       .withMessage('Valid service category is required'),
     body('location.coordinates')
       .isArray({ min: 2, max: 2 })

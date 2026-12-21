@@ -192,17 +192,3 @@ export const PRICING_SOCKET_EVENTS = {
   ERROR: 'pricing:error',
   COUNTER_OFFER_ERROR: 'counter_offer:error'
 } as const;
-
-// Service categories for pricing
-export const SERVICE_CATEGORIES = [
-  'plumbing',
-  'electrical',
-  'carpentry',
-  'masonry',
-  'painting',
-  'hvac',
-  'welding',
-  'other'
-] as const;
-
-export type ServiceCategory = typeof SERVICE_CATEGORIES[number];

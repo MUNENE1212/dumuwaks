@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { categoryField } = require('../services/category.service');
 const Schema = mongoose.Schema;
 
 /**
@@ -20,15 +21,7 @@ const MatchingSchema = new Schema({
   },
 
   // Matching context
-  serviceCategory: {
-    type: String,
-    required: true,
-    enum: [
-      'plumbing', 'electrical', 'carpentry', 'painting', 'cleaning',
-      'appliance_repair', 'hvac', 'locksmith', 'landscaping', 'roofing',
-      'flooring', 'masonry', 'welding', 'pest_control', 'general_handyman', 'other'
-    ]
-  },
+  serviceCategory: categoryField({ required: true }),
 
   location: {
     type: {

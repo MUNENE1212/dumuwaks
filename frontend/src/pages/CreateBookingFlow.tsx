@@ -55,7 +55,8 @@ import type {
   CreateBookingData as NewCreateBookingData,
 } from '@/types/booking';
 import { BOOKING_STEPS, calculateEscrowDeposit, calculatePlatformFee } from '@/types/booking';
-import type { Service as ServiceType } from '@/types/service';
+import { ANY_JOB, type Service as ServiceType } from '@/types/service';
+import { getCategoryTechnicians } from '@/services/service.service';
 import { ArrowLeft, Calendar, MapPin, Clock, FileText, Sparkles, AlertTriangle, Check, Trash2, Save } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { getErrorMessage } from '@/lib/errorUtils';
@@ -463,7 +464,7 @@ const CreateBookingFlow: React.FC<CreateBookingFlowProps> = () => {
           ? [bookingFlow.location.coordinates.lng, bookingFlow.location.coordinates.lat]
           : locationData.coordinates[0] !== 0
             ? [locationData.coordinates[0], locationData.coordinates[1]]
-            : [-1.2921, 36.8219]; // Nairobi default
+            : [36.8219, -1.2921]; // Nairobi: longitude first
 
         const scheduledDateTime = bookingFlow.scheduledDate
           ? `${bookingFlow.scheduledDate}T${bookingFlow.scheduledTime || '09:00'}`
@@ -570,7 +571,7 @@ const CreateBookingFlow: React.FC<CreateBookingFlowProps> = () => {
       }
 
       // Fetch available technicians for this service
-      fetchTechniciansForService(service._id);
+      fetchTechnicians(service.categoryId);
 
       // Move to next step
       dispatch(nextBookingStep());
@@ -578,25 +579,13 @@ const CreateBookingFlow: React.FC<CreateBookingFlowProps> = () => {
     [dispatch, bookingFlow.preSelectedServiceId]
   );
 
-  /**
-   * Fetch technicians offering a specific service
-   */
-  const fetchTechniciansForService = async (serviceId: string) => {
+  /** Everyone who does this kind of work */
+  const fetchTechnicians = async (category: string) => {
     setIsLoadingTechnicians(true);
     try {
-      const response = await fetch(`/api/v1/services/${serviceId}/technicians`);
-      const data = await response.json();
-
-      if (data.success) {
-        dispatch(setAvailableTechnicians(data.technicians));
-      } else {
-        toast.error('Failed to load technicians');
-        dispatch(setAvailableTechnicians([]));
-      }
-    } catch (error) {
-      console.error('Error fetching technicians:', error);
-      toast.error('Failed to load available technicians');
-      dispatch(setAvailableTechnicians([]));
+      dispatch(setAvailableTechnicians(await getCategoryTechnicians(category)));
+    } catch {
+      dispatch(setAvailableTechnicians([])); // the interceptor has said why
     } finally {
       setIsLoadingTechnicians(false);
     }
@@ -805,7 +794,7 @@ const CreateBookingFlow: React.FC<CreateBookingFlowProps> = () => {
       } else {
         // Direct booking creation
         const bookingData: NewCreateBookingData = {
-          service: bookingFlow.selectedService!._id,
+          service: bookingFlow.selectedService!._id.startsWith(ANY_JOB) ? undefined : bookingFlow.selectedService!._id,
           serviceCategory: (bookingFlow.selectedService as unknown as ServiceType).categoryId,
           serviceType: bookingFlow.selectedService!.name,
           technician: bookingFlow.selectedTechnician!._id,

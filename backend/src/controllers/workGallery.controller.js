@@ -1,4 +1,5 @@
 const User = require('../models/User');
+const categories = require('../services/category.service');
 const cloudinaryService = require('../services/cloudinary.service');
 const crypto = require('crypto');
 
@@ -46,11 +47,10 @@ exports.addWorkGalleryImage = async (req, res) => {
     }
 
     // Validate category
-    const validCategories = ['plumbing', 'electrical', 'carpentry', 'masonry', 'painting', 'hvac', 'welding', 'other'];
-    if (!category || !validCategories.includes(category)) {
+    if (!category || !(await categories.isKnown(category))) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid category. Must be one of: ' + validCategories.join(', ')
+        message: 'Choose a kind of work from the list'
       });
     }
 
@@ -151,11 +151,10 @@ exports.updateWorkGalleryImage = async (req, res) => {
 
     // Validate category if provided
     if (category) {
-      const validCategories = ['plumbing', 'electrical', 'carpentry', 'masonry', 'painting', 'hvac', 'welding', 'other'];
-      if (!validCategories.includes(category)) {
+      if (!(await categories.isKnown(category))) {
         return res.status(400).json({
           success: false,
-          message: 'Invalid category. Must be one of: ' + validCategories.join(', ')
+          message: 'Choose a kind of work from the list'
         });
       }
     }

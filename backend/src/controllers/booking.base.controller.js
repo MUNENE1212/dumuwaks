@@ -1,4 +1,5 @@
 const Booking = require('../models/Booking');
+const categories = require('../services/category.service');
 const User = require('../models/User');
 const pricingService = require('../services/pricing.service');
 const {
@@ -41,7 +42,7 @@ exports.createBooking = async (req, res) => {
       escrowDeposit,     // Escrow deposit amount
 
       // Legacy/standard fields
-      serviceCategory,
+      serviceCategory: requestedCategory,
       serviceType,
       description,
       scheduledDate,
@@ -92,6 +93,13 @@ exports.createBooking = async (req, res) => {
       }
     }
 
+    // The site sends a category's id, the app and WhatsApp its slug: store the slug
+    const asked = requestedCategory || serviceData?.category;
+    const serviceCategory = asked ? await categories.toSlug(asked) : 'other';
+    if (!serviceCategory) {
+      return res.status(400).json({ success: false, message: 'Choose what kind of work you need' });
+    }
+
     // Validate technician offers the service
     if (technician && service) {
       const tech = await User.findById(technician);
@@ -127,7 +135,7 @@ exports.createBooking = async (req, res) => {
 
     // Calculate pricing estimate
     const pricingResult = await pricingService.getEstimate({
-      serviceCategory: serviceCategory || serviceData?.category,
+      serviceCategory,
       serviceType: serviceType || serviceData?.name,
       urgency: urgency || 'medium',
       serviceLocation: finalLocation,
@@ -161,7 +169,7 @@ exports.createBooking = async (req, res) => {
     const bookingData = {
       bookingNumber,
       customer: req.user.id,
-      serviceCategory: serviceCategory || serviceData?.category || 'other',
+      serviceCategory,
       serviceType: serviceType || serviceData?.name || 'General Service',
       description,
       serviceLocation: {

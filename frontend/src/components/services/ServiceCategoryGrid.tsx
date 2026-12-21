@@ -179,7 +179,7 @@ const CategoryCard: React.FC<CategoryCardProps> = ({ category, onClick }) => {
           onClick();
         }
       }}
-      aria-label={`${category.name}: ${category.serviceCount} services available`}
+      aria-label={category.displayName || category.name}
       data-testid={`category-card-${category._id}`}
     >
       {/* Icon */}
@@ -204,19 +204,8 @@ const CategoryCard: React.FC<CategoryCardProps> = ({ category, onClick }) => {
           'group-hover:text-lumen-ink transition-colors duration-200'
         )}
       >
-        {category.name}
+        {category.displayName || category.name}
       </h3>
-
-      {/* Service Count */}
-      <span
-        className={clsx(
-          'mt-1 text-[10px] sm:text-xs text-steel',
-          'transition-colors duration-200',
-          'group-hover:text-steel-400'
-        )}
-      >
-        {category.serviceCount} {category.serviceCount === 1 ? 'service' : 'services'}
-      </span>
     </Card>
   );
 };

@@ -40,18 +40,6 @@ export const BOOKING_STATUS = {
   REFUNDED: 'refunded',
 } as const;
 
-// Service Categories
-export const SERVICE_CATEGORIES = [
-  'plumbing',
-  'electrical',
-  'carpentry',
-  'masonry',
-  'painting',
-  'hvac',
-  'welding',
-  'other',
-] as const;
-
 // Urgency Levels
 export const URGENCY_LEVELS = {
   LOW: 'low',

@@ -16,6 +16,7 @@ const User = require('../../models/User');
 const Booking = require('../../models/Booking');
 const evolution = require('./evolution.client');
 const { M, CATEGORIES, WHEN } = require('./messages');
+const categories = require('../category.service');
 const { fromJid, phoneVariants, toWhatsAppNumber } = require('../../utils/phone');
 const logger = require('../../utils/logger');
 
@@ -127,6 +128,29 @@ function categoryFrom(text) {
   );
 }
 
+/** Any other category on DumuWaks, by its name or search words: "dj", "nanny"… */
+async function categoryAnywhere(text) {
+  const found = categoryFrom(text);
+  if (found) return found;
+  const words = norm(text).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 2);
+  const stem = (w) => w.replace(/ies$/, 'y').replace(/s$/, '');
+  const said = new Set(words.map(stem));
+  const hit = (await categories.active()).find((c) =>
+    c.slug !== 'other' && [categories.label(c), ...(c.tags || []), ...(c.meta?.keywords || [])]
+      .some((phrase) => {
+        const parts = String(phrase).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w && w !== 'and').map(stem);
+        return parts.length && parts.every((p) => said.has(p));
+      }));
+  return hit ? { key: hit.slug, label: categories.label(hit) } : null;
+}
+
+async function labelFor(key) {
+  const known = CATEGORIES.find((c) => c.key === key);
+  if (known) return known.label;
+  const row = (await categories.all()).find((c) => c.slug === key);
+  return row ? categories.label(row) : null;
+}
+
 function whenFrom(text) {
   const n = norm(text);
   const num = parseInt(n, 10);
@@ -191,10 +215,10 @@ async function handleStatus(session) {
     .sort('-createdAt')
     .limit(3)
     .lean();
-  const requestLines = openRequests.map((r) => ({
+  const requestLines = await Promise.all(openRequests.map(async (r) => ({
     reference: r.reference,
-    label: CATEGORIES.find((c) => c.key === r.serviceCategory)?.label || 'Job',
-  }));
+    label: (await labelFor(r.serviceCategory)) || 'Job',
+  })));
 
   if (!session.user) return M.statusNoAccount(requestLines);
 
@@ -210,11 +234,11 @@ async function handleStatus(session) {
   if (!bookings.length && !requestLines.length) return M.statusNone();
 
   const lines = [
-    ...bookings.map((b) => {
-      const category = CATEGORIES.find((c) => c.key === b.serviceCategory)?.label || 'Job';
+    ...(await Promise.all(bookings.map(async (b) => {
+      const category = (await labelFor(b.serviceCategory)) || 'Job';
       const tech = b.technician?.firstName ? ` · ${b.technician.firstName} ${b.technician.lastName?.[0] || ''}.` : '';
       return `• *${b.bookingNumber || 'Booking'}* — ${category}, ${STATUS_LABEL[b.status] || b.status}${tech}`;
-    }),
+    }))),
     ...requestLines.map((r) => `• *${r.reference}* — ${r.label}, waiting for a technician`),
   ];
   return M.statusList(lines);
@@ -247,7 +271,8 @@ async function handleJoin(session) {
 
 async function finishBooking(session, when) {
   const d = session.data || {};
-  const category = CATEGORIES.find((c) => c.key === d.category) || CATEGORIES[CATEGORIES.length - 1];
+  const label = await labelFor(d.category);
+  const category = label ? { key: d.category, label } : CATEGORIES[CATEGORIES.length - 1];
   const request = await createRequest({
     kind: 'booking',
     phone: session.phone,
@@ -318,7 +343,7 @@ async function respond(session, inbound) {
   const d = session.data || {};
   switch (session.state) {
     case 'book:category': {
-      const category = categoryFrom(text);
+      const category = await categoryAnywhere(text);
       if (!category) return `${M.notUnderstood()}\n\n${M.askCategory()}`;
       session.data = { ...d, category: category.key };
       session.state = 'book:describe';
@@ -327,7 +352,7 @@ async function respond(session, inbound) {
     }
 
     case 'book:describe': {
-      if (!hasImage && text.length < 3) return M.askDescription(CATEGORIES.find((c) => c.key === d.category)?.label || 'Okay');
+      if (!hasImage && text.length < 3) return M.askDescription((await labelFor(d.category)) || 'Okay');
       session.data = { ...d, description: text || d.description, hasPhoto: d.hasPhoto || hasImage };
       session.state = 'book:location';
       session.markModified('data');

@@ -3,18 +3,8 @@
  * for Technician Work Gallery Feature
  */
 
-/**
- * Service categories for work gallery images
- */
-export type ServiceCategory =
-  | 'plumbing'
-  | 'electrical'
-  | 'carpentry'
-  | 'masonry'
-  | 'painting'
-  | 'hvac'
-  | 'welding'
-  | 'other';
+/** A category's slug; the live list comes from useCategories() */
+export type ServiceCategory = string;
 
 /**
  * Work Gallery Image interface
@@ -129,36 +119,6 @@ export interface ImageUploadFormData {
   location?: string;
   isBeforeAfter?: boolean;
 }
-
-/**
- * Category Display Names
- * Human-readable category names
- */
-export const CATEGORY_DISPLAY_NAMES: Record<ServiceCategory, string> = {
-  plumbing: 'Plumbing',
-  electrical: 'Electrical',
-  carpentry: 'Carpentry',
-  masonry: 'Masonry',
-  painting: 'Painting',
-  hvac: 'HVAC',
-  welding: 'Welding',
-  other: 'Other'
-};
-
-/**
- * Category Color Classes
- * Tailwind color classes for category badges
- */
-export const CATEGORY_COLORS: Record<ServiceCategory, string> = {
-  plumbing: 'bg-blue-100 text-blue-800',
-  electrical: 'bg-yellow-100 text-yellow-800',
-  carpentry: 'bg-amber-100 text-amber-800',
-  masonry: 'bg-surface-300 text-ink',
-  painting: 'bg-purple-100 text-purple-800',
-  hvac: 'bg-cyan-100 text-cyan-800',
-  welding: 'bg-orange-100 text-orange-800',
-  other: 'bg-surface-300 text-ink'
-};
 
 /**
  * Image validation constraints

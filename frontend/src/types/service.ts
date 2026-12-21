@@ -9,7 +9,9 @@
  */
 export interface ServiceCategory {
   _id: string;
+  slug: string;
   name: string;
+  displayName?: string;
   icon: string;
   description: string;
   sortOrder: number;
@@ -260,3 +262,6 @@ export interface AdminServiceState {
   actionLoading: boolean;
   error: string | null;
 }
+
+/** Prefix of the "describe your job" entry, which is not a stored service. */
+export const ANY_JOB = 'any:';

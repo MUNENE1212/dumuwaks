@@ -4,9 +4,10 @@ import { ArrowRight, Droplets, Zap, Hammer, BrickWall, Paintbrush, AirVent, Flam
 import { BrandMark } from '@/components/brand/BrandMark';
 import { WhatsAppGlyph } from '@/components/common/WhatsAppButton';
 import ToolsBackdrop from '@/components/art/ToolsBackdrop';
+import { useCategories } from '@/hooks/useCategories';
 import { whatsappLink, WHATSAPP_INTENTS } from '@/config/brand';
 
-/* Categories mirror Booking.serviceCategory in the backend model. */
+/* The first eight, with icons; the rest of the live list follows them. */
 const CATEGORIES = [
   { key: 'plumbing', label: 'Plumbing', sw: 'Fundi bomba', icon: Droplets },
   { key: 'electrical', label: 'Electrical', sw: 'Fundi umeme', icon: Zap },
@@ -86,6 +87,8 @@ const Section: React.FC<{
 );
 
 const Home: React.FC = () => {
+  const { options } = useCategories();
+  const more = options.filter((c) => !CATEGORIES.some((shown) => shown.key === c.value));
   return (
     <div>
       {/* ------------------------------------------------------------
@@ -219,6 +222,20 @@ const Home: React.FC = () => {
             </li>
           ))}
         </ul>
+        {more.length > 0 && (
+          <div className="mt-8">
+            <h3 className="text-body-sm font-medium text-ink-muted">Also on DumuWaks</h3>
+            <ul className="mt-3 flex flex-wrap gap-2">
+              {more.map((c) => (
+                <li key={c.value}>
+                  <Link to="/booking-flow" className="inline-flex min-h-[44px] items-center rounded-sm border border-line bg-surface-100 px-4 text-body-sm text-ink hover:border-line-strong hover:bg-surface-200">
+                    {c.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </Section>
 
       {/* ------------------------------------------------------------

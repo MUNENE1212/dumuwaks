@@ -15,6 +15,7 @@ import AdminSidebar from '@/components/admin/AdminSidebar';
 import DashboardOverview from '@/components/admin/DashboardOverview';
 import ServiceApprovalDashboard from '@/components/admin/ServiceApprovalDashboard';
 import UserManagement from '@/components/admin/UserManagement';
+import CategoriesPanel from '@/components/admin/CategoriesPanel';
 import StaffPanel from '@/components/admin/StaffPanel';
 import FeeConfiguration from '@/pages/admin/FeeConfiguration';
 import { getDashboardStats } from '@/services/admin.service';
@@ -147,6 +148,11 @@ const AdminDashboard: React.FC = () => {
       return <TractionPanel />;
     }
 
+
+    // Every kind of work people can offer and book
+    if (path === '/admin/services') {
+      return <CategoriesPanel />;
+    }
 
     // Staff accounts: invite, hand over, reset, roles
     if (path === '/admin/staff') {

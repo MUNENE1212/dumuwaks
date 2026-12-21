@@ -8,15 +8,23 @@ const Schema = mongoose.Schema;
  * Each category contains multiple services offered by technicians
  */
 const ServiceCategorySchema = new Schema({
-  // Category name (stored in UPPERCASE for WORD BANK display)
+  // Category name
   name: {
     type: String,
     required: [true, 'Category name is required'],
     unique: true,
-    uppercase: true,
     trim: true,
     maxlength: 100
   },
+
+  // What people see. Production's documents have had this from the start.
+  displayName: { type: String, trim: true, maxlength: 60 },
+  showOnHomepage: Boolean,
+
+  // Added by a provider, waiting for an admin (isActive false, no reviewedAt)
+  suggestedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+  suggestedAt: Date,
+  reviewedAt: Date,
 
   // Display slug for URL-friendly references
   slug: {
@@ -133,7 +141,8 @@ ServiceCategorySchema.virtual('technicianCount', {
 
 // Generate slug from name before saving
 ServiceCategorySchema.pre('save', function() {
-  if (this.isModified('name')) {
+  // Once made, a slug never changes: profiles, bookings and prices point at it
+  if (this.isModified('name') && !this.slug) {
     this.slug = this.name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
@@ -182,22 +191,19 @@ ServiceCategorySchema.statics.searchCategories = function(query) {
 ServiceCategorySchema.statics.getCategoriesWithCounts = async function() {
   const Service = mongoose.model('Service');
 
-  const categories = await this.findActive().lean();
-
-  const categoriesWithCounts = await Promise.all(
-    categories.map(async (category) => {
-      const serviceCount = await Service.countDocuments({
-        category: category._id,
-        isActive: true,
-        approvalStatus: 'approved'
-      });
-
-      return {
-        ...category,
-        serviceCount
-      };
-    })
-  );
+  const [categories, counts] = await Promise.all([
+    require('../services/category.service').active(),
+    Service.aggregate([
+      { $match: { isActive: true, approvalStatus: 'approved', deletedAt: null } },
+      { $group: { _id: '$category', n: { $sum: 1 } } }
+    ])
+  ]);
+  const by = Object.fromEntries(counts.map((c) => [String(c._id), c.n]));
+  const categoriesWithCounts = categories.map(({ suggestedBy, suggestedAt, reviewedAt, ...category }) => ({
+    ...category,
+    displayName: category.displayName || category.name,
+    serviceCount: by[String(category._id)] || 0
+  }));
 
   return categoriesWithCounts;
 };

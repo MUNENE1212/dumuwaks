@@ -1,10 +1,10 @@
 import React, { useState, useCallback, useRef } from 'react';
+import { useCategories } from '@/hooks/useCategories';
 import { X, Upload, Image as ImageIcon, AlertCircle, Check } from 'lucide-react';
 import { clsx } from 'clsx';
 import type { ServiceCategory, ImageUploadFormData } from '@/types/workGallery';
 import {
   IMAGE_CONSTRAINTS,
-  CATEGORY_DISPLAY_NAMES,
 } from '@/types/workGallery';
 import {
   validateImageFile,
@@ -19,17 +19,6 @@ interface WorkGalleryUploadModalProps {
   isUploading?: boolean;
 }
 
-const CATEGORIES: ServiceCategory[] = [
-  'plumbing',
-  'electrical',
-  'carpentry',
-  'masonry',
-  'painting',
-  'hvac',
-  'welding',
-  'other',
-];
-
 const WorkGalleryUploadModal: React.FC<WorkGalleryUploadModalProps> = ({
   isOpen,
   onClose,
@@ -37,6 +26,7 @@ const WorkGalleryUploadModal: React.FC<WorkGalleryUploadModalProps> = ({
   currentImageCount,
   isUploading = false,
 }) => {
+  const { options: categories } = useCategories();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [caption, setCaption] = useState('');
@@ -326,9 +316,9 @@ const WorkGalleryUploadModal: React.FC<WorkGalleryUploadModalProps> = ({
               disabled={!canUpload || isUploading}
               required
             >
-              {CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {CATEGORY_DISPLAY_NAMES[cat]}
+              {categories.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
                 </option>
               ))}
             </select>

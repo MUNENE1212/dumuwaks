@@ -199,7 +199,7 @@ const ServiceChip: React.FC<ServiceChipProps> = ({
           isSelected ? 'text-lumen-ink' : 'text-steel'
         )}
       >
-        {getPriceRangeDisplay(service.basePriceMin, service.basePriceMax)}
+        {service.basePriceMin ? getPriceRangeDisplay(service.basePriceMin, service.basePriceMax) : 'You agree the price before you pay'}
       </span>
     </button>
   );

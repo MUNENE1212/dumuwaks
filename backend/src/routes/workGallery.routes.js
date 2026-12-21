@@ -1,4 +1,5 @@
 const express = require('express');
+const categories = require('../services/category.service');
 const { body } = require('express-validator');
 const {
   addWorkGalleryImage,
@@ -46,7 +47,9 @@ router.post(
   handleMulterError,
   [
     body('category')
-      .isIn(['plumbing', 'electrical', 'carpentry', 'masonry', 'painting', 'hvac', 'welding', 'other'])
+      .custom(async (v) => {
+        if (!(await categories.isKnown(v))) throw new Error('unknown category');
+      })
       .withMessage('Invalid category'),
     body('caption')
       .optional()
@@ -90,7 +93,9 @@ router.put(
       .withMessage('Caption must be 500 characters or less'),
     body('category')
       .optional()
-      .isIn(['plumbing', 'electrical', 'carpentry', 'masonry', 'painting', 'hvac', 'welding', 'other'])
+      .custom(async (v) => {
+        if (!(await categories.isKnown(v))) throw new Error('unknown category');
+      })
       .withMessage('Invalid category'),
     body('date')
       .optional()

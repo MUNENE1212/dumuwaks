@@ -26,6 +26,7 @@ jest.mock('../src/services/whatsapp/evolution.client', () => ({
   sendText: jest.fn(),
   WEBHOOK_EVENTS: [],
 }));
+jest.mock('../src/services/category.service', () => ({ active: async () => [], all: async () => [], label: (c) => c.displayName }));
 jest.mock('../src/utils/logger', () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() }));
 
 const express = require('express');
@@ -145,7 +146,7 @@ describe('bot conversation', () => {
 
   it('runs the booking flow end to end and opens a request', async () => {
     const s = fakeSession();
-    expect(await say(s, '1')).toMatch(/What needs fixing/);
+    expect(await say(s, '1')).toMatch(/What do you need/);
     expect(s.state).toBe('book:category');
 
     expect(await say(s, '1')).toMatch(/^Plumbing\. Describe/);

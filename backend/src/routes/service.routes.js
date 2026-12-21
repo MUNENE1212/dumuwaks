@@ -19,7 +19,29 @@ const {
 const { protect, authorize } = require('../middleware/auth');
 const { validate } = require('../middleware/validation');
 
+const { suggest, technicians } = require('../controllers/category.controller');
+
 const router = express.Router();
+
+/**
+ * @route   GET /api/v1/services/categories/:category/technicians
+ * @desc    Who can be booked for a kind of work (slug or id)
+ * @access  Public
+ */
+router.get('/categories/:category/technicians', technicians);
+
+/**
+ * @route   POST /api/v1/services/categories/suggest
+ * @desc    Add a kind of work that is not listed; public once an admin shows it
+ * @access  Private (Technician)
+ */
+router.post(
+  '/categories/suggest',
+  protect,
+  authorize('technician'),
+  [body('name').isString().trim().isLength({ min: 2, max: 60 }).withMessage('Use 2 to 60 characters'), validate],
+  suggest
+);
 
 // ===== PUBLIC ROUTES =====
 
