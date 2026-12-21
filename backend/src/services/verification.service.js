@@ -25,10 +25,10 @@ async function setVerified(userId, { verified, adminId }) {
     await require('./notification.service').createNotification(user._id, {
       type: verified ? 'account_verified' : 'system_update',
       category: 'system',
-      title: verified ? 'Your ID is verified' : 'ID verification removed',
+      title: verified ? 'Your ID is checked' : 'ID check removed',
       body: verified
-        ? 'Customers now see an "ID verified" badge on your profile.'
-        : 'Your profile shows "Not yet verified" again. Contact Dumuwaks if this is unexpected.',
+        ? 'Customers now see an "ID checked" badge on your profile.'
+        : 'Your profile no longer shows the "ID checked" badge. Contact Dumuwaks if this is unexpected.',
     });
   } catch (_) {
     /* notification is best-effort */

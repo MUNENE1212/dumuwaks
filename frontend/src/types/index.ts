@@ -98,6 +98,8 @@ export interface RegisterData {
   password: string;
   role: 'customer' | 'technician';
   marketingOptIn?: boolean;
+  /** Which link brought them; the server keeps only the ones it knows. */
+  src?: string;
 }
 
 export interface AuthResponse {

@@ -108,7 +108,7 @@ const UserDetailModal: React.FC<UserDetailModalProps> = ({
     try {
       const res = await setTechnicianVerification(user._id, next);
       setVerifiedState({ verification: res.verification });
-      toast.success(next ? 'Technician marked ID verified' : 'Verification removed');
+      toast.success(next ? 'Technician marked “ID checked”' : 'Badge removed');
     } catch {
       toast.error('Could not update verification');
     } finally {
@@ -191,7 +191,7 @@ const UserDetailModal: React.FC<UserDetailModalProps> = ({
           {user.role === 'technician' && (
             <div className="rounded-md border border-line bg-surface-300 p-4">
               <p className="text-sm text-ink">
-                Mark this technician ID-verified only after you have checked their national ID or passport against
+                Mark this technician “ID checked” only after you have checked their national ID or passport against
                 their name. Customers see the badge on every listing.
               </p>
               <button
@@ -200,7 +200,7 @@ const UserDetailModal: React.FC<UserDetailModalProps> = ({
                 onClick={toggleVerification}
                 className={clsx('btn btn-sm mt-3', isVerifiedTechnician(verifiedState ?? user) ? 'btn-outline' : 'btn-primary')}
               >
-                {isVerifiedTechnician(verifiedState ?? user) ? 'Remove verification' : 'Mark ID verified'}
+                {isVerifiedTechnician(verifiedState ?? user) ? 'Remove “ID checked”' : 'Mark “ID checked”'}
               </button>
             </div>
           )}

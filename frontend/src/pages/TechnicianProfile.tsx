@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import RatingLabel from '@/components/common/RatingLabel';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   MapPin,
@@ -23,7 +24,6 @@ import { createConversation, fetchConversations } from '@/store/slices/messaging
 import { fetchTechnicianGallery } from '@/store/slices/workGallerySlice';
 import toast from 'react-hot-toast';
 import { MessageCircle } from 'lucide-react';
-import { formatRating } from '@/utils/rating';
 import { getErrorMessage } from '@/lib/errorUtils';
 import { WorkGalleryCarousel, WorkGalleryLightbox } from '@/components/workgallery';
 import type { WorkGalleryImage } from '@/types/workGallery';
@@ -223,12 +223,7 @@ const TechnicianProfile: React.FC = () => {
                   {technician.firstName} {technician.lastName}
                 </h1>
                 <div className="mt-2 flex items-center space-x-4">
-                  <div className="flex items-center space-x-1">
-                    <Star className="h-5 w-5 fill-warning text-warning" />
-                    <span className="text-lg font-semibold text-bone">
-                      {formatRating(technician.rating)}
-                    </span>
-                  </div>
+                  <RatingLabel rating={technician.rating} />
                   {technician.completedJobs && (
                     <div className="flex items-center space-x-1 text-steel">
                       <Briefcase className="h-4 w-4" />

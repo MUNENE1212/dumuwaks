@@ -300,20 +300,16 @@ const UserSchema = new Schema({
   },
 
   // KYC Information
+  // Which link they joined from (?src=); set once at sign-up
+  signupSource: { type: String, enum: ['emen', 'status', 'wa'] },
+
   kyc: {
     idType: {
       type: String,
       enum: ['national_id', 'passport', 'drivers_license']
     },
     idNumber: String,
-    idFrontImage: {
-      url: String,
-      publicId: String
-    },
-    idBackImage: {
-      url: String,
-      publicId: String
-    },
+    // Photos are never kept here: see models/IdCheck.js
     verified: {
       type: Boolean,
       default: false

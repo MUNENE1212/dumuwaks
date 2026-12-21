@@ -6,6 +6,16 @@ import { ThemeProvider } from './contexts/ThemeContext';
 import App from './App';
 import './index.css';
 
+// A tab left open during a deploy asks for files that are gone. Load the new
+// version once; if it fails again within a minute, let the error page show.
+window.addEventListener('vite:preloadError', (event) => {
+  const last = Number(sessionStorage.getItem('dumuwaks_reloaded') || 0);
+  if (Date.now() - last < 60_000) return;
+  sessionStorage.setItem('dumuwaks_reloaded', String(Date.now()));
+  event.preventDefault();
+  window.location.reload();
+});
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <Provider store={store}>

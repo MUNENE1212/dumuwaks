@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import RatingLabel from '@/components/common/RatingLabel';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import {
@@ -24,7 +25,6 @@ import {
 import MentionTextarea from '@/components/common/MentionTextarea';
 import { timeAgo } from '@/lib/utils';
 import { getRoleStyles, type UserRole } from '@/utils/roleColors';
-import { formatRating } from '@/utils/rating';
 
 const PostDetail = () => {
   const { postId } = useParams<{ postId: string }>();
@@ -181,10 +181,10 @@ const PostDetail = () => {
                   </div>
                   <div className="flex items-center space-x-2 text-sm text-ink-muted">
                     <span>{timeAgo(post.createdAt)}</span>
-                    {post.author.rating && (
+                    {(post.author.rating?.count ?? 0) > 0 && (
                       <>
                         <span>•</span>
-                        <span>⭐ {formatRating(post.author.rating.average)}</span>
+                        <RatingLabel rating={post.author.rating} />
                       </>
                     )}
                   </div>

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import RatingLabel from '@/components/common/RatingLabel';
 import { useNavigate } from 'react-router-dom';
 import {
   MapPin,
@@ -15,7 +16,6 @@ import {
 import { Match } from '@/store/slices/matchingSlice';
 import { cn } from '@/lib/utils';
 import Button from '../ui/Button';
-import { formatRating } from '@/utils/rating';
 import VerifiedBadge from '@/components/common/VerifiedBadge';
 
 interface TechnicianCardProps {
@@ -108,12 +108,7 @@ const TechnicianCard: React.FC<TechnicianCardProps> = ({
               </div>
 
               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-steel">
-                <div className="flex items-center space-x-1">
-                  <Star className="h-3 w-3 sm:h-4 sm:w-4 fill-warning text-warning" />
-                  <span className="font-medium text-bone">
-                    {formatRating(match.technician.rating)}
-                  </span>
-                </div>
+                <RatingLabel rating={match.technician.rating} />
                 <div className="flex items-center space-x-1">
                   <MapPin className="h-3 w-3 sm:h-4 sm:w-4" />
                   <span>{match.distance.toFixed(1)} km</span>

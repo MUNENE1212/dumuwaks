@@ -96,7 +96,7 @@ const M = {
     [
       'Good to hear from you. To take jobs on Dumuwaks:',
       '',
-      `1. Register as a technician: ${link('/register?role=technician')}`,
+      `1. Register as a technician: ${link('/register?role=technician&src=wa')}`,
       '2. Complete your profile and ID verification.',
       '3. Set your prices and areas.',
       '',

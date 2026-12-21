@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import RatingLabel from '@/components/common/RatingLabel';
 import { useSelector, useDispatch } from 'react-redux';
 import { Clock, Tag, Flag, FileText, MessageCircle, CheckCircle, AlertCircle, Calculator } from 'lucide-react';
 import type { PaymentPlan, PlanType, CalculationResult, TechnicianInfo } from '@/types/paymentPlan';
@@ -296,7 +297,7 @@ const PaymentPlanSelector: React.FC<PaymentPlanSelectorProps> = ({
               </p>
               {technician.rating && (
                 <p className="text-xs text-[var(--dw-text-secondary)] mt-1">
-                  Rating: {technician.rating.average.toFixed(1)} ({technician.rating.count} reviews)
+                  <RatingLabel rating={technician.rating} />
                 </p>
               )}
               {technician.stats?.completedBookings && (

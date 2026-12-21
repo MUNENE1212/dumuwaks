@@ -2,9 +2,10 @@ import { z } from 'zod';
 
 /**
  * One password rule for Register and Reset, matching the backend validator
- * (auth.routes.js): 8+ characters with upper, lower, a number and one of @$!%*?&.
+ * (auth.routes.js): 8+ characters with upper, lower, a number and any symbol. A dash
+ * counts: it is what phones put in the passwords they suggest.
  */
-export const PASSWORD_SPECIALS = '@$!%*?&';
+const SYMBOL = /[^A-Za-z0-9\s]/;
 
 export const passwordSchema = z
   .string()
@@ -12,8 +13,7 @@ export const passwordSchema = z
   .regex(/[A-Z]/, 'Add a capital letter (A–Z)')
   .regex(/[a-z]/, 'Add a small letter (a–z)')
   .regex(/[0-9]/, 'Add a number (0–9)')
-  .regex(/[@$!%*?&]/, `Add one of these symbols: ${PASSWORD_SPECIALS}`)
-  .regex(/^[A-Za-z\d@$!%*?&]+$/, `Use only letters, numbers and ${PASSWORD_SPECIALS}`);
+  .regex(SYMBOL, 'Add a symbol, such as - ! or @');
 
 /** The checklist shown under a new-password field. */
 export const PASSWORD_CHECKS: { label: string; test: (v: string) => boolean }[] = [
@@ -21,5 +21,5 @@ export const PASSWORD_CHECKS: { label: string; test: (v: string) => boolean }[] 
   { label: 'A capital letter', test: (v) => /[A-Z]/.test(v) },
   { label: 'A small letter', test: (v) => /[a-z]/.test(v) },
   { label: 'A number', test: (v) => /[0-9]/.test(v) },
-  { label: `A symbol (${PASSWORD_SPECIALS})`, test: (v) => /[@$!%*?&]/.test(v) },
+  { label: 'A symbol, such as - ! or @', test: (v) => SYMBOL.test(v) },
 ];

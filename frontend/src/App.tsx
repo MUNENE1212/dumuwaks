@@ -1,5 +1,5 @@
-import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import React, { lazy } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import ErrorBoundary, { FeatureErrorBoundary } from './components/ErrorBoundary';
 import Layout from './components/layout/Layout';
@@ -9,46 +9,53 @@ import { OfflineIndicator } from './components/pwa/OfflineIndicator';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import Register from './pages/Register';
-import Dashboard from './pages/Dashboard';
-import FindTechnicians from './pages/FindTechnicians';
-import TechnicianProfile from './pages/TechnicianProfile';
-import UserProfile from './pages/UserProfile';
-import MyBookings from './pages/MyBookings';
-import CreateBookingFlow from './pages/CreateBookingFlow';
-import BookingDetail from './pages/BookingDetail';
-import MatchingPreferences from './pages/MatchingPreferences';
-import ProfileSettings from './pages/ProfileSettings';
-import Messages from './pages/Messages';
-import Support from './pages/Support';
-import WhatsAppSupport from './pages/WhatsAppSupport';
-import PostDetail from './pages/PostDetail';
-import SavedPosts from './pages/SavedPosts';
-import About from './pages/About';
-import Careers from './pages/Careers';
-import HowItWorks from './pages/HowItWorks';
-import FAQ from './pages/FAQ';
-import Terms from './pages/Terms';
-import Privacy from './pages/Privacy';
-import InstallPWA from './pages/InstallPWA';
-import InstallApp from './pages/InstallApp';
-import VerifyEmail from './pages/VerifyEmail';
-import ForgotPassword from './pages/ForgotPassword';
-import ResetPassword from './pages/ResetPassword';
-import NotFound from './pages/NotFound';
-import AdminDashboardNew from './pages/admin/Dashboard';
-import UserManagement from './pages/UserManagement';
-import SystemSettings from './pages/SystemSettings';
-import SupportDashboard from './pages/SupportDashboard';
-import WhatsAppDesk from './pages/WhatsAppDesk';
 import { AIDiagnosticBot } from './components/bot/AIDiagnosticBot';
 import { useAppSelector } from './store/hooks';
 import { homeFor } from './store/slices/authSlice';
-import SetupTwoFactor from './pages/SetupTwoFactor';
-import MailCenter from './pages/MailCenter';
 import ToBookingFlow from './components/booking/ToBookingFlow';
 import { useSocket } from './hooks/useSocket';
 import { ThemeProvider } from './contexts/ThemeContext';
 import ScrollToTop from './components/common/ScrollToTop';
+
+// Opened pages only: the first visit is often a phone on 3G
+const JoinSteps = lazy(() => import('./pages/JoinSteps'));
+const TechnicianDesk = lazy(() => import('./pages/TechnicianDesk'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const FindTechnicians = lazy(() => import('./pages/FindTechnicians'));
+const TechnicianProfile = lazy(() => import('./pages/TechnicianProfile'));
+const UserProfile = lazy(() => import('./pages/UserProfile'));
+const MyBookings = lazy(() => import('./pages/MyBookings'));
+const CreateBookingFlow = lazy(() => import('./pages/CreateBookingFlow'));
+const BookingDetail = lazy(() => import('./pages/BookingDetail'));
+const MatchingPreferences = lazy(() => import('./pages/MatchingPreferences'));
+const ProfileSettings = lazy(() => import('./pages/ProfileSettings'));
+const Messages = lazy(() => import('./pages/Messages'));
+const Support = lazy(() => import('./pages/Support'));
+const WhatsAppSupport = lazy(() => import('./pages/WhatsAppSupport'));
+const PostDetail = lazy(() => import('./pages/PostDetail'));
+const SavedPosts = lazy(() => import('./pages/SavedPosts'));
+const About = lazy(() => import('./pages/About'));
+const Careers = lazy(() => import('./pages/Careers'));
+const HowItWorks = lazy(() => import('./pages/HowItWorks'));
+const FAQ = lazy(() => import('./pages/FAQ'));
+const Terms = lazy(() => import('./pages/Terms'));
+const Privacy = lazy(() => import('./pages/Privacy'));
+const InstallPWA = lazy(() => import('./pages/InstallPWA'));
+const InstallApp = lazy(() => import('./pages/InstallApp'));
+const VerifyEmail = lazy(() => import('./pages/VerifyEmail'));
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword'));
+const NotFound = lazy(() => import('./pages/NotFound'));
+const AdminDashboardNew = lazy(() => import('./pages/admin/Dashboard'));
+const UserManagement = lazy(() => import('./pages/UserManagement'));
+const SystemSettings = lazy(() => import('./pages/SystemSettings'));
+const SupportDashboard = lazy(() => import('./pages/SupportDashboard'));
+const WhatsAppDesk = lazy(() => import('./pages/WhatsAppDesk'));
+const SetupTwoFactor = lazy(() => import('./pages/SetupTwoFactor'));
+const MailCenter = lazy(() => import('./pages/MailCenter'));
+
+/** Not on the join steps: on a phone it covers the form, which has its own help line. */
+const Assistant: React.FC = () => (useLocation().pathname === '/join' ? null : <AIDiagnosticBot />);
 
 const App: React.FC = () => {
   const { isAuthenticated, user } = useAppSelector((state) => state.auth);
@@ -68,7 +75,7 @@ const App: React.FC = () => {
           <PWAInstallPrompt />
 
           {/* One floating control: the assistant for members, WhatsApp (in Layout) for visitors */}
-          {isAuthenticated && <AIDiagnosticBot />}
+          {isAuthenticated && <Assistant />}
 
           <Toaster
             position="top-right"
@@ -103,7 +110,7 @@ const App: React.FC = () => {
           <Route path="/" element={<Layout />}>
             <Route index element={isAuthenticated ? <Navigate to={home} /> : <Home />} />
             <Route path="login" element={isAuthenticated ? <Navigate to={home} /> : <Login />} />
-            <Route path="register" element={isAuthenticated ? <Navigate to={home} /> : <Register />} />
+            <Route path="register" element={isAuthenticated ? <Navigate to={user?.role === 'technician' ? '/join' : home} /> : <Register />} />
 
             {/* Email Verification */}
             <Route path="verify-email/:token" element={<VerifyEmail />} />
@@ -127,6 +134,7 @@ const App: React.FC = () => {
             {/* Protected Routes */}
             <Route element={<ProtectedRoute />}>
               <Route path="setup-2fa" element={<SetupTwoFactor />} />
+              <Route path="join" element={<JoinSteps />} />
               <Route path="dashboard" element={<Dashboard />} />
               <Route path="find-technicians" element={<FindTechnicians />} />
               <Route path="technicians/:id" element={<TechnicianProfile />} />
@@ -158,6 +166,7 @@ const App: React.FC = () => {
             <Route element={<ProtectedRoute allowedRoles={['support', 'admin']} />}>
               <Route path="support-dashboard" element={<SupportDashboard />} />
               <Route path="whatsapp-desk" element={<FeatureErrorBoundary name="WhatsApp desk"><WhatsAppDesk /></FeatureErrorBoundary>} />
+              <Route path="technician-desk" element={<FeatureErrorBoundary name="Technicians"><TechnicianDesk /></FeatureErrorBoundary>} />
               <Route path="mail" element={<FeatureErrorBoundary name="Mail"><MailCenter /></FeatureErrorBoundary>} />
             </Route>
 
