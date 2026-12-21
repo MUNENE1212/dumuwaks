@@ -23,6 +23,8 @@ class ReportError extends Error {
   }
 }
 const id = (v) => String(v?._id || v || '');
+/** A validated id as an ObjectId, so a request value can never become a query object. */
+const oid = (v) => new mongoose.Types.ObjectId(String(v));
 
 /** Only photos this person put in their own folder on our own Cloudinary account. */
 function evidenceOk(url, reporterId) {
@@ -36,7 +38,7 @@ function evidenceOk(url, reporterId) {
 async function file(reporter, body) {
   const target = String(body.targetUser);
   if (target === id(reporter)) throw new ReportError(400, 'SELF', 'You cannot report yourself.');
-  const person = await User.findById(target).select('_id').lean();
+  const person = await User.findById(oid(target)).select('_id').lean();
   if (!person) throw new ReportError(404, 'NO_PERSON', 'We could not find that person.');
   const evidenceUrls = [...new Set(body.evidenceUrls || [])];
   if (evidenceUrls.length > 5) throw new ReportError(400, 'TOO_MANY_PHOTOS', 'Add at most 5 photos.');
@@ -44,12 +46,12 @@ async function file(reporter, body) {
 
   const both = [id(reporter), target];
   if (body.booking) {
-    const b = await Booking.findById(body.booking).select('customer technician').lean();
+    const b = await Booking.findById(oid(body.booking)).select('customer technician').lean();
     const people = [id(b?.customer), id(b?.technician)];
     if (!b || !both.every((p) => people.includes(p))) throw new ReportError(400, 'NOT_YOUR_BOOKING', 'That booking is not between you and this person.');
   }
   if (body.conversation) {
-    const c = await Conversation.findById(body.conversation).select('participants.user').lean();
+    const c = await Conversation.findById(oid(body.conversation)).select('participants.user').lean();
     const people = (c?.participants || []).map((p) => id(p.user));
     if (!c || !both.every((p) => people.includes(p))) throw new ReportError(400, 'NOT_YOUR_CHAT', 'That conversation is not between you and this person.');
   }
@@ -95,8 +97,11 @@ async function mine(user) {
 
 async function list({ status, category, page = 1, limit = 20 }) {
   const q = {};
-  if (status) q.status = status;
-  if (category) q.category = category;
+  // Only values from our own lists reach the query
+  const s = Report.STATUSES.find((v) => v === status);
+  const c = Report.CATEGORIES.find((v) => v === category);
+  if (s) q.status = s;
+  if (c) q.category = c;
   const [rows, total] = await Promise.all([
     Report.find(q).sort({ status: 1, createdAt: 1 }).skip((page - 1) * limit).limit(limit)
       .populate('reporter', 'firstName lastName role phoneNumber')
@@ -119,7 +124,7 @@ async function list({ status, category, page = 1, limit = 20 }) {
  * or not at all. Their sessions end after the commit.
  */
 async function handle(actor, reportId, { status, note, enforce = 'none' }, ip) {
-  const report = await Report.findById(reportId);
+  const report = await Report.findById(oid(reportId));
   if (!report) throw new ReportError(404, 'NOT_FOUND', 'No such report.');
   if (!(MOVES[report.status] || []).includes(status)) {
     throw new ReportError(409, 'BAD_MOVE', report.status === 'open' ? 'Start reviewing it first.' : 'This report is already closed.');
