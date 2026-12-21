@@ -54,7 +54,8 @@ exports.createBooking = async (req, res) => {
       urgency,
       timeSlot,
       quantity,
-      attachments
+      attachments,
+      src
     } = req.body;
 
     // Validate customer role
@@ -233,6 +234,7 @@ exports.createBooking = async (req, res) => {
       bookingData.preferredTechnician = preferredTechnician;
     }
 
+    if (src === 'wa') bookingData.src = 'wa'; // counted: bookings that came from WhatsApp
     const booking = await Booking.create(bookingData);
 
     // Create escrow record if Escrow model exists

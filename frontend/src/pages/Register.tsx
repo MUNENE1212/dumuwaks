@@ -1,4 +1,5 @@
 import React from 'react';
+import { takeReturn } from '@/lib/returnTo';
 import { PAY } from '@/config/payments';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -63,7 +64,7 @@ const Register: React.FC = () => {
     const { confirmPassword, ...userData } = data;
     const result = await dispatch(registerUser({ ...userData, src: searchParams.get('src') || undefined }));
     if (registerUser.fulfilled.match(result)) {
-      navigate(userData.role === 'technician' ? '/join' : '/dashboard');
+      navigate(userData.role === 'technician' ? '/join' : takeReturn() || '/dashboard');
     }
   };
 

@@ -64,6 +64,9 @@ const StatusHistorySchema = new Schema({
 // Main Booking Schema
 const BookingSchema = new Schema({
   // Reference IDs
+  // Where the booking started: 'wa' = a link from the WhatsApp assistant
+  src: { type: String, enum: ['wa'] },
+
   bookingNumber: {
     type: String,
     unique: true

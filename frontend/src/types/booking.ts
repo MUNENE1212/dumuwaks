@@ -136,6 +136,8 @@ export interface BookingServiceLocation {
  * Create booking data with WORD BANK integration
  */
 export interface CreateBookingData {
+  /** 'wa' when the booking started from a WhatsApp link */
+  src?: 'wa';
   // WORD BANK service reference
   service?: string; // a listed service's id; none when the customer describes the job
   serviceCategory?: string; // category slug or id

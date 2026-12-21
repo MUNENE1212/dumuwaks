@@ -44,11 +44,20 @@ const SupportTicketSchema = new Schema({
   },
 
   // User Information
+  // A WhatsApp caller may have no account: then contactPhone says who to call back
   customer: {
     type: Schema.Types.ObjectId,
     ref: 'User',
-    required: true
+    required: function () { return this.source !== 'whatsapp'; }
   },
+  customerDetails: {
+    firstName: String,
+    lastName: String,
+    phoneNumber: String,
+  },
+  contactPhone: { type: String, trim: true, maxlength: 20 },
+  // Sent by the WhatsApp assistant: the same problem sent twice makes one ticket
+  idempotencyKey: { type: String, trim: true, maxlength: 100 },
   assignedTo: {
     type: Schema.Types.ObjectId,
     ref: 'User' // Support agent
@@ -204,7 +213,7 @@ const SupportTicketSchema = new Schema({
   // Metadata
   source: {
     type: String,
-    enum: ['web', 'mobile', 'email', 'phone', 'chat', 'admin'],
+    enum: ['web', 'mobile', 'email', 'phone', 'chat', 'admin', 'whatsapp'],
     default: 'web'
   },
   ipAddress: String,
@@ -284,6 +293,8 @@ SupportTicketSchema.virtual('messageCount').get(function() {
 // ===== MIDDLEWARE =====
 
 // Generate ticket number before validation (so it's available when validation runs)
+SupportTicketSchema.index({ idempotencyKey: 1 }, { unique: true, partialFilterExpression: { idempotencyKey: { $exists: true } } });
+
 SupportTicketSchema.pre('validate', async function() {
   if (this.isNew && !this.ticketNumber) {
     const count = await this.constructor.countDocuments();
