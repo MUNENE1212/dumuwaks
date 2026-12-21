@@ -8,6 +8,7 @@ import Button from '@/components/ui/Button';
 import Loading from '@/components/ui/Loading';
 import BookingFeePaymentModal from '@/components/bookings/BookingFeePaymentModal';
 import EscrowPanel from '@/components/payment/EscrowPanel';
+import ManualPayPanel from '@/components/payment/ManualPayPanel';
 import TechnicianStatusActions from '@/components/bookings/TechnicianStatusActions';
 import CompletionConfirmation from '@/components/bookings/CompletionConfirmation';
 import WorkGalleryUploadModal from '@/components/workgallery/WorkGalleryUploadModal';
@@ -146,7 +147,7 @@ const BookingDetail: React.FC = () => {
 
   // Check for ?action=pay query parameter and auto-open payment modal
   useEffect(() => {
-    if (searchParams.get('action') === 'pay' && booking && booking.paymentProvider !== 'intasend' && booking.bookingFee?.status === 'pending') {
+    if (searchParams.get('action') === 'pay' && booking && booking.paymentProvider === 'legacy' && booking.bookingFee?.status === 'pending') {
       setIsPaymentModalOpen(true);
     }
   }, [searchParams, booking]);
@@ -532,8 +533,13 @@ const BookingDetail: React.FC = () => {
             />
           )}
 
+          {/* M-Pesa to our own number, confirmed by staff */}
+          {booking.paymentProvider === 'manual_mpesa' && booking.technician && (
+            <ManualPayPanel key={booking.status} bookingId={booking._id} onChange={() => id && dispatch(fetchBooking(id))} />
+          )}
+
           {/* Payment Required Alert (bookings on the earlier 20% fee flow) */}
-          {isCustomer && booking.paymentProvider !== 'intasend' && booking.bookingFee?.status === 'pending' && (
+          {isCustomer && booking.paymentProvider === 'legacy' && booking.bookingFee?.status === 'pending' && (
             <div className="rounded-lg bg-red-900/20 border border-red-800 p-4">
               <div className="flex items-start">
                 <AlertCircle className="h-5 w-5 text-red-400 mt-0.5 mr-3 flex-shrink-0" />

@@ -40,8 +40,8 @@ const BookingFeeCard: React.FC<BookingFeeCardProps> = ({
           color: 'text-lumen-ink',
           bg: 'bg-info-bg',
           border: 'border-lumen/30',
-          label: 'Held in Escrow',
-          description: 'Your booking fee is safely held and will be released to the technician after job completion',
+          label: 'Received',
+          description: 'We have received your booking fee',
         };
       case 'released':
         return {
@@ -136,11 +136,11 @@ const BookingFeeCard: React.FC<BookingFeeCardProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
           <div className="flex items-center gap-2 text-sm">
             <CheckCircle className="w-4 h-4 text-success flex-shrink-0" />
-            <span className="text-steel">100% Refundable</span>
+            <span className="text-steel">Booking fee</span>
           </div>
           <div className="flex items-center gap-2 text-sm">
             <Shield className="w-4 h-4 text-lumen-ink flex-shrink-0" />
-            <span className="text-steel">Escrow Protected</span>
+            <span className="text-steel">Paid by M-Pesa</span>
           </div>
           <div className="flex items-center gap-2 text-sm">
             <DollarSign className="w-4 h-4 text-success flex-shrink-0" />

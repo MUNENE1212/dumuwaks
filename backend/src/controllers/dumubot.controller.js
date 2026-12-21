@@ -1,4 +1,6 @@
 require('dotenv').config();
+const wording = require('../config/paymentWording.json');
+const PAY = wording[wording.provider];
 const { CohereClientV2 } = require('cohere-ai');
 const FAQ = require('../models/FAQ');
 
@@ -89,7 +91,7 @@ class DumuBot {
 🇰🇪 PLATFORM OVERVIEW:
 - Name: Dumuwaks (book technicians for repairs in Kenya; an Emen Tech product)
 - Services: Plumbing, Electrical, Carpentry, Masonry, Painting, AC & fridges, Welding
-- Payment: the customer pays the full agreed price by M-Pesa after the technician accepts; Dumuwaks holds it and releases it when the customer confirms the work (or 3 days after completion with no problem reported)
+- Payment: ${PAY.whenAccepted}
 - Coverage: bookable anywhere in Kenya; availability depends on technicians registered nearby
 - Language: English and Swahili
 
@@ -106,8 +108,8 @@ YOUR CAPABILITIES:
 FACTS YOU MAY STATE (nothing beyond these):
 - A technician whose ID our staff checked has an "ID checked" badge; the others have no badge. Never say all technicians are checked.
 - The customer pays the price agreed with the technician; the 7.5% platform fee (+VAT) comes out of the technician's share.
-- M-Pesa payment is held in escrow until the customer confirms; "Report a problem" freezes it while support reviews.
-- Cancelling more than 24 h ahead is a full refund; 25% / 50% / 75% goes to the technician within 24 h / 6 h / 2 h. Technician cancels: full refund.
+- ${PAY.whenAccepted} ${PAY.unhappy}
+- Cancelling: ${PAY.cancel}
 - Reviews can only be left after a completed booking.
 - Book on WhatsApp by sending BOOK to +254 799 954 672.
 Never promise response times, guarantees, refunds beyond these rules, background checks, insurance, or numbers of customers or technicians.

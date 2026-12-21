@@ -46,6 +46,14 @@ exports.updateToEnRoute = async (req, res) => {
       }
     }
 
+    // By hand: the technician travels only once staff have confirmed the deposit
+    if (booking.paymentProvider === 'manual_mpesa' && !(await require('../services/payments/manual.service').depositPaid(booking._id))) {
+      return res.status(402).json({
+        success: false,
+        message: "Waiting for the customer's deposit. We will tell you as soon as it is confirmed."
+      });
+    }
+
     // Update to en_route status
     booking.status = 'en_route';
     booking.actualStartTime = new Date();
@@ -387,6 +395,24 @@ exports.confirmCompletion = async (req, res) => {
           paymentRequired: false,
           escrowStatus: release?.status,
           booking
+        });
+      }
+
+      // By hand: saving 'verified' makes the balance due (models/Booking.js)
+      if (booking.paymentProvider === 'manual_mpesa') {
+        booking.status = 'verified';
+        await booking.save();
+        try {
+          const notificationService = require('../services/notification.service');
+          await notificationService.notifyCompletionResponse(booking, `${booking.customer.firstName} ${booking.customer.lastName}`, true);
+        } catch (notifError) {
+          console.error('Notification error:', notifError);
+        }
+        return res.status(200).json({
+          success: true,
+          message: 'Thank you. You can pay the balance now.',
+          paymentRequired: false, // the booking page shows what is due
+          booking: await findBookingPopulated(req.params.id, 'statusOps')
         });
       }
 

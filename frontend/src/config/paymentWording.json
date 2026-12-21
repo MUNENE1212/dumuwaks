@@ -1,0 +1,34 @@
+{
+  "_about": "What we tell people about paying. `provider` picks the set. Copies: backend/src/config, frontend/src/config, seo/src/lib; tests/paymentWording.test.js keeps them the same.",
+  "provider": "manual_mpesa",
+  "manual_mpesa": {
+    "short": "Pay a deposit by M-Pesa to confirm, and the balance when you have confirmed the work.",
+    "badge": "Balance due only after the work",
+    "whenAccepted": "When the technician accepts, you pay a deposit by M-Pesa to confirm the booking. You pay the balance when you have confirmed the work.",
+    "travel": "The technician travels once we have confirmed your deposit, and marks the job done when finished.",
+    "finish": "Check the work and confirm it, then pay the balance by M-Pesa. If something is wrong, report it before you confirm.",
+    "technician": "The customer pays a deposit before you travel. When they have confirmed the work and paid the balance, we send your share by M-Pesa or bank.",
+    "wrong": "You pay a deposit first, and the balance only after you confirm the work. If the technician cancels, we send your deposit back. If you report a problem, our team talks to you both before anyone is paid.",
+    "methods": "M-Pesa. You pay a deposit once the technician accepts, and the balance when you have confirmed the work.",
+    "unhappy": "Tap Report a problem on the booking before you confirm. Our team talks to you and the technician, then decides whether the money we have received is refunded, paid out or split.",
+    "cancel": "Yes. More than 24 hours before the scheduled time you get your deposit back. Closer to the time, part of it goes to the technician for the slot they kept: 25% within 24 hours, 50% within 6 hours, 75% within 2 hours. If the technician cancels, you get all of it back.",
+    "confirmNote": "Confirm only when the work is done. The balance is then due. If something is wrong, report it here first.",
+    "heading": "You pay the balance after the work.",
+    "intro": "You pay by M-Pesa, in two parts. These are the rules."
+  },
+  "intasend": {
+    "short": "Pay by M-Pesa, held until you confirm the job is done.",
+    "badge": "Money held until the job is done",
+    "whenAccepted": "When the technician accepts, you pay the full price by M-Pesa. DumuWaks holds it until you confirm the work is done.",
+    "travel": "The technician travels once your payment is held, and marks the job done when finished.",
+    "finish": "Confirm the work is done and the held payment goes to the technician. Report a problem and it stays frozen until it is sorted.",
+    "technician": "The customer pays into escrow before you travel. When they confirm the work, you are paid by M-Pesa or bank.",
+    "wrong": "Your payment is held in escrow until you confirm the job. If the technician cancels, or the job never starts within 14 days, you get it all back. If you report a problem, the money is frozen until our team has spoken to you both and resolved it.",
+    "methods": "M-Pesa. You pay the full agreed price once the technician accepts. It is released to the technician when you confirm the work, or 3 days after they mark it done if you report nothing.",
+    "unhappy": "Tap Report a problem on the booking before you confirm. The payment stays frozen while our team talks to you and the technician; it can be released, refunded or split.",
+    "cancel": "Yes. More than 24 hours before the scheduled time you get everything back. Closer to the time, part goes to the technician for the slot they kept: 25% within 24 hours, 50% within 6 hours, 75% within 2 hours. If the technician cancels, you get a full refund.",
+    "confirmNote": "Confirming releases the held payment to the technician. If you do not answer within 3 days of the job being marked done, it is released automatically. Report a problem before then if something is wrong.",
+    "heading": "Nobody gets paid for a job that isn’t done.",
+    "intro": "Every payment goes through DumuWaks escrow by M-Pesa. These are the rules, as the system runs them."
+  }
+}

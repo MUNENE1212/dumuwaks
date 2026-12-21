@@ -1,3 +1,5 @@
+const wording = require('../config/paymentWording.json');
+const PAY = wording[wording.provider];
 const express = require('express');
 const router = express.Router();
 const DumuBotController = require('../controllers/dumubot.controller');
@@ -129,28 +131,28 @@ router.post('/action/:action', protect, async (req, res) => {
       case 'how-it-works':
         return res.json({
           success: true,
-          response: `Here's how Dumuwaks works:\n\n1️⃣ **Describe the job**\nWhat needs fixing and where — on the web, or send BOOK on WhatsApp to +254 799 954 672.\n\n2️⃣ **Choose a technician**\nCompare ratings, finished jobs, prices, and whether their ID is verified.\n\n3️⃣ **Pay into escrow**\nWhen the technician accepts, pay the agreed price by M-Pesa. Dumuwaks holds it.\n\n4️⃣ **Confirm the work**\nThe technician is paid when you confirm — or 3 days after they mark it done if you report nothing.\n\nSomething wrong? Tap Report a problem and the payment stays frozen while we sort it out.`,
+          response: `Here's how Dumuwaks works:\n\n1️⃣ **Describe the job**\nWhat needs fixing and where — on the web, or send BOOK on WhatsApp to +254 799 954 672.\n\n2️⃣ **Choose a technician**\nCompare ratings, finished jobs, prices, and whether we have checked their ID.\n\n3️⃣ **Pay by M-Pesa**\n${PAY.whenAccepted}\n\n4️⃣ **Confirm the work**\n${PAY.finish}`,
           source: 'action'
         });
 
       case 'pricing':
         return res.json({
           success: true,
-          response: `How pricing works 💰\n\n• Technicians set their own rates; you see the price before you book\n• You pay exactly that price by M-Pesa once the technician accepts\n• Dumuwaks holds it until you confirm the work\n• Our 7.5% fee (+VAT) comes out of the technician's share, not yours\n\nThe price depends on the job — describe it and compare technicians' prices.`,
+          response: `How pricing works 💰\n\n• Technicians set their own rates; you see the price before you book\n• ${PAY.short}\n• Our 7.5% fee (+VAT) comes out of the technician's share, not yours\n\nThe price depends on the job — describe it and compare technicians' prices.`,
           source: 'action'
         });
 
       case 'get-support':
         return res.json({
           success: true,
-          response: "Here's how to reach the Dumuwaks team 🆘\n\n💬 WhatsApp: send HELP to +254 799 954 672\n📱 Phone: +254 799 954 672\n📧 Email: dumuwaks@ementech.co.ke\n\nFor a problem with a job in progress, tap Report a problem on the booking — that freezes the payment until it's resolved.",
+          response: "Here's how to reach the Dumuwaks team 🆘\n\n💬 WhatsApp: send HELP to +254 799 954 672\n📱 Phone: +254 799 954 672\n📧 Email: dumuwaks@ementech.co.ke\n\nFor a problem with a job in progress, tap Report a problem on the booking.",
           source: 'action'
         });
 
       case 'become-technician':
         return res.json({
           success: true,
-          response: "Good to have you 🛠️\n\n**To join:**\n1. Register as a technician\n2. Add your skills, service areas and rates\n3. Add your M-Pesa or bank payout details\n4. Optional: have Dumuwaks check your ID to show an \"ID verified\" badge\n\n**How you're paid:** the customer pays into escrow before you travel; when they confirm the work you receive the price minus the 7.5% fee and its VAT, by M-Pesa or bank.\n\nRegister at: /register?role=technician",
+          response: `Good to have you 🛠️\n\n**To join:**\n1. Register as a technician\n2. Add your work and where you work\n3. Send your ID, so your profile says "ID checked"\n4. Add your M-Pesa or bank payout details\n\n**How you're paid:** ${PAY.technician} You receive the price minus the 7.5% fee and its VAT.\n\nRegister at: /register?role=technician`,
           source: 'action'
         });
 

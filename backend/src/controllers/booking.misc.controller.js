@@ -35,8 +35,8 @@ exports.assignTechnician = async (req, res) => {
     // Check if booking fee has been paid
     const paymentVerified =
       ['held', 'paid', 'released'].includes(booking.bookingFee?.status) ||
-      // Real escrow: the full price is held (processing) or already paid out (completed)
-      (booking.paymentProvider === 'intasend' && ['processing', 'completed'].includes(booking.payment?.status));
+      // The deposit or full price is in (processing), or all of it is settled (completed)
+      (booking.paymentProvider !== 'legacy' && ['processing', 'completed'].includes(booking.payment?.status));
     if (!paymentVerified) {
       return res.status(400).json({
         success: false,

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { PAY } from '@/lib/payments';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { SITE_NAME, SITE_URL, SERVICES, APP_URL, COUNTIES } from '@/lib/constants';
@@ -20,7 +21,7 @@ export function generateMetadata({ params }: Props): Metadata {
   if (!service) return {};
 
   const title = `${service.name} Services in Kenya - Book a ${service.name} Technician`;
-  const description = `${service.description} Book ${service.name.toLowerCase()} technicians in Kenya. Price agreed upfront, pay by M-Pesa, held until the job is done.`;
+  const description = `${service.description} Book ${service.name.toLowerCase()} technicians in Kenya. Price agreed upfront. ${PAY.short}`;
 
   return {
     title,
@@ -183,13 +184,13 @@ export default function ServicePage({ params }: Props) {
             <div>
               <h3 style={{ fontSize: 16, color: '#0090C5', marginBottom: 8 }}>Secure M-Pesa Payments</h3>
               <p style={{ fontSize: 14, color: '#9BA4B0' }}>
-                Pay by M-Pesa when the technician accepts. Dumuwaks holds it until you confirm the work is done.
+                {PAY.whenAccepted}
               </p>
             </div>
             <div>
               <h3 style={{ fontSize: 16, color: '#0090C5', marginBottom: 8 }}>Problems Handled</h3>
               <p style={{ fontSize: 14, color: '#9BA4B0' }}>
-                Report a problem and the payment stays frozen until the Dumuwaks team has resolved it with you both.
+                Report a problem before you confirm, and the DumuWaks team talks to you both before anyone is paid.
               </p>
             </div>
           </div>

@@ -1,4 +1,5 @@
 import React from 'react';
+import { PAY } from '@/config/payments';
 import { clsx } from 'clsx';
 import { useNavigate } from 'react-router-dom';
 import { Card } from '@/components/ui/Card';
@@ -213,7 +214,7 @@ const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
               {escrowInfo.icon}
             </div>
             <div>
-              <p className="text-sm text-steel">Escrow Status</p>
+              <p className="text-sm text-steel">Payment</p>
               <p className={clsx('font-semibold', escrowInfo.color)}>
                 {escrowInfo.label}
               </p>
@@ -231,7 +232,7 @@ const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
           <div className="mt-4 p-3 bg-success/10 rounded-lg border border-success/20">
             <p className="text-sm text-success flex items-center gap-2">
               <ShieldIcon className="w-4 h-4" />
-              Your deposit is secured in escrow until job completion
+              {PAY.short}
             </p>
           </div>
         )}

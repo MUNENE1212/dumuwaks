@@ -1,4 +1,5 @@
 import React from 'react';
+import { PAY } from '@/config/payments';
 import { DollarSign, TrendingUp, Shield, Info } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { PricingBreakdown } from '@/services/pricing.service';
@@ -232,10 +233,10 @@ const PriceEstimate: React.FC<PriceEstimateProps> = ({
               <div className="flex justify-between items-center bg-blue-900/30 rounded p-3 border-l-4 border-blue-500">
                 <div className="flex flex-col">
                   <span className="text-blue-100 font-semibold">
-                    Pay Now ({pricing.details.bookingFee.percentage}% Booking Fee):
+                    Deposit ({pricing.details.bookingFee.percentage}%):
                   </span>
                   <span className="text-xs text-blue-400 mt-0.5">
-                    Held in escrow until job completion
+                    {PAY.short}
                   </span>
                 </div>
                 <span className="text-xl font-bold text-blue-400">
@@ -268,7 +269,7 @@ const PriceEstimate: React.FC<PriceEstimateProps> = ({
                   <ul className="space-y-0.5 ml-2">
                     <li>- Booking fees are tiered based on service cost</li>
                     <li>- Larger jobs enjoy lower percentage fees</li>
-                    <li>- 100% refundable if cancelled before technician arrives</li>
+                    <li>- Refunded in full if you cancel more than 24 hours before</li>
                   </ul>
                 </div>
               </div>

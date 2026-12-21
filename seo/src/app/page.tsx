@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { PAY } from '@/lib/payments';
 import Link from 'next/link';
 import { SITE_NAME, SITE_URL, SITE_DESCRIPTION, SERVICES, APP_URL } from '@/lib/constants';
 import { getPublicStats, getPublicReviews } from '@/lib/api';
@@ -23,14 +24,14 @@ const steps = [
   {
     number: '3',
     title: 'Book & Pay via M-Pesa',
-    description: 'When the technician accepts, pay by M-Pesa. Dumuwaks holds the money until you confirm the work is done.',
+    description: PAY.whenAccepted,
   },
 ];
 
 // Only facts the platform enforces (see backend/src/config/fees.js and services/payments)
 const trustBadges = [
   { label: 'Pay by M-Pesa', icon: '📱' },
-  { label: 'Money held until the job is done', icon: '🔒' },
+  { label: PAY.badge, icon: '🔒' },
   { label: 'Book on WhatsApp', icon: '💬' },
 ];
 
@@ -117,8 +118,7 @@ export default async function HomePage() {
               <span style={{ color: '#0090C5' }}>Across Kenya</span>
             </h1>
             <p style={{ fontSize: 18, color: '#9BA4B0', marginBottom: 32, lineHeight: 1.7 }}>
-              Book plumbers, electricians, carpenters &amp; more on the web or WhatsApp. Pay by
-              M-Pesa — the money is held until you confirm the job is done.
+              Book plumbers, electricians, carpenters &amp; more on the web or WhatsApp. {PAY.short}
             </p>
 
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 32 }}>
@@ -258,7 +258,7 @@ export default async function HomePage() {
             Ready to Get Your Repair Done?
           </h2>
           <p style={{ color: 'rgba(255,255,255,0.85)', maxWidth: 600, margin: '0 auto 32px', fontSize: 18 }}>
-            Tell us what needs fixing. You pay only into escrow, and the technician is paid when you confirm.
+            Tell us what needs fixing. {PAY.short}
           </p>
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
             <Link

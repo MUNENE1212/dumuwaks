@@ -1,15 +1,16 @@
 import type { Metadata } from 'next';
+import { PAY } from '@/lib/payments';
 import Link from 'next/link';
 import { SITE_NAME, SITE_URL, APP_URL } from '@/lib/constants';
 
 export const metadata: Metadata = {
   title: 'About Dumuwaks - Book Repair & Maintenance Technicians in Kenya',
   description:
-    'Learn about Dumuwaks, an Emen Tech product: book technicians for home and business repairs in Kenya, pay by M-Pesa, money held until the job is done.',
+    `Learn about DumuWaks, an Emen Tech product: book technicians for home and business repairs in Kenya. ${PAY.short}`,
   alternates: { canonical: `${SITE_URL}/about` },
   openGraph: {
     title: `About ${SITE_NAME}`,
-    description: 'Book technicians for repairs in Kenya. Pay by M-Pesa, held until the job is done.',
+    description: `Book technicians for repairs in Kenya. ${PAY.short}`,
     url: `${SITE_URL}/about`,
   },
 };
@@ -28,7 +29,7 @@ const values = [
   {
     icon: '❤️',
     title: 'Protection',
-    description: 'Your M-Pesa payment is held until you confirm the work. Report a problem and it stays frozen.',
+    description: PAY.short,
   },
   {
     icon: '🏆',
@@ -42,7 +43,7 @@ export default async function AboutPage() {
     '@context': 'https://schema.org',
     '@type': 'AboutPage',
     name: `About ${SITE_NAME}`,
-    description: 'Book technicians for repairs in Kenya. Pay by M-Pesa, held until the job is done.',
+    description: `Book technicians for repairs in Kenya. ${PAY.short}`,
     url: `${SITE_URL}/about`,
     mainEntity: {
       '@type': 'Organization',
@@ -71,7 +72,7 @@ export default async function AboutPage() {
           <h1 style={{ marginBottom: 16 }}>About Dumuwaks</h1>
           <p style={{ color: '#9BA4B0', maxWidth: 700, fontSize: 18, lineHeight: 1.7 }}>
             Book technicians for home and business repairs in Kenya, on the web or WhatsApp.
-            Pay by M-Pesa — the money is held until you confirm the job is done.
+            {PAY.short}
           </p>
         </div>
       </section>
@@ -140,13 +141,12 @@ export default async function AboutPage() {
             </p>
             <p style={{ marginBottom: 16 }}>
               So we built Dumuwaks: you describe the job, choose a technician by their ratings and
-              finished work, and pay by M-Pesa into escrow. The technician is paid only when you
-              confirm the work is done.
+              finished work, and pay by M-Pesa. {PAY.short}
             </p>
             <p style={{ marginBottom: 16 }}>
               We cover plumbing, electrical work, carpentry, masonry, painting, AC and fridge repair
               and welding. Every price is agreed before the job, and if something goes wrong the
-              payment stays frozen until the Dumuwaks team has spoken to you both.
+              DumuWaks team talks to you both before anyone is paid.
             </p>
             <p style={{ fontWeight: 600, color: '#E0E0E0' }}>
               We&apos;re not just fixing things — we&apos;re building trust, one repair at a time.

@@ -1,4 +1,5 @@
 import React from 'react';
+import { PAY } from '@/config/payments';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -75,7 +76,7 @@ const Register: React.FC = () => {
           <CardDescription className="text-center">
             {role === 'technician'
               ? 'Get booked for jobs near you and paid through M-Pesa when the work is done.'
-              : 'Book a fundi near you. Your money is held until the job is done.'}
+              : `Book a fundi near you. ${PAY.short}`}
           </CardDescription>
         </CardHeader>
         <CardContent>

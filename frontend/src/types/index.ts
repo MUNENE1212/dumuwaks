@@ -142,8 +142,8 @@ export interface Booking {
     status: string;
     amount: number;
   };
-  /** `intasend`: full price held in escrow (EscrowPanel). `legacy`: 20% booking fee. */
-  paymentProvider?: 'legacy' | 'intasend';
+  /** `manual_mpesa`: deposit and balance to our number (ManualPayPanel). `intasend`: full price held in escrow (EscrowPanel). `legacy`: 20% booking fee. */
+  paymentProvider?: 'legacy' | 'intasend' | 'manual_mpesa';
 }
 
 // Pagination Types

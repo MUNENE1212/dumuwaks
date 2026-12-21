@@ -230,6 +230,21 @@ exports.sendNewBookingToTechnician = (booking, technician, customer) =>
     { kind: 'new_job', user: technician._id }
   );
 
+/** One line about a deposit, balance, payout or refund. The amount is in `body`. */
+exports.sendPaymentStepEmail = (user, booking, title, body) =>
+  sendTemplate(
+    user.email,
+    templates.notice({
+      subject: `${title}: ${templates.plain(booking.bookingNumber)}`,
+      heading: title,
+      intro: `Hi ${templates.plain(user.firstName) || 'there'}. ${templates.plain(body)}`,
+      rows: [['Booking', booking.bookingNumber]],
+      cta: { href: templates.link(`/bookings/${booking._id}`), label: 'Open the booking' },
+      why: 'You got this email because of your booking on DumuWaks.',
+    }),
+    { kind: 'payment_receipt', user: user._id }
+  );
+
 exports.sendPaymentReceipt = (transaction, user) =>
   sendTemplate(
     user.email,

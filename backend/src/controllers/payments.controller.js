@@ -1,4 +1,5 @@
 const config = require('../config/payments');
+const manualConfig = require('../config/manualPayments');
 const engine = require('../services/payments/escrow.engine');
 const payouts = require('../services/payments/payout.service');
 const destinations = require('../services/payments/payoutDestination.service');
@@ -37,8 +38,12 @@ exports.publicConfig = (req, res) => {
   res.json({
     success: true,
     message: 'Payments config',
-    // escrow: the booking flow (always); ready: IntaSend keys are live, so the Pay button works
-    data: { escrow: true, ready: config.isConfigured(), minJobAmount: config.minJobAmount, currency: config.currency },
+    // provider: how new bookings are paid. escrow/ready: IntaSend keys are live, so the Pay button works
+    data: {
+      provider: config.isConfigured() ? 'intasend' : 'manual_mpesa',
+      open: config.isConfigured() || manualConfig.enabled,
+      depositPercent: manualConfig.depositPercent,
+      escrow: config.isConfigured(), ready: config.isConfigured(), minJobAmount: config.minJobAmount, currency: config.currency },
   });
 };
 

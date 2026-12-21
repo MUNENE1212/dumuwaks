@@ -81,8 +81,8 @@ export interface Booking {
   contactsHiddenReason?: string;
   createdAt: string;
   updatedAt: string;
-  /** `intasend`: full price held in escrow (EscrowPanel). `legacy`: 20% booking fee. */
-  paymentProvider?: 'legacy' | 'intasend';
+  /** `manual_mpesa`: deposit and balance to our number (ManualPayPanel). `intasend`: full price held in escrow (EscrowPanel). `legacy`: 20% booking fee. */
+  paymentProvider?: 'legacy' | 'intasend' | 'manual_mpesa';
 }
 
 export interface CreateBookingData {

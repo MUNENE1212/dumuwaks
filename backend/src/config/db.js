@@ -71,6 +71,10 @@ const createIndexes = async () => {
     await require('../models/EmailLog').createIndexes();
     await require('../models/AdminAudit').createIndexes();
     await require('../models/IdCheck').createIndexes();
+    // Unique indexes here are what stop one M-Pesa code paying twice
+    await require('../models/JobLock').createIndexes();
+    await require('../models/ManualPayment').createIndexes();
+    await require('../models/ManualLedgerEntry').createIndexes();
     await require('../models/MailAdminAudit').createIndexes();
 
     console.log('✅ Database indexes ensured successfully');

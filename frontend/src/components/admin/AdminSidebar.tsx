@@ -148,6 +148,12 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
           badge: pendingApprovals,
         },
         {
+          id: 'payments-desk',
+          label: 'Payments to confirm',
+          icon: Icons.Escrow,
+          path: '/payments-desk',
+        },
+        {
           id: 'finance',
           label: 'Finance',
           icon: Icons.Escrow,
