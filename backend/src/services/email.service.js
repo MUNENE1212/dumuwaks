@@ -180,6 +180,9 @@ exports.sendVerificationEmail = (user, token, by) =>
   sendTemplate(user.email, templates.verification(user, token), { kind: 'verification', user: user._id, by });
 exports.sendPasswordResetEmail = (user, token, by) =>
   sendTemplate(user.email, templates.passwordReset(user, token), { kind: 'password_reset', user: user._id, by });
+/** For staff accounts: kind is invite | handover | reset. */
+exports.sendStaffLinkEmail = (user, token, kind, by) =>
+  sendTemplate(user.email, templates.staffLink(user, token, kind), { kind: 'staff_link', user: user._id, by });
 exports.sendPasswordChangedEmail = (user) =>
   sendTemplate(user.email, templates.passwordChanged(user), { kind: 'password_changed', user: user._id });
 exports.sendWelcomeEmail = (user) => sendTemplate(user.email, templates.welcome(user), { kind: 'welcome', user: user._id });

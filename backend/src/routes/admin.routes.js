@@ -32,6 +32,27 @@ const router = express.Router();
 router.use(protect);
 router.use(authorize('admin'));
 
+/**
+ * Staff accounts and staff roles are changed only through /admin/staff, which
+ * asks for an authenticator code and records who did it. These general routes
+ * refuse both.
+ */
+const notStaff = async (req, res, next) => {
+  try {
+    const { isStaff, PUBLIC_ROLES } = require('../services/staff.service');
+    if (req.body?.role !== undefined && !PUBLIC_ROLES.includes(req.body.role)) {
+      return res.status(403).json({ success: false, code: 'USE_STAFF', message: 'Staff roles are given on the Staff page.' });
+    }
+    const target = await require('../models/User').findById(req.params.userId).select('role').lean();
+    if (target && isStaff(target)) {
+      return res.status(403).json({ success: false, code: 'USE_STAFF', message: 'This is a staff account. Change it on the Staff page.' });
+    }
+    return next();
+  } catch (error) {
+    return next(error);
+  }
+};
+
 // Mount admin stats routes under /stats
 router.use('/stats', adminStatsRoutes);
 
@@ -66,6 +87,7 @@ router.patch(
 router.patch(
   '/users/:userId',
   [param('userId').isMongoId().withMessage('Valid user ID is required'), validate],
+  notStaff,
   updateUser
 );
 
@@ -79,18 +101,21 @@ router.patch(
     body('reason').optional().trim(),
     validate
   ],
+  notStaff,
   updateUserStatus
 );
 
 router.delete(
   '/users/:userId',
   [param('userId').isMongoId().withMessage('Valid user ID is required'), validate],
+  notStaff,
   deleteUser
 );
 
 router.post(
   '/users/:userId/restore',
   [param('userId').isMongoId().withMessage('Valid user ID is required'), validate],
+  notStaff,
   restoreUser
 );
 

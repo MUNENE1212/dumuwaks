@@ -156,6 +156,30 @@ function passwordReset(user, token) {
   };
 }
 
+const STAFF_LINK = {
+  invite: ['Your DumuWaks staff account', 'You have been given a DumuWaks staff account. Choose a password to start.'],
+  handover: ['A DumuWaks staff account is now yours', 'This DumuWaks staff account has been handed over to you. Choose a new password to start. The previous person can no longer sign in.'],
+  reset: ['Choose a new DumuWaks password', 'An admin has reset the password on your DumuWaks staff account. Your old password no longer works. Choose a new one.'],
+};
+
+function staffLink(user, token, kind) {
+  const [heading, intro] = STAFF_LINK[kind];
+  const href = link('/reset-password', token);
+  const why = 'You got this email because a DumuWaks admin manages this staff account. If you do not work with DumuWaks, ignore it.';
+  const then = user.role === 'admin' ? 'After you sign in we ask you to set up two-step login. Have an authenticator app ready on your phone.' : null;
+  const late = 'The link works for 1 hour and only once. If it has expired, ask an admin for a new one.';
+  return {
+    subject: heading,
+    html: layout({
+      preheader: intro,
+      heading,
+      bodyHtml: p(`Hi ${esc(firstName(user))},`) + p(esc(intro)) + button(href, 'Choose a password') + p(late) + (then ? p(then) : '') + fallbackLink(href),
+      why,
+    }),
+    text: [`Hi ${firstName(user)},`, '', intro, href, '', late, ...(then ? ['', then] : []), textFooter(why)].join('\n'),
+  };
+}
+
 function passwordChanged(user) {
   const href = link('/forgot-password');
   const why = 'You got this email because the password on your DumuWaks account was changed.';
@@ -255,4 +279,4 @@ function notice({ subject, heading, intro, rows = [], cta, why }) {
   };
 }
 
-module.exports = { esc, plain, link, p, button, textFooter, layout, verification, passwordReset, passwordChanged, welcome, notice };
+module.exports = { esc, plain, link, p, button, textFooter, layout, verification, passwordReset, staffLink, passwordChanged, welcome, notice };

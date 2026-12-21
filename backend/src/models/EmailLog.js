@@ -16,6 +16,7 @@ const KINDS = [
   'new_job',
   'payment_receipt',
   'desk_reply',
+  'staff_link',
   'campaign_service',
   'campaign_marketing',
   'test',

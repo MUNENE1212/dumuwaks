@@ -249,6 +249,15 @@ exports.emitToStaff = (event, data) => {
 };
 
 /**
+ * Drop every open connection of one user, on any device. The handshake then
+ * refuses them if their account or session is no longer valid.
+ */
+exports.disconnectUser = (userId) => {
+  if (!io) return;
+  io.in(String(userId)).disconnectSockets(true);
+};
+
+/**
  * Broadcast to all connected users
  */
 exports.broadcast = (event, data) => {

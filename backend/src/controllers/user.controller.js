@@ -1,4 +1,5 @@
 const User = require('../models/User');
+const { isStaff, PUBLIC_ROLES } = require('../services/staff.service');
 const Booking = require('../models/Booking');
 const Review = require('../models/Review');
 const Post = require('../models/Post');
@@ -229,6 +230,9 @@ exports.updateUser = async (req, res) => {
         message: 'User not found'
       });
     }
+    if (isStaff(user) && String(user._id) !== String(req.user._id)) {
+      return res.status(403).json({ success: false, code: 'USE_STAFF', message: 'This is a staff account. Change it on the Staff page.' });
+    }
 
     // Simple fields
     const simpleFields = [
@@ -275,8 +279,12 @@ exports.updateUser = async (req, res) => {
       user.markModified('availability');
     }
 
-    // Admin-only fields
-    if (req.user.role === 'admin') {
+    // Admins may move the public between public roles. Staff roles and staff
+    // accounts change only through /admin/staff (2FA code and audit row).
+    if (req.user.role === 'admin' && !isStaff(user)) {
+      if (req.body.role && !PUBLIC_ROLES.includes(req.body.role)) {
+        return res.status(403).json({ success: false, code: 'USE_STAFF', message: 'Staff roles are given on the Staff page.' });
+      }
       if (req.body.role) user.role = req.body.role;
       if (req.body.status) user.status = req.body.status;
     }
@@ -323,6 +331,11 @@ exports.deleteUser = async (req, res) => {
         success: false,
         message: 'User not found'
       });
+    }
+
+    // Includes your own: otherwise the last admin could close the platform's only way in.
+    if (isStaff(user)) {
+      return res.status(403).json({ success: false, code: 'USE_STAFF', message: 'Staff accounts are closed on the Staff page, by another admin.' });
     }
 
     // Soft delete
