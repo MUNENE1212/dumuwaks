@@ -51,7 +51,7 @@ exports.change = async (req, res) => {
     if (e.name === 'ValidationError') {
       return res.status(400).json({ success: false, code: 'INVALID', message: Object.values(e.errors)[0]?.message || 'Check the details.' });
     }
-    console.error(`[staff] ${action}: ${e.name}`);
+    console.error(`[staff] change failed: ${e.name}`); // the audit row says which
     await staff.audit({ ...entry, result: 'failed' }).catch(() => null);
     return res.status(500).json({ success: false, message: 'That did not work. Check the account before trying again.' });
   }
