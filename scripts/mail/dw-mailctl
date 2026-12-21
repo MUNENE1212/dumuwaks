@@ -64,14 +64,15 @@ BIN = {
 OWNERS = {"passwd": ("dovecot", "dovecot", 0o640), "maildir": ("vmail", "vmail", 0o2770)}
 KEEP_BACKUPS = 30
 
-LOCAL_RE = re.compile(r"^[a-z0-9](?:[a-z0-9_-]|\.(?!\.)){0,62}[a-z0-9]$|^[a-z0-9]$")
-ACTOR_RE = re.compile(r"^[A-Za-z0-9_.:@-]{1,80}$")
+LOCAL_RE = re.compile(r"[a-z0-9](?:[a-z0-9_-]|\.(?!\.)){0,62}[a-z0-9]|[a-z0-9]")  # always with fullmatch: "$" would allow a trailing newline
+ACTOR_RE = re.compile(r"[A-Za-z0-9_.:@-]{1,80}")
 
-# The platform logs in as these with credentials in its env: changing their
-# password or disabling them from the web would break mail. Do it on the box.
-APP_ACCOUNTS = {"noreply", "support"}
+# The platform logs in as this one with credentials in its env: changing its
+# password or disabling it from the web would break mail. Do it on the box.
+APP_ACCOUNTS = {"noreply"}
 # admin@ receives postmaster@, abuse@ and dmarc@ (RFC 2142); keep it on.
-NEVER_DISABLE = APP_ACCOUNTS | {"admin"}
+# support@ is on the site and in every email.
+NEVER_DISABLE = APP_ACCOUNTS | {"admin", "support"}
 # RFC 2142 addresses must always exist.
 PROTECTED_ALIASES = {"postmaster", "abuse"}
 MIN_PASSWORD = 16
@@ -92,7 +93,7 @@ def addr(local):
 
 
 def check_local(local):
-    if not isinstance(local, str) or not LOCAL_RE.match(local):
+    if not isinstance(local, str) or not LOCAL_RE.fullmatch(local):
         raise Refused("BAD_NAME", "Use 1-64 lower-case letters, digits, '.', '_' or '-', starting and ending with a letter or digit.")
     return local
 
@@ -472,7 +473,7 @@ def main(argv):
     if len(rest) != nargs:
         print(json.dumps({"ok": False, "code": "USAGE", "message": f"{verb} takes {nargs} argument(s)"}))
         return 2
-    if changes and (not actor or not ACTOR_RE.match(actor)):
+    if changes and (not actor or not ACTOR_RE.fullmatch(actor)):
         print(json.dumps({"ok": False, "code": "NO_ACTOR", "message": "--actor <id> is required for changes"}))
         return 2
     target = rest[0] if rest else None

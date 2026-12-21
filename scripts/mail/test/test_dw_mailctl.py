@@ -152,7 +152,7 @@ class MailctlTest(unittest.TestCase):
         self.assertEqual([m["address"] for m in res["mailboxes"]], ["admin@dumuwaks.co.ke", "noreply@dumuwaks.co.ke", "support@dumuwaks.co.ke"])
         self.assertTrue(all(m["canLogin"] and m["canSend"] for m in res["mailboxes"]))
         rights = {m["address"].split("@")[0]: (m["canResetPassword"], m["canDisable"]) for m in res["mailboxes"]}
-        self.assertEqual(rights, {"admin": (True, False), "noreply": (False, False), "support": (False, False)})
+        self.assertEqual(rights, {"admin": (True, False), "noreply": (False, False), "support": (True, False)})
         aliases = {a["address"]: a for a in res["aliases"]}
         self.assertEqual(aliases["hello@dumuwaks.co.ke"]["targets"], ["support@dumuwaks.co.ke"])
         self.assertTrue(aliases["postmaster@dumuwaks.co.ke"]["protected"])
@@ -187,18 +187,29 @@ class MailctlTest(unittest.TestCase):
         self.assertEqual(self.ctl("add-mailbox", "x", stdin="Long-enough-pass-0123\n")[1]["code"], "NO_ACTOR")
         self.assertEqual(self.ctl("add-mailbox", "x", "--actor", "bad actor;rm", stdin="Long-enough-pass-0123\n")[1]["code"], "NO_ACTOR")
 
+    def test_a_trailing_newline_is_not_a_name(self):
+        """re's `$` also matches before a final newline; "x\\n" would write two map lines."""
+        before = {n: self.read(n) for n in ("mailboxes", "aliases", "sender_login", "passwd")}
+        self.assertEqual(self.ctl("add-mailbox", "x\n", "--actor", "u1", stdin="Long-enough-pass-0123\n")[1]["code"], "BAD_NAME")
+        self.assertEqual(self.ctl("add-alias", "x\n", "admin", "--actor", "u1")[1]["code"], "BAD_NAME")
+        self.assertEqual(self.ctl("add-alias", "x", "admin", "--actor", "u1\n")[1]["code"], "NO_ACTOR")
+        for n, lines in before.items():
+            self.assertEqual(self.read(n), lines, n)
+
     # ------------------------------------------------------------ passwords
     def test_set_password_switches_logins(self):
-        code, _ = self.ctl("set-password", "admin", "--actor", "u1", stdin="Brand-new-admin-pass-99\n")
-        self.assertEqual(code, 0)
-        self.assertTrue(can_login("admin@dumuwaks.co.ke", "Brand-new-admin-pass-99"))
-        self.assertFalse(can_login("admin@dumuwaks.co.ke", self.pw["admin"]))
+        # Both are people's mailboxes: a handover means a new password.
+        for local in ("admin", "support"):
+            code, _ = self.ctl("set-password", local, "--actor", "u1", stdin=f"Brand-new-{local}-pass-99\n")
+            self.assertEqual(code, 0)
+            time.sleep(1.1)  # dovecot sees passwd changes by whole-second mtime
+            self.assertTrue(can_login(f"{local}@dumuwaks.co.ke", f"Brand-new-{local}-pass-99"))
+            self.assertFalse(can_login(f"{local}@dumuwaks.co.ke", self.pw[local]))
 
     def test_app_accounts_are_refused(self):
-        for local in ("noreply", "support"):
-            code, res = self.ctl("set-password", local, "--actor", "u1", stdin="Brand-new-pass-0123456\n")
-            self.assertEqual((code, res["code"]), (2, "APP_ACCOUNT"))
-            self.assertTrue(can_login(f"{local}@dumuwaks.co.ke", self.pw[local]))
+        code, res = self.ctl("set-password", "noreply", "--actor", "u1", stdin="Brand-new-pass-0123456\n")
+        self.assertEqual((code, res["code"]), (2, "APP_ACCOUNT"))
+        self.assertTrue(can_login("noreply@dumuwaks.co.ke", self.pw["noreply"]))
         self.assertEqual(self.ctl("set-password", "nobody", "--actor", "u1", stdin="Brand-new-pass-0123456\n")[1]["code"], "NO_MAILBOX")
 
     def test_password_with_colon_or_newline_is_refused(self):

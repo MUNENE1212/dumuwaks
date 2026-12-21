@@ -19,7 +19,8 @@ const STATE: MailboxState = {
   domain: 'dumuwaks.co.ke',
   mailboxes: [
     { address: 'admin@dumuwaks.co.ke', disabled: false, canLogin: true, canSend: true, appAccount: false, canResetPassword: true, canDisable: false },
-    { address: 'support@dumuwaks.co.ke', disabled: false, canLogin: true, canSend: true, appAccount: true, canResetPassword: false, canDisable: false },
+    { address: 'noreply@dumuwaks.co.ke', disabled: false, canLogin: true, canSend: true, appAccount: true, canResetPassword: false, canDisable: false },
+    { address: 'support@dumuwaks.co.ke', disabled: false, canLogin: true, canSend: true, appAccount: false, canResetPassword: true, canDisable: false },
     { address: 'wanjiku@dumuwaks.co.ke', disabled: false, canLogin: true, canSend: true, appAccount: false, canResetPassword: true, canDisable: true },
     { address: 'old@dumuwaks.co.ke', disabled: true, canLogin: false, canSend: false, appAccount: false, canResetPassword: true, canDisable: true },
   ],
@@ -48,8 +49,10 @@ describe('Mailboxes', () => {
     render(<Mailboxes />);
     await screen.findAllByText('admin@dumuwaks.co.ke');
     // the platform's own login: no password reset, no disable
-    expect(within(row('support@dumuwaks.co.ke')).queryByRole('button')).toBeNull();
-    expect(within(row('support@dumuwaks.co.ke')).getByText('Used by the platform')).toBeInTheDocument();
+    expect(within(row('noreply@dumuwaks.co.ke')).queryByRole('button')).toBeNull();
+    expect(within(row('noreply@dumuwaks.co.ke')).getByText('Used by the platform')).toBeInTheDocument();
+    // support@ is a person's mailbox: a handover needs a new password
+    expect(within(row('support@dumuwaks.co.ke')).getByRole('button', { name: /new password/i })).toBeInTheDocument();
     // admin@ receives postmaster/abuse: reset yes, disable no
     expect(within(row('admin@dumuwaks.co.ke')).getByRole('button', { name: /new password/i })).toBeInTheDocument();
     expect(within(row('admin@dumuwaks.co.ke')).queryByRole('button', { name: /disable/i })).toBeNull();

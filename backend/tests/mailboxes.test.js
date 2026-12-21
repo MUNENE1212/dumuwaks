@@ -24,7 +24,7 @@ const LIST = {
   domain: 'dumuwaks.co.ke',
   mailboxes: [
     { address: 'admin@dumuwaks.co.ke', disabled: false, canLogin: true, canSend: true, appAccount: false, canResetPassword: true, canDisable: false },
-    { address: 'support@dumuwaks.co.ke', disabled: false, canLogin: true, canSend: true, appAccount: true, canResetPassword: false, canDisable: false },
+    { address: 'support@dumuwaks.co.ke', disabled: false, canLogin: true, canSend: true, appAccount: false, canResetPassword: true, canDisable: false },
   ],
   aliases: [{ address: 'hello@dumuwaks.co.ke', targets: ['support@dumuwaks.co.ke'], keepsCopy: false, protected: false }],
 };
@@ -167,8 +167,8 @@ describe('adding a mailbox and resetting a password', () => {
 
   it('passes the helper’s refusal through with its reason, and audits it', async () => {
     const { admin, code } = await adminWith2fa();
-    reply = () => ({ code: 2, stdout: JSON.stringify({ ok: false, code: 'APP_ACCOUNT', message: 'The platform logs in as support@dumuwaks.co.ke.' }) });
-    const res = await request(app).post('/api/v1/mail/mailboxes/password').set(as(admin)).send({ local: 'support', totp: code() });
+    reply = () => ({ code: 2, stdout: JSON.stringify({ ok: false, code: 'APP_ACCOUNT', message: 'The platform logs in as noreply@dumuwaks.co.ke.' }) });
+    const res = await request(app).post('/api/v1/mail/mailboxes/password').set(as(admin)).send({ local: 'noreply', totp: code() });
     expect(res.status).toBe(409);
     expect(res.body).toMatchObject({ code: 'APP_ACCOUNT', message: expect.stringContaining('platform logs in') });
     expect(res.body.data).toBeUndefined();

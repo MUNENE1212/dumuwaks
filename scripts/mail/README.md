@@ -15,7 +15,7 @@ one sudoers rule lets it run that helper and nothing else.
 |---|---|
 | `list`, `queue` | Read only. |
 | `add-mailbox <name>` | Maildir, `virtual_mailboxes`, `sender_login`, Dovecot passwd line. Password on stdin. |
-| `set-password <name>` | New hash in the passwd line. Refused for `noreply` and `support`: the platform logs in as those, so change them on the box together with the env. |
+| `set-password <name>` | New hash in the passwd line. Refused for `noreply`: the platform logs in as it, so change it on the box together with the env. |
 | `disable` / `enable <name>` | `nologin` in Dovecot (IMAP and SMTP login refused, "Mailbox_disabled") and out of `sender_login`. Mail is still delivered and kept. Refused for `noreply`, `support`, `admin`. |
 | `add-alias <name> <targets>` | Forward to 1–10 of **our own** mailboxes. Never an outside address. |
 | `remove-alias <name>` | Refused for `postmaster` and `abuse` (RFC 2142). |
