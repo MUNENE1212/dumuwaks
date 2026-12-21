@@ -71,6 +71,7 @@ export const updateNotificationPreferences = async (preferences: {
   pushNotifications?: boolean;
   smsNotifications?: boolean;
   whatsappNotifications?: boolean;
+  emailMarketing?: boolean;
 }) => {
   const response = await axios.put('/notifications/preferences', preferences);
   return response.data;

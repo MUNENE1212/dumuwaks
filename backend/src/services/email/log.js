@@ -14,6 +14,7 @@ async function recordEmail(entry) {
       kind,
       to: String(entry.to || '').slice(0, 320),
       user: entry.user || undefined,
+      campaign: entry.campaign || undefined,
       subject: entry.subject ? String(entry.subject).slice(0, 300) : undefined,
       status: entry.status,
       failure: entry.failure,

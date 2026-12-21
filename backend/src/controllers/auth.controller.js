@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const speakeasy = require('speakeasy');
 const QRCode = require('qrcode');
 const { sendVerificationEmail } = require('../services/email.service');
+const { consentForNewUser } = require('../services/email/consent');
 const redis = require('../config/redis');
 const { encrypt, decrypt, isEncrypted } = require('../utils/encryption');
 
@@ -57,7 +58,8 @@ exports.register = async (req, res) => {
       phoneNumber,
       password,
       role,
-      location
+      location,
+      marketingOptIn
     } = req.body;
 
     // Check if user already exists
@@ -84,7 +86,8 @@ exports.register = async (req, res) => {
         type: 'Point',
         coordinates: location.coordinates,
         address: location.address
-      } : undefined
+      } : undefined,
+      ...consentForNewUser(marketingOptIn, 'register')
     });
 
     // Generate verification token using model helper

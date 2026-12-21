@@ -58,6 +58,7 @@ router.post(
       // scripts/provision-staff.js.
       .isIn(['customer', 'technician', 'corporate'])
       .withMessage('Invalid role'),
+    body('marketingOptIn').optional().isBoolean({ strict: true }).withMessage('marketingOptIn must be true or false'),
     validate
   ],
   register

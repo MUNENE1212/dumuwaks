@@ -59,3 +59,10 @@ describe('Register — an account that already exists', () => {
     expect(screen.queryByTestId('already-registered-help')).toBeNull();
   });
 });
+
+describe('Register — news by email', () => {
+  it('starts unticked: consent is never assumed', () => {
+    renderRegister(authState());
+    expect(screen.getByRole('checkbox', { name: /email me news and offers/i })).not.toBeChecked();
+  });
+});

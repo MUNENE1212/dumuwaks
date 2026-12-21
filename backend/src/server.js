@@ -205,6 +205,7 @@ app.use('/api/v1/payment-plans', require('./routes/paymentPlan.routes'));
 app.use('/api/v1/whatsapp', require('./routes/whatsapp.routes'));
 app.use('/api/v1/payments', require('./routes/payments.routes'));
 app.use('/api/v1/mail', require('./routes/mail.routes'));
+app.use('/api/v1/email', require('./routes/emailPreferences.routes'));
 
 // 404 Handler
 app.use((req, res) => {
