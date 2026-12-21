@@ -69,6 +69,7 @@ const createIndexes = async () => {
     // createIndexes() only adds what is missing. (GAPS C6: the models above
     // still rely on indexes made by hand or by `npm run indexes`.)
     await require('../models/EmailLog').createIndexes();
+    await require('../models/MailAdminAudit').createIndexes();
 
     console.log('✅ Database indexes ensured successfully');
   } catch (error) {
