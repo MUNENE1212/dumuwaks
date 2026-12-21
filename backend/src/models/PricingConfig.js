@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { categoryField } = require('../services/category.service');
 
 const Schema = mongoose.Schema;
 
@@ -30,11 +31,7 @@ const BookingFeeTierSchema = new Schema({
 
 // Service Price Schema - Base prices for different services
 const ServicePriceSchema = new Schema({
-  serviceCategory: {
-    type: String,
-    enum: ['plumbing', 'electrical', 'carpentry', 'masonry', 'painting', 'hvac', 'welding', 'other'],
-    required: true
-  },
+  serviceCategory: categoryField({ required: true }),
   serviceType: {
     type: String,
     required: true // e.g., "Pipe Repair", "Electrical Wiring", etc.
@@ -450,6 +447,17 @@ PricingConfigSchema.methods.getServicePrice = function(serviceCategory, serviceT
   );
 };
 
+/**
+ * The price to start from: this job, else the category's general price, else
+ * the general price for "other". So every category can be booked, priced or
+ * not; an admin sets a better one in Settings.
+ */
+PricingConfigSchema.methods.startingPrice = function(serviceCategory, serviceType) {
+  return this.getServicePrice(serviceCategory, serviceType) ||
+    this.getServicePrice(serviceCategory, 'general') ||
+    this.getServicePrice('other', 'general');
+};
+
 // Get distance tier for a given distance
 PricingConfigSchema.methods.getDistanceTier = function(distance) {
   if (!this.distancePricing.enabled) return null;
@@ -701,7 +709,8 @@ PricingConfigSchema.statics.getOrCreateDefault = async function() {
       { serviceCategory: 'masonry', serviceType: 'general', basePrice: 2000, priceUnit: 'per_hour', estimatedDuration: 4 },
       { serviceCategory: 'painting', serviceType: 'general', basePrice: 800, priceUnit: 'per_sqm', estimatedDuration: 4 },
       { serviceCategory: 'hvac', serviceType: 'general', basePrice: 2500, priceUnit: 'fixed', estimatedDuration: 2 },
-      { serviceCategory: 'welding', serviceType: 'general', basePrice: 1800, priceUnit: 'fixed', estimatedDuration: 3 }
+      { serviceCategory: 'welding', serviceType: 'general', basePrice: 1800, priceUnit: 'fixed', estimatedDuration: 3 },
+      { serviceCategory: 'other', serviceType: 'general', basePrice: 1500, priceUnit: 'per_hour', estimatedDuration: 1 }
     ],
     distancePricing: {
       enabled: true,

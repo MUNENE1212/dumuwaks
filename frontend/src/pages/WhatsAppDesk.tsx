@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { categoryLabel, useCategories } from '@/hooks/useCategories';
 import { Link } from 'react-router-dom';
 import { clsx } from 'clsx';
 import toast from 'react-hot-toast';
@@ -21,17 +22,6 @@ const TABS: { key: WhatsAppRequestStatus; label: string }[] = [
 ];
 
 const KIND_LABEL = { booking: 'Booking', join: 'Technician', human: 'Wants a person' } as const;
-
-const CATEGORY_LABEL: Record<string, string> = {
-  plumbing: 'Plumbing',
-  electrical: 'Electrical',
-  carpentry: 'Carpentry',
-  masonry: 'Masonry',
-  painting: 'Painting',
-  hvac: 'AC & fridges',
-  welding: 'Welding',
-  other: 'Other',
-};
 
 const URGENCY: Record<string, { label: string; cls: string }> = {
   emergency: { label: 'Urgent', cls: 'bg-fault/10 text-fault-ink' },
@@ -61,6 +51,7 @@ const timeAgo = (iso: string) => {
 };
 
 const WhatsAppDesk: React.FC = () => {
+  useCategories(); // the labels below come from the live list
   const { user } = useAppSelector((s) => s.auth);
   const isAdmin = user?.role === 'admin';
 
@@ -269,7 +260,7 @@ const WhatsAppDesk: React.FC = () => {
                   <span className="font-mono text-caption text-ink-faint">{timeAgo(r.createdAt)}</span>
                   <span className="col-span-2 truncate text-body-sm text-ink-muted">
                     {r.name || 'Unknown'} · {formatPhone(r.phone)}
-                    {r.serviceCategory ? ` · ${CATEGORY_LABEL[r.serviceCategory]}` : ''}
+                    {r.serviceCategory ? ` · ${categoryLabel(r.serviceCategory)}` : ''}
                     {r.location?.text ? ` · ${r.location.text}` : ''}
                   </span>
                 </button>
@@ -306,7 +297,7 @@ const WhatsAppDesk: React.FC = () => {
                 <div className="border-r border-line p-4">
                   <dt className="eyebrow">Job</dt>
                   <dd className="mt-1 text-ink">
-                    {selected.serviceCategory ? CATEGORY_LABEL[selected.serviceCategory] : KIND_LABEL[selected.kind]}
+                    {selected.serviceCategory ? categoryLabel(selected.serviceCategory) : KIND_LABEL[selected.kind]}
                   </dd>
                 </div>
                 <div className="p-4">

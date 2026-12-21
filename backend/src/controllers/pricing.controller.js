@@ -1,4 +1,5 @@
 const PricingConfig = require('../models/PricingConfig');
+const categories = require('../services/category.service');
 const pricingService = require('../services/pricing.service');
 const User = require('../models/User');
 
@@ -197,8 +198,7 @@ exports.getServiceCatalog = async (req, res) => {
   try {
     const { category } = req.params;
 
-    const validCategories = ['plumbing', 'electrical', 'carpentry', 'masonry', 'painting', 'hvac', 'welding', 'other'];
-    if (!validCategories.includes(category)) {
+    if (!(await categories.isKnown(category))) {
       return res.status(400).json({
         success: false,
         message: 'Invalid service category'
@@ -463,8 +463,7 @@ exports.getServiceTypes = async (req, res) => {
   try {
     const { category } = req.params;
 
-    const validCategories = ['plumbing', 'electrical', 'carpentry', 'masonry', 'painting', 'hvac', 'welding', 'other'];
-    if (!validCategories.includes(category)) {
+    if (!(await categories.isKnown(category))) {
       return res.status(400).json({
         success: false,
         message: 'Invalid service category'
@@ -479,9 +478,10 @@ exports.getServiceTypes = async (req, res) => {
       });
     }
 
-    // Get all active services for the category
-    const serviceTypes = config.servicePrices
-      .filter(sp => sp.serviceCategory === category && sp.isActive)
+    // Services priced for the category; if none, its starting price as "general"
+    const own = config.servicePrices.filter(sp => sp.serviceCategory === category && sp.isActive);
+    const start = config.startingPrice(category, 'general');
+    const serviceTypes = (own.length || !start ? own : [{ ...start.toObject(), description: 'Describe the job; you agree the final price with the technician' }])
       .map(sp => ({
         serviceType: sp.serviceType,
         description: sp.description,
@@ -572,7 +572,7 @@ exports.validateServiceType = async (req, res) => {
       .slice(0, 5); // Top 5 suggestions
 
     // Get the general fallback option
-    const generalFallback = config.getServicePrice(serviceCategory, 'general');
+    const generalFallback = config.startingPrice(serviceCategory, 'general');
 
     res.status(200).json({
       success: true,

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useCategories } from '@/hooks/useCategories';
 import { Search, MapPin, DollarSign, Zap, Calendar, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { FindTechniciansParams } from '@/store/slices/matchingSlice';
@@ -17,25 +18,6 @@ interface SearchFiltersProps {
   isSearching?: boolean;
 }
 
-const serviceCategories = [
-  { value: 'plumbing', label: 'Plumbing' },
-  { value: 'electrical', label: 'Electrical' },
-  { value: 'carpentry', label: 'Carpentry' },
-  { value: 'painting', label: 'Painting' },
-  { value: 'cleaning', label: 'Cleaning' },
-  { value: 'appliance_repair', label: 'Appliance Repair' },
-  { value: 'hvac', label: 'HVAC' },
-  { value: 'locksmith', label: 'Locksmith' },
-  { value: 'landscaping', label: 'Landscaping' },
-  { value: 'roofing', label: 'Roofing' },
-  { value: 'flooring', label: 'Flooring' },
-  { value: 'masonry', label: 'Masonry' },
-  { value: 'welding', label: 'Welding' },
-  { value: 'pest_control', label: 'Pest Control' },
-  { value: 'general_handyman', label: 'General Handyman' },
-  { value: 'other', label: 'Other' },
-];
-
 const urgencyLevels = [
   { value: 'low', label: 'Low - Within a week', color: 'bg-blue-100 text-blue-800' },
   { value: 'medium', label: 'Medium - Within 2-3 days', color: 'bg-yellow-100 text-yellow-800' },
@@ -44,6 +26,7 @@ const urgencyLevels = [
 ];
 
 const SearchFilters: React.FC<SearchFiltersProps> = ({ onSearch, isSearching = false }) => {
+  const { options: categories } = useCategories();
   const [coordinates, setCoordinates] = useState<[number, number]>([36.8219, -1.2921]); // Default: Nairobi
   const [useCurrentLocation, setUseCurrentLocation] = useState(false);
   const [locationError, setLocationError] = useState('');
@@ -165,7 +148,7 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({ onSearch, isSearching = f
             className="w-full rounded-lg border border-line-strong px-3 sm:px-4 py-2.5 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-opacity-20 text-ink bg-surface-300 text-sm"
           >
             <option value="">Select a service...</option>
-            {serviceCategories.map((category) => (
+            {categories.map((category) => (
               <option key={category.value} value={category.value}>
                 {category.label}
               </option>

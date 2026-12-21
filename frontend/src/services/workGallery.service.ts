@@ -1,3 +1,4 @@
+import { categoryLabel } from '@/hooks/useCategories';
 import axios from '@/lib/axios';
 import type {
   WorkGalleryImage,
@@ -216,35 +217,7 @@ export const compressImage = async (
  * @param category - The service category
  * @returns Human-readable category name
  */
-export const getCategoryDisplayName = (category: string): string => {
-  const names: Record<string, string> = {
-    plumbing: 'Plumbing',
-    electrical: 'Electrical',
-    carpentry: 'Carpentry',
-    masonry: 'Masonry',
-    painting: 'Painting',
-    hvac: 'HVAC',
-    welding: 'Welding',
-    other: 'Other',
-  };
-  return names[category] || category;
-};
+export const getCategoryDisplayName = (category: string): string => categoryLabel(category);
 
-/**
- * Get category color class
- * @param category - The service category
- * @returns Tailwind color classes
- */
-export const getCategoryColorClass = (category: string): string => {
-  const colors: Record<string, string> = {
-    plumbing: 'bg-blue-100 text-blue-800 border-blue-200',
-    electrical: 'bg-yellow-100 text-yellow-800 border-yellow-200',
-    carpentry: 'bg-amber-100 text-amber-800 border-amber-200',
-    masonry: 'bg-surface-300 text-ink border-line',
-    painting: 'bg-purple-100 text-purple-800 border-purple-200',
-    hvac: 'bg-cyan-100 text-cyan-800 border-cyan-200',
-    welding: 'bg-orange-100 text-orange-800 border-orange-200',
-    other: 'bg-surface-300 text-ink border-line',
-  };
-  return colors[category] || colors.other;
-};
+/** One quiet badge for every category: the label says which it is. */
+export const getCategoryColorClass = (_category: string): string => 'bg-surface-300 text-ink border-line';

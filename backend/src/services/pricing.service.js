@@ -82,17 +82,10 @@ async function calculatePrice(params) {
       details: {}
     };
 
-    // 1. Get base service price (with fallback to 'general' if specific type not found)
-    let servicePrice = pricingConfig.getServicePrice(serviceCategory, serviceType);
-
-    // Fallback to 'general' service type if specific type not found
+    // 1. Base price for the job, or the nearest general price
+    const servicePrice = pricingConfig.startingPrice(serviceCategory, serviceType);
     if (!servicePrice) {
-      servicePrice = pricingConfig.getServicePrice(serviceCategory, 'general');
-
-      // If still not found, throw error (category might be invalid)
-      if (!servicePrice) {
-        throw new Error(`No pricing found for category '${serviceCategory}'. Please check the category name.`);
-      }
+      throw new Error(`No pricing found for category '${serviceCategory}', and no general price is set.`);
     }
 
     breakdown.basePrice = servicePrice.basePrice * quantity;

@@ -269,7 +269,15 @@ exports.updateUser = async (req, res) => {
 
     // Handle skills update (array of objects)
     if (req.body.skills !== undefined) {
-      user.skills = req.body.skills;
+      if (!Array.isArray(req.body.skills) || req.body.skills.length > 30) {
+        return res.status(400).json({ success: false, message: 'List up to 30 kinds of work' });
+      }
+      // Only DumuWaks marks a skill checked: keep what we recorded, never what was sent
+      const before = user.skills || [];
+      user.skills = req.body.skills.map(({ name, category, yearsOfExperience } = {}) => {
+        const had = before.find((s) => s.category === category && s.name === name);
+        return { name, category, yearsOfExperience, verified: Boolean(had?.verified), verificationDocuments: had?.verificationDocuments };
+      });
       user.markModified('skills');
     }
 

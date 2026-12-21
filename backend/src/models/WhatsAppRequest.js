@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { categoryField } = require('../services/category.service');
 
 /**
  * Something a customer or technician asked for on WhatsApp that a person on
@@ -17,10 +18,7 @@ const WhatsAppRequestSchema = new mongoose.Schema(
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
 
     // booking requests
-    serviceCategory: {
-      type: String,
-      enum: ['plumbing', 'electrical', 'carpentry', 'masonry', 'painting', 'hvac', 'welding', 'other'],
-    },
+    serviceCategory: categoryField(),
     description: { type: String, maxlength: 1000 },
     hasPhoto: { type: Boolean, default: false },
     location: {

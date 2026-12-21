@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useCategories } from '@/hooks/useCategories';
 import { X, User, Search, Calendar, MessageCircle, Check, AlertCircle, Phone, Mail, MapPin } from 'lucide-react';
 import axios from '@/lib/axios';
 import toast from 'react-hot-toast';
@@ -84,6 +85,8 @@ const WhatsAppOnboarding: React.FC<WhatsAppOnboardingProps> = ({ isOpen, onClose
   });
 
   const [createdBooking, setCreatedBooking] = useState<any>(null);
+
+  const { options: categories } = useCategories();
 
   const handleCreateCustomer = async () => {
     try {
@@ -511,12 +514,9 @@ const WhatsAppOnboarding: React.FC<WhatsAppOnboardingProps> = ({ isOpen, onClose
                     className="w-full px-4 py-2 border border-line-strong rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500 bg-surface-200 text-ink"
                   >
                     <option value="">Select service type</option>
-                    <option value="plumbing">Plumbing</option>
-                    <option value="electrical">Electrical</option>
-                    <option value="carpentry">Carpentry</option>
-                    <option value="painting">Painting</option>
-                    <option value="hvac">HVAC</option>
-                    <option value="other">Other</option>
+                    {categories.map((c) => (
+                      <option key={c.value} value={c.value}>{c.label}</option>
+                    ))}
                   </select>
                 </div>
 

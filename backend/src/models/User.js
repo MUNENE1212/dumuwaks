@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { categoryField } = require('../services/category.service');
 const bcrypt = require('bcryptjs');
 
 const Schema = mongoose.Schema;
@@ -29,11 +30,7 @@ const SkillSchema = new Schema({
     type: String,
     required: true
   },
-  category: {
-    type: String,
-    enum: ['plumbing', 'electrical', 'carpentry', 'masonry', 'painting', 'hvac', 'welding', 'other'],
-    required: true
-  },
+  category: categoryField({ required: true }),
   yearsOfExperience: Number,
   verified: {
     type: Boolean,
@@ -115,11 +112,7 @@ const WorkGalleryImageSchema = new Schema({
     maxlength: 500,
     trim: true
   },
-  category: {
-    type: String,
-    enum: ['plumbing', 'electrical', 'carpentry', 'masonry', 'painting', 'hvac', 'welding', 'other'],
-    required: true
-  },
+  category: categoryField({ required: true }),
   date: {
     type: Date,
     default: Date.now

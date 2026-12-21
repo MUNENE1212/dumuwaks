@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { categoryField } = require('../services/category.service');
 
 const Schema = mongoose.Schema;
 
@@ -120,11 +121,7 @@ const BookingSchema = new Schema({
   },
 
   // Service Details
-  serviceCategory: {
-    type: String,
-    enum: ['plumbing', 'electrical', 'carpentry', 'masonry', 'painting', 'hvac', 'welding', 'other'],
-    required: true
-  },
+  serviceCategory: categoryField({ required: true }),
   serviceType: {
     type: String,
     required: true // e.g., "Pipe Repair", "Electrical Wiring", etc.
