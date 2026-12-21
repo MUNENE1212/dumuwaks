@@ -556,6 +556,15 @@ const UserSchema = new Schema({
     }
   },
 
+  // When and where marketing email was agreed to or refused. Written only by
+  // services/email/consent.js, together with notificationPreferences.email.marketing.
+  emailMarketingConsent: {
+    givenAt: Date,
+    givenVia: { type: String, enum: ['register', 'settings', 'email_link', 'one_click'] },
+    withdrawnAt: Date,
+    withdrawnVia: { type: String, enum: ['register', 'settings', 'email_link', 'one_click'] }
+  },
+
   // Where technician payouts go (IntaSend: M-Pesa B2C or PesaLink bank transfer).
   // Changing it needs a code sent to the new destination's phone, and payouts
   // to a destination changed in the last 24 h are held for review.

@@ -115,6 +115,7 @@ Unmounted route files: `diagnostic.routes`, `dumubot.routes`, `portfolio.routes`
 | Email | Welcome (customer / technician next steps) | Email verified | New in PR 1. |
 | Email | Completion reminder | `jobs/completionEscalation.job.js` | Plain text; needs M1/M5. No bookings yet. |
 | Email | Booking confirmed / new job / payment receipt | none | No: not wired (M10). |
+| Email | Campaigns: `account-works`, `fundi-january`, `customer-launch` | By hand: `scripts/send-campaign.js` | Built, never sent. Needs M1/M5 and the director's OK. See [EMAIL_CAMPAIGNS.md](EMAIL_CAMPAIGNS.md). |
 | SMS | Payout destination OTP | `services/payments/payoutDestination.service.js` | Not measured (Africa's Talking). |
 | Push | FCM multicast | `services/notification.service.js` | Not measured (Firebase). |
 | WhatsApp | Booking/payment mirrors | `notification.service` → Evolution | No: gateway unpaired (P9). |

@@ -97,6 +97,7 @@ export interface RegisterData {
   phoneNumber: string;
   password: string;
   role: 'customer' | 'technician';
+  marketingOptIn?: boolean;
 }
 
 export interface AuthResponse {

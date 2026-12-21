@@ -26,6 +26,7 @@ const registerSchema = z.object({
   password: passwordSchema,
   confirmPassword: z.string(),
   role: z.enum(['customer', 'technician']),
+  marketingOptIn: z.boolean(),
 }).refine((data) => data.password === data.confirmPassword, {
   message: "Passwords don't match",
   path: ['confirmPassword'],
@@ -49,6 +50,8 @@ const Register: React.FC = () => {
     defaultValues: {
       // Links from the home page and the WhatsApp JOIN reply use ?role=technician
       role: searchParams.get('role') === 'technician' ? 'technician' : 'customer',
+      // Consent must be a choice: never pre-ticked.
+      marketingOptIn: false,
     },
   });
 
@@ -185,6 +188,17 @@ const Register: React.FC = () => {
               error={errors.confirmPassword?.message}
               {...register('confirmPassword')}
             />
+
+            <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm text-ink">
+              <input
+                type="checkbox"
+                {...register('marketingOptIn')}
+                className="mt-0.5 h-5 w-5 shrink-0 accent-lumen focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lumen"
+              />
+              <span>
+                Email me news and offers from DumuWaks. <span className="text-ink-muted">You can stop them at any time.</span>
+              </span>
+            </label>
 
             <div className="text-sm text-ink-muted">
               By signing up, you agree to our{' '}

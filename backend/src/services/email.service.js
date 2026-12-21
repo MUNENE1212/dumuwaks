@@ -141,7 +141,7 @@ function _reset() {
 async function sendEmail(options) {
   // meta: { kind, user, by } for the outbound log. Not part of the message.
   const meta = options.meta || {};
-  const logBase = { kind: meta.kind, to: options.to, user: meta.user, by: meta.by, subject: options.subject };
+  const logBase = { kind: meta.kind, to: options.to, user: meta.user, by: meta.by, campaign: meta.campaign, subject: options.subject };
   try {
     const from = process.env.EMAIL_FROM;
     const info = await getTransporter().sendMail({
@@ -152,6 +152,7 @@ async function sendEmail(options) {
       subject: options.subject,
       html: options.html,
       text: options.text,
+      ...(options.headers && { headers: options.headers }),
     });
     if (mailState !== 'ok') mailState = 'ok';
     lastSuccessAt = new Date();

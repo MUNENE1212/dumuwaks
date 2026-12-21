@@ -1,4 +1,5 @@
 const Notification = require('../models/Notification');
+const { setMarketingConsent } = require('../services/email/consent');
 
 /**
  * @desc    Create a notification
@@ -315,7 +316,7 @@ exports.clearReadNotifications = async (req, res) => {
 exports.getPreferences = async (req, res) => {
   try {
     const User = require('../models/User');
-    const user = await User.findById(req.user.id).select('preferences.notifications notificationPreferences.whatsapp');
+    const user = await User.findById(req.user.id).select('preferences.notifications notificationPreferences.whatsapp notificationPreferences.email.marketing');
     const whatsapp = user.notificationPreferences?.whatsapp;
 
     res.status(200).json({
@@ -323,7 +324,9 @@ exports.getPreferences = async (req, res) => {
       preferences: {
         ...(user.preferences?.notifications || {}),
         // Booking and payment updates on WhatsApp (see services/whatsapp/notifier.service.js)
-        whatsapp: whatsapp ? whatsapp.bookings !== false && whatsapp.payments !== false : true
+        whatsapp: whatsapp ? whatsapp.bookings !== false && whatsapp.payments !== false : true,
+        // News and offers by email: off unless the person said yes
+        emailMarketing: user.notificationPreferences?.email?.marketing === true
       }
     });
   } catch (error) {
@@ -343,7 +346,11 @@ exports.getPreferences = async (req, res) => {
 exports.updatePreferences = async (req, res) => {
   try {
     const User = require('../models/User');
-    const { emailNotifications, pushNotifications, smsNotifications, whatsappNotifications } = req.body;
+    const { emailNotifications, pushNotifications, smsNotifications, whatsappNotifications, emailMarketing } = req.body;
+
+    if (emailMarketing !== undefined && typeof emailMarketing !== 'boolean') {
+      return res.status(400).json({ success: false, message: 'emailMarketing must be true or false' });
+    }
 
     const user = await User.findById(req.user.id);
 
@@ -365,13 +372,15 @@ exports.updatePreferences = async (req, res) => {
     }
 
     await user.save();
+    if (emailMarketing !== undefined) await setMarketingConsent(user._id, emailMarketing, 'settings');
 
     res.status(200).json({
       success: true,
       message: 'Notification preferences updated successfully',
       preferences: {
         ...user.preferences.notifications,
-        whatsapp: user.notificationPreferences?.whatsapp?.bookings !== false
+        whatsapp: user.notificationPreferences?.whatsapp?.bookings !== false,
+        emailMarketing: emailMarketing ?? user.notificationPreferences?.email?.marketing === true
       }
     });
   } catch (error) {

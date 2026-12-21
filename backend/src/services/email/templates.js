@@ -51,8 +51,9 @@ function button(href, label) {
 /**
  * The one layout. `paragraphs` are already-safe HTML fragments built by the
  * templates below; `why` says in one line why the person got this email.
+ * `prefsHref` (campaign mail only) adds the visible unsubscribe link.
  */
-function layout({ preheader, heading, bodyHtml, why }) {
+function layout({ preheader, heading, bodyHtml, why, prefsHref }) {
   const support = brand.supportEmail();
   return `<!DOCTYPE html>
 <html lang="en">
@@ -79,7 +80,7 @@ function layout({ preheader, heading, bodyHtml, why }) {
       Need help? Email <a href="mailto:${esc(support)}" style="color:${INK};">${esc(support)}</a>
       or WhatsApp <a href="${esc(brand.whatsappLink('HELP'))}" style="color:${INK};">${esc(brand.whatsappDisplay)}</a>.<br>
       ${esc(why)}<br>
-      DumuWaks, an Emen Tech product &middot; <a href="${esc(brand.siteUrl)}" style="color:${MUTED};">dumuwaks.co.ke</a>
+      ${prefsHref ? `<a href="${esc(prefsHref)}" style="color:${INK};">Unsubscribe or change your choice</a><br>\n      ` : ''}DumuWaks, an Emen Tech product &middot; <a href="${esc(brand.siteUrl)}" style="color:${MUTED};">dumuwaks.co.ke</a>
     </td></tr>
   </table>
 </td></tr>
@@ -88,12 +89,13 @@ function layout({ preheader, heading, bodyHtml, why }) {
 </html>`;
 }
 
-function textFooter(why) {
+function textFooter(why, prefsHref) {
   return [
     '',
     '--',
     `Need help? Email ${brand.supportEmail()} or WhatsApp ${brand.whatsappDisplay} (${brand.whatsappLink('HELP')}).`,
     why,
+    ...(prefsHref ? [`Unsubscribe or change your choice: ${prefsHref}`] : []),
     'DumuWaks, an Emen Tech product · https://dumuwaks.co.ke',
   ].join('\n');
 }
@@ -253,4 +255,4 @@ function notice({ subject, heading, intro, rows = [], cta, why }) {
   };
 }
 
-module.exports = { esc, plain, link, layout, verification, passwordReset, passwordChanged, welcome, notice };
+module.exports = { esc, plain, link, p, button, textFooter, layout, verification, passwordReset, passwordChanged, welcome, notice };
