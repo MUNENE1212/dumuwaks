@@ -191,6 +191,7 @@ app.use('/api/v1/conversations', require('./routes/conversation.routes'));
 app.use('/api/v1/messages', require('./routes/message.routes'));
 app.use('/api/v1/notifications', require('./routes/notification.routes'));
 app.use('/api/v1/support', require('./routes/support.routes'));
+app.use('/api/v1/admin/staff', require('./routes/staff.routes'));
 app.use('/api/v1/admin', require('./routes/admin.routes'));
 app.use('/api/v1/admin/analytics', require('./routes/analytics.routes'));
 app.use('/api/v1/public', require('./routes/traction.routes'));

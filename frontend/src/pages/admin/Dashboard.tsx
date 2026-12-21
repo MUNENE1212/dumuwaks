@@ -15,6 +15,7 @@ import AdminSidebar from '@/components/admin/AdminSidebar';
 import DashboardOverview from '@/components/admin/DashboardOverview';
 import ServiceApprovalDashboard from '@/components/admin/ServiceApprovalDashboard';
 import UserManagement from '@/components/admin/UserManagement';
+import StaffPanel from '@/components/admin/StaffPanel';
 import FeeConfiguration from '@/pages/admin/FeeConfiguration';
 import { getDashboardStats } from '@/services/admin.service';
 import type { DashboardMetrics } from '@/types/admin';
@@ -146,6 +147,11 @@ const AdminDashboard: React.FC = () => {
       return <TractionPanel />;
     }
 
+
+    // Staff accounts: invite, hand over, reset, roles
+    if (path === '/admin/staff') {
+      return <StaffPanel />;
+    }
 
     // User management
     if (path === '/admin/users') {
