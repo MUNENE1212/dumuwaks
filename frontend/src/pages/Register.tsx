@@ -14,7 +14,7 @@ import AuthHelp from '@/components/auth/AuthHelp';
 import ToolsBackdrop from '@/components/art/ToolsBackdrop';
 import { passwordSchema } from '@/lib/passwordRules';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
-import { whatsappLink } from '@/config/brand';
+import { whatsappIntentLink, WA_PAGES } from '@/config/brand';
 
 const registerSchema = z.object({
   firstName: z.string().min(2, 'First name must be at least 2 characters'),
@@ -102,7 +102,7 @@ const Register: React.FC = () => {
                 </Link>
                 {' · '}
                 <a
-                  href={whatsappLink('HELP: I already have a DumuWaks account and cannot get in')}
+                  href={whatsappIntentLink('LOGIN', WA_PAGES.register, 'I already have an account')}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-primary-600 hover:text-primary-700"

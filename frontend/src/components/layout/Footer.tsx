@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { PAY } from '@/config/payments';
 import { BrandLockup } from '../brand/BrandMark';
-import { BRAND, SITE_HOST, whatsappLink } from '@/config/brand';
+import { BRAND, SITE_HOST, whatsappIntentLink, WA_PAGES } from '@/config/brand';
 
 const COLUMNS: { title: string; links: { label: string; to: string; external?: boolean }[] }[] = [
   {
@@ -60,7 +60,7 @@ const Footer = () => {
             <div className="flex gap-3">
               <dt className="eyebrow w-16 pt-0.5">Chat</dt>
               <dd>
-                <a href={whatsappLink('HELP')} target="_blank" rel="noopener noreferrer" className="hover:text-lumen-ink">
+                <a href={whatsappIntentLink('HELP', WA_PAGES.footer)} target="_blank" rel="noopener noreferrer" className="hover:text-lumen-ink">
                   WhatsApp
                 </a>
               </dd>

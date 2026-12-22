@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Button, Input } from '@/components/ui';
 import { resendVerification } from '@/services/authFlows';
 import { useCooldown } from '@/hooks/useCooldown';
-import { whatsappLink, WHATSAPP_INTENTS } from '@/config/brand';
+import { whatsappIntentLink, WA_PAGES } from '@/config/brand';
 
 interface Props {
   /** Known when the person is logged in; otherwise they type it. */
@@ -68,7 +68,7 @@ const ResendVerification: React.FC<Props> = ({ email: knownEmail, compact }) => 
         <p role="status" className={note.tone === 'ok' ? 'text-sm text-ok-ink' : 'text-sm text-warn-ink'}>
           {note.text}{' '}
           {note.tone === 'bad' && (
-            <a className="underline" href={whatsappLink(WHATSAPP_INTENTS.help)} target="_blank" rel="noopener noreferrer">
+            <a className="underline" href={whatsappIntentLink('LOGIN', WA_PAGES.verify, 'my confirmation email did not arrive')} target="_blank" rel="noopener noreferrer">
               WhatsApp us
             </a>
           )}

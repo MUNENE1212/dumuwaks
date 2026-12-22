@@ -75,7 +75,7 @@ class DumuBot {
       console.error('DumuBot error:', error);
       return {
         success: false,
-        response: "I'm having trouble right now. Please try again or contact dumuwaks@ementech.co.ke",
+        response: "I'm having trouble right now. Please try again or contact support@dumuwaks.co.ke",
       };
     }
   }

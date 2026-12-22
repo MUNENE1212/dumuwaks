@@ -7,6 +7,7 @@
 const User = require('../models/User');
 const Booking = require('../models/Booking');
 const SupportTicket = require('../models/SupportTicket');
+const WhatsAppRequest = require('../models/WhatsAppRequest');
 const categories = require('./category.service');
 const { siteUrl } = require('../config/whatsapp');
 const { groups } = require('../config/towns.json');
@@ -186,4 +187,80 @@ async function fileProblem({ phone, bookingNumber, description, category, idempo
   }
 }
 
-module.exports = { technicians, bookingStatus, fileProblem, normalisePhone, bookingLink, BotError, PROBLEM_KINDS, TOWNS };
+const REQUEST_KINDS = ['booking', 'join', 'human'];
+const REF = /^DW-[A-Z]{2,10}$/;
+const PAGE = /^[a-z0-9/-]{1,60}$/;
+
+/**
+ * Something asked for on the Emen line (0799) that a person at DumuWaks acts
+ * on: a fundi request, a technician who wants to join, or "talk to a person".
+ * It lands in DumuWaks' own queue (WhatsApp Desk, socket 'whatsapp:request'),
+ * the same place staff turn requests into bookings -- never in Emen's records.
+ * One idempotencyKey is one request, however often the line retries.
+ */
+async function createRequest({ phone, kind, name, trade, area, description, preferredDate, ref, page, idempotencyKey }) {
+  const contact = normalisePhone(phone);
+  if (!contact) throw new BotError(400, 'BAD_PHONE', 'phone must be a Kenyan mobile number');
+  const existing = await WhatsAppRequest.findOne({ idempotencyKey: { $eq: String(idempotencyKey) } }).select('reference status').lean();
+  if (existing) return { request: existing, created: false };
+
+  let serviceCategory;
+  if (trade) {
+    const known = (await categories.all()).find((c) => c.slug === String(trade).trim().toLowerCase());
+    if (known) serviceCategory = known.slug; // an unknown trade stays in the description, never invented
+  }
+  const user = await User.findOne({ phoneNumber: { $in: [contact, `+${contact}`, `0${contact.slice(3)}`] } }).select('_id').lean();
+  const fields = {
+    kind,
+    phone: contact,
+    name: name ? String(name).slice(0, 80) : undefined,
+    user: user?._id,
+    serviceCategory,
+    description: [trade && !serviceCategory ? `Trade: ${trade}` : null, description].filter(Boolean).join('. ').slice(0, 1000) || undefined,
+    location: area ? { text: String(area).slice(0, 80) } : undefined,
+    preferredDate: preferredDate ? String(preferredDate).slice(0, 80) : undefined,
+    source: { channel: 'wa-0799', ref: REF.test(ref || '') ? ref : undefined, page: PAGE.test(page || '') ? page : undefined },
+    idempotencyKey: String(idempotencyKey),
+  };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const request = await WhatsAppRequest.create({ ...fields, reference: WhatsAppRequest.newReference() });
+      try {
+        require('../config/socket').emitToStaff('whatsapp:request', {
+          _id: request._id, reference: request.reference, kind: request.kind, name: request.name,
+          serviceCategory: request.serviceCategory, createdAt: request.createdAt, source: 'wa-0799',
+        });
+      } catch (_) {
+        /* no socket server (scripts, tests) */
+      }
+      return { request, created: true };
+    } catch (e) {
+      if (e.code !== 11000) throw e;
+      if (e.keyPattern?.idempotencyKey) {
+        const again = await WhatsAppRequest.findOne({ idempotencyKey: { $eq: String(idempotencyKey) } }).select('reference status').lean();
+        if (again) return { request: again, created: false };
+      }
+      // a reference collision: try another
+    }
+  }
+  throw new Error('Could not allocate a request reference');
+}
+
+/**
+ * Is this phone a DumuWaks user? For the Emen line to keep one person as one
+ * person (its Lead stores the id). Only the role and whether they are a
+ * checked technician: never a name, email or anything else.
+ */
+async function person(phone) {
+  const contact = normalisePhone(phone);
+  if (!contact) throw new BotError(400, 'BAD_PHONE', 'phone must be a Kenyan mobile number');
+  const u = await User.findOne({ phoneNumber: { $in: [contact, `+${contact}`, `0${contact.slice(3)}`] } })
+    .select('_id role kyc.verified').lean();
+  if (!u) return { known: false };
+  return { known: true, id: String(u._id), role: u.role, idChecked: Boolean(u.kyc?.verified) };
+}
+
+module.exports = {
+  technicians, bookingStatus, fileProblem, createRequest, person, normalisePhone, bookingLink,
+  BotError, PROBLEM_KINDS, REQUEST_KINDS, TOWNS,
+};

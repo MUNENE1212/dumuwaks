@@ -40,7 +40,7 @@ describe('Register — an account that already exists', () => {
     expect(help).toHaveTextContent(/log in to your account/i);
     expect(screen.getByRole('link', { name: /whatsapp us/i })).toHaveAttribute(
       'href',
-      expect.stringMatching(/^https:\/\/wa\.me\/\d+\?text=HELP/)
+      expect.stringMatching(/^https:\/\/wa\.me\/\d+\?text=DumuWaks%3A%20I%20cannot%20get%20into%20my%20account%20I%20already%20have%20an%20account%20\(ref%20DW-LOGIN-REG\)$/)
     );
   });
 

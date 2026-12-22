@@ -56,7 +56,7 @@ describe('Forgot password', () => {
   it('answers the same way whatever the server knows, and offers WhatsApp help', async () => {
     mocked.requestPasswordReset.mockResolvedValue({ ok: true });
     renderAt('/forgot-password');
-    expect(screen.getByRole('link', { name: /whatsapp us/i })).toHaveAttribute('href', expect.stringMatching(/^https:\/\/wa\.me\/\d+\?text=HELP/));
+    expect(screen.getByRole('link', { name: /whatsapp us/i })).toHaveAttribute('href', expect.stringMatching(/^https:\/\/wa\.me\/\d+\?text=DumuWaks%3A%20I%20cannot%20get%20into%20my%20account%20\(ref%20DW-LOGIN-AUTH\)$/));
     fireEvent.change(screen.getByLabelText(/email/i), { target: { value: 'someone@example.com' } });
     fireEvent.click(screen.getByRole('button', { name: /send me a reset link/i }));
     expect(await screen.findByText(/if an account exists for/i)).toBeInTheDocument();

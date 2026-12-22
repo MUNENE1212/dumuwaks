@@ -1,5 +1,6 @@
 import { Code, Users, Heart, Zap, Github, Mail, MessageCircle } from 'lucide-react';
 import { Card, Button } from '@/components/ui';
+import { whatsappIntentLink, WA_PAGES } from '@/config/brand';
 
 const Careers = () => {
   const openPositions = [
@@ -276,7 +277,7 @@ const Careers = () => {
               <span>Email Us</span>
             </a>
             <a
-              href="https://wa.me/254799954672?text=Hi! I'm interested in contributing to Dumuwaks"
+              href={whatsappIntentLink('HELP', WA_PAGES.careers, 'I am interested in contributing to the DumuWaks team')}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center justify-center space-x-2 bg-green-600 text-on-lumen px-6 py-3 rounded-lg hover:bg-green-700 transition-colors"

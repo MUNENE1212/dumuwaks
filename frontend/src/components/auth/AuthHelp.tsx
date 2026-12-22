@@ -1,13 +1,13 @@
 import React from 'react';
 import { MessageCircle } from 'lucide-react';
-import { whatsappLink, WHATSAPP_INTENTS } from '@/config/brand';
+import { whatsappIntentLink, WA_PAGES } from '@/config/brand';
 
 /** One tap to a person on WhatsApp, for every auth screen. */
 const AuthHelp: React.FC<{ className?: string }> = ({ className }) => (
   <p className={className ?? 'mt-6 text-center text-sm text-ink-muted'}>
     Stuck?{' '}
     <a
-      href={whatsappLink(WHATSAPP_INTENTS.help)}
+      href={whatsappIntentLink('LOGIN', WA_PAGES.auth)}
       target="_blank"
       rel="noopener noreferrer"
       className="inline-flex items-center gap-1 font-medium text-lumen-ink underline-offset-2 hover:underline"

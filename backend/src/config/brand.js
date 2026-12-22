@@ -17,4 +17,11 @@ module.exports = {
   supportEmail: () => process.env.SUPPORT_EMAIL || 'support@dumuwaks.co.ke',
   whatsappLink: (text = 'Hi DumuWaks') =>
     `https://wa.me/254799954672?text=${encodeURIComponent(text)}`,
+  /**
+   * 0799 answers every Emen service (2026-12-22): a link says it is DumuWaks
+   * and ends with the reference the line routes on (frontend config/brand.ts,
+   * ementech lineRefs.js). `page` is 1-12 capitals or digits.
+   */
+  whatsappHelpLink: (page = 'EMAIL') =>
+    `https://wa.me/254799954672?text=${encodeURIComponent(`DumuWaks: I need help (ref DW-HELP-${page})`)}`,
 };

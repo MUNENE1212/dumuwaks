@@ -5,7 +5,7 @@ import { Check, Loader2, Lock, ShieldCheck } from 'lucide-react';
 import { useAppSelector } from '@/store/hooks';
 import socketService from '@/services/socket';
 import paymentsService, { EscrowView } from '@/services/payments.service';
-import { whatsappLink, WHATSAPP_INTENTS } from '@/config/brand';
+import { whatsappIntentLink, WA_PAGES } from '@/config/brand';
 import { getErrorMessage } from '@/lib/errorUtils';
 
 /**
@@ -304,7 +304,7 @@ const EscrowPanel: React.FC<Props> = ({ bookingId, role, onChange }) => {
         <p className="border-b border-line p-5 text-body-sm text-warn-ink">
           M-Pesa payments are not switched on yet, so this booking cannot be paid here today.{' '}
           <a
-            href={whatsappLink(WHATSAPP_INTENTS.help)}
+            href={whatsappIntentLink('PAY', WA_PAGES.escrow)}
             target="_blank"
             rel="noopener noreferrer"
             className="font-medium underline underline-offset-2"

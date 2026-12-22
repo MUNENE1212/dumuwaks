@@ -78,7 +78,7 @@ function layout({ preheader, heading, bodyHtml, why, prefsHref }) {
     </td></tr>
     <tr><td style="padding:16px 20px 24px 20px;border-top:1px solid #e6e0d4;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:${MUTED};">
       Need help? Email <a href="mailto:${esc(support)}" style="color:${INK};">${esc(support)}</a>
-      or WhatsApp <a href="${esc(brand.whatsappLink('HELP'))}" style="color:${INK};">${esc(brand.whatsappDisplay)}</a>.<br>
+      or WhatsApp <a href="${esc(brand.whatsappHelpLink('EMAIL'))}" style="color:${INK};">${esc(brand.whatsappDisplay)}</a>.<br>
       ${esc(why)}<br>
       ${prefsHref ? `<a href="${esc(prefsHref)}" style="color:${INK};">Unsubscribe or change your choice</a><br>\n      ` : ''}DumuWaks, an Emen Tech product &middot; <a href="${esc(brand.siteUrl)}" style="color:${MUTED};">dumuwaks.co.ke</a>
     </td></tr>
@@ -93,7 +93,7 @@ function textFooter(why, prefsHref) {
   return [
     '',
     '--',
-    `Need help? Email ${brand.supportEmail()} or WhatsApp ${brand.whatsappDisplay} (${brand.whatsappLink('HELP')}).`,
+    `Need help? Email ${brand.supportEmail()} or WhatsApp ${brand.whatsappDisplay} (${brand.whatsappHelpLink('EMAIL')}).`,
     why,
     ...(prefsHref ? [`Unsubscribe or change your choice: ${prefsHref}`] : []),
     'DumuWaks, an Emen Tech product · https://dumuwaks.co.ke',

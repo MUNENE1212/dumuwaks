@@ -22,7 +22,7 @@ import Textarea from '@/components/ui/Textarea';
 import Loading from '@/components/ui/Loading';
 import CustomerTicketModal from '@/components/support/CustomerTicketModal';
 import { cn } from '@/lib/utils';
-import { BRAND, whatsappLink, WHATSAPP_INTENTS } from '@/config/brand';
+import { BRAND, whatsappIntentLink, WA_PAGES } from '@/config/brand';
 import axios from '@/lib/axios';
 import toast from 'react-hot-toast';
 import { format } from 'date-fns';
@@ -276,7 +276,7 @@ const Support: React.FC = () => {
       <div className="mb-8 grid gap-4 md:grid-cols-3">
         {/* Real lines from config/brand.ts (this block showed a placeholder number and another product's address). */}
         <a
-          href={whatsappLink(WHATSAPP_INTENTS.help)}
+          href={whatsappIntentLink('HELP', WA_PAGES.support)}
           target="_blank"
           rel="noopener noreferrer"
           className="flex items-center space-x-4 rounded-sm border border-line bg-surface-200 p-4 transition-colors hover:border-line-strong"

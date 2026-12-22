@@ -2,21 +2,23 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { generateQRCode } from '@/lib/qrcode';
 import { WhatsAppGlyph } from '@/components/common/WhatsAppButton';
-import { whatsappLink, WHATSAPP_INTENTS, WHATSAPP_NUMBER } from '@/config/brand';
+import { whatsappIntentLink, WA_PAGES, WHATSAPP_NUMBER, type WaIntent } from '@/config/brand';
 
 /**
  * Public page: how to book and follow a job on WhatsApp.
- * The commands listed here are the ones backend/src/services/whatsapp/bot.service.js handles.
+ *
+ * One number answers every Emen service, DumuWaks included (2026-12-22): the
+ * assistant on it reads plain words, so this page shows what to ask, not
+ * commands. Each button opens the chat with the request already typed.
  */
 
-const COMMANDS = [
-  { word: 'BOOK', does: 'Starts a booking. You pick the job, describe it, send your location, and say when.' },
-  { word: 'STATUS', does: 'Shows your open bookings: who is coming, and where the job stands.' },
-  { word: 'HELP', does: 'Hands the chat to a person on the Dumuwaks team.' },
-  { word: 'JOIN', does: 'For technicians: how to register and start receiving jobs here.' },
-  { word: 'MENU', does: 'Back to the start, from anywhere.' },
-  { word: 'STOP', does: 'No more booking updates on WhatsApp. Send START to turn them back on.' },
-];
+const ASKS: { intent: WaIntent; label: string; does: string }[] = [
+  { intent: 'BOOK', label: 'I need a fundi', does: 'Say what needs doing and your area. We show you fundis near you, or our team calls you to arrange one.' },
+  { intent: 'STATUS', label: 'Check my booking', does: 'Send your booking number (it starts with BK): who is coming, and where the job stands.' },
+  { intent: 'JOIN', label: 'I am a fundi', does: 'How to register, free, and start getting jobs near you once your ID is checked.' },
+  { intent: 'PAY', label: 'Help with a payment', does: 'A question about a deposit or the balance. Never send your M-Pesa PIN to anyone, us included.' },
+  { intent: 'HELP', label: 'Talk to a person', does: 'A problem with a job or a fundi. A person on our team takes it from there.' },
+]
 
 const UPDATES = [
   'A technician accepts your job — with their name',
@@ -31,7 +33,7 @@ const WhatsAppSupport = () => {
   const [qr, setQr] = useState<string | null>(null);
 
   useEffect(() => {
-    generateQRCode(whatsappLink(WHATSAPP_INTENTS.book), {
+    generateQRCode(whatsappIntentLink('BOOK', WA_PAGES.whatsapp), {
       width: 360,
       margin: 1,
       color: { dark: '#14110c', light: '#f5eee1' },
@@ -50,11 +52,11 @@ const WhatsAppSupport = () => {
               Book a technician without leaving WhatsApp.
             </h1>
             <p className="mt-5 max-w-xl text-lead text-ink-muted">
-              Message <span className="font-mono text-ink">{phoneDisplay}</span>. No app, no password. Booking updates and
-              M-Pesa receipts arrive in the same chat.
+              Message <span className="font-mono text-ink">{phoneDisplay}</span>, the Emen line that answers for DumuWaks. No
+              app, no password, plain words in English or Kiswahili.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <a href={whatsappLink(WHATSAPP_INTENTS.book)} target="_blank" rel="noopener noreferrer" className="btn btn-whatsapp btn-lg">
+              <a href={whatsappIntentLink('BOOK', WA_PAGES.whatsapp)} target="_blank" rel="noopener noreferrer" className="btn btn-whatsapp btn-lg">
                 <WhatsAppGlyph className="h-5 w-5" />
                 Open WhatsApp
               </a>
@@ -79,22 +81,22 @@ const WhatsAppSupport = () => {
         <div className="mx-auto grid max-w-[1200px] gap-12 lg:grid-cols-[1.4fr_1fr]">
           <div>
             <p className="eyebrow">What to send</p>
-            <h2 className="mt-3 text-title">Six words cover everything.</h2>
+            <h2 className="mt-3 text-title">Just say what you need.</h2>
             <p className="mt-3 text-body text-ink-muted">
-              Or just describe the problem — “my kitchen sink is leaking” works too.
+              “My kitchen sink is leaking, I am in Ruiru” is enough. Or tap one of these to start.
             </p>
             <table className="mt-8 w-full border-collapse text-left">
               <tbody>
-                {COMMANDS.map((c) => (
-                  <tr key={c.word} className="border-t border-line last:border-b">
-                    <th scope="row" className="w-32 py-4 pr-4 align-top">
+                {ASKS.map((c) => (
+                  <tr key={c.intent} className="border-t border-line last:border-b">
+                    <th scope="row" className="w-44 py-4 pr-4 align-top">
                       <a
-                        href={whatsappLink(c.word)}
+                        href={whatsappIntentLink(c.intent, WA_PAGES.whatsapp)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="font-mono text-spec font-medium text-lumen-ink hover:underline"
+                        className="text-body font-medium text-lumen-ink hover:underline"
                       >
-                        {c.word}
+                        {c.label}
                       </a>
                     </th>
                     <td className="py-4 text-body text-ink">{c.does}</td>
@@ -115,7 +117,8 @@ const WhatsAppSupport = () => {
               ))}
             </ul>
             <p className="mt-6 border-t border-line pt-4 text-caption text-ink-muted">
-              Updates go to the phone number on your Dumuwaks account. Turn them off any time with STOP, or in{' '}
+              Updates come on WhatsApp once you have written to us there, to the number on your DumuWaks account; they are
+              always in the app and your email too. Never offers. Turn WhatsApp updates off any time with STOP, or in{' '}
               <Link to="/settings" className="text-lumen-ink hover:underline">
                 settings
               </Link>
