@@ -188,7 +188,8 @@ async function fileProblem({ phone, bookingNumber, description, category, idempo
 }
 
 const REQUEST_KINDS = ['booking', 'join', 'human'];
-const REF = /^DW-[A-Z]{2,10}$/;
+// The Emen line's reference, DW-<INTENT>[-<PAGE>] (ementech lineRefs.js, frontend config/brand.ts).
+const REF = /^DW-(BOOK|STATUS|HELP|JOIN|PAY|LOGIN)(-[A-Z0-9]{1,12})?$/;
 const PAGE = /^[a-z0-9/-]{1,60}$/;
 
 /**

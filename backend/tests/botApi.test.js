@@ -180,7 +180,7 @@ describe('requests from the Emen line', () => {
   const ask = (over = {}) => ({
     phone: '0712 345 678', kind: 'booking', name: 'Wanjiru', trade: 'plumbing', area: 'Ruiru',
     description: 'Kitchen sink leaking under the cupboard', preferredDate: 'kesho asubuhi',
-    ref: 'DW-BOOK', page: 'services/plumbing', idempotencyKey: 'wa0799:abc12345', ...over,
+    ref: 'DW-BOOK-SVC', page: 'services/plumbing', idempotencyKey: 'wa0799:abc12345', ...over,
   });
 
   it('a fundi request lands in DumuWaks with where it came from; the same key is one request', async () => {
@@ -195,7 +195,7 @@ describe('requests from the Emen line', () => {
     expect(rows[0]).toMatchObject({
       kind: 'booking', phone: '254712345678', serviceCategory: 'plumbing', status: 'open',
       location: { text: 'Ruiru' }, preferredDate: 'kesho asubuhi',
-      source: { channel: 'wa-0799', ref: 'DW-BOOK', page: 'services/plumbing' },
+      source: { channel: 'wa-0799', ref: 'DW-BOOK-SVC', page: 'services/plumbing' },
     });
   });
 
@@ -210,7 +210,9 @@ describe('requests from the Emen line', () => {
 
   it('drops a ref or page that is not one of ours; refuses a bad phone, kind or key', async () => {
     await bot().post('/requests', ask({ ref: '<script>', page: 'http://evil', idempotencyKey: 'wa0799:refs0001' }));
-    const r = await WhatsAppRequest.findOne().lean();
+    await bot().post('/requests', ask({ ref: 'DW-REFUND-X', idempotencyKey: 'wa0799:refs0002' }));
+    expect((await WhatsAppRequest.findOne({ idempotencyKey: 'wa0799:refs0002' }).lean()).source.ref).toBeUndefined();
+    const r = await WhatsAppRequest.findOne({ idempotencyKey: 'wa0799:refs0001' }).lean();
     expect(r.source.ref).toBeUndefined();
     expect(r.source.page).toBeUndefined();
     expect((await bot().post('/requests', ask({ phone: '12345', idempotencyKey: 'wa0799:bad00001' }))).status).toBe(400);
