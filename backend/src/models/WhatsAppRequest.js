@@ -27,6 +27,20 @@ const WhatsAppRequestSchema = new mongoose.Schema(
       lng: Number,
     },
     urgency: { type: String, enum: ['low', 'medium', 'high', 'emergency'], default: 'medium' },
+    /** The day the customer would like, in their words ("kesho asubuhi"). */
+    preferredDate: { type: String, maxlength: 80 },
+    /**
+     * Where it came from. 'wa-0799' = the Emen line's assistant (one number for
+     * every service, 2026-12-22), with the link's ref and page when the chat
+     * started from a DumuWaks link.
+     */
+    source: {
+      channel: { type: String, enum: ['wa-dumuwaks', 'wa-0799'], default: 'wa-dumuwaks' },
+      ref: { type: String, maxlength: 40 },
+      page: { type: String, maxlength: 60 },
+    },
+    /** Set by the Emen line: the same key is the same request, however often it is retried. */
+    idempotencyKey: { type: String, maxlength: 100 },
 
     status: {
       type: String,
@@ -48,6 +62,7 @@ const WhatsAppRequestSchema = new mongoose.Schema(
 );
 
 WhatsAppRequestSchema.index({ status: 1, createdAt: -1 });
+WhatsAppRequestSchema.index({ idempotencyKey: 1 }, { unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string' } } });
 
 WhatsAppRequestSchema.statics.newReference = function newReference(date = new Date()) {
   // Date part in Nairobi time (UTC+3, no DST) so it matches the customer's day

@@ -29,4 +29,19 @@ const config = {
 
 config.isConfigured = () => Boolean(config.enabled && config.apiUrl && config.apiKey && config.instance);
 
+/**
+ * The Emen line (0799) carries DumuWaks' booking updates: one WhatsApp number
+ * for every Emen service, inbound only (director, 2026-12-22). DumuWaks hands
+ * an update to the line's POST /api/outbound/updates with a service token that
+ * can do nothing else (scope updates:send); the line decides whether it may go
+ * (the person wrote to 0799, no STOP, quiet hours, a daily cap) and sends it.
+ * The gateway above (:8083) was never paired and is retired.
+ */
+config.line = {
+  updatesUrl: (env.EMEN_LINE_UPDATES_URL || 'http://127.0.0.1:5001/api/outbound/updates').trim(),
+  token: (env.EMEN_LINE_TOKEN || '').trim(),
+  timeoutMs: 8000,
+};
+config.lineConfigured = () => Boolean(config.line.updatesUrl && /^svc_/.test(config.line.token));
+
 module.exports = config;

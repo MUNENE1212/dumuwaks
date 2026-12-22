@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { ArrowUpRight, X } from 'lucide-react';
-import { whatsappLink, WHATSAPP_INTENTS } from '@/config/brand';
+import { whatsappIntentLink, WA_PAGES, type WaIntent } from '@/config/brand';
 
 /**
  * Floating WhatsApp entry. Each choice opens WhatsApp with the keyword the
  * Dumuwaks bot understands, so the customer never types a command.
  */
 const CHOICES = [
-  { label: 'Book a technician', hint: 'Tell us the job and the area', message: WHATSAPP_INTENTS.book },
-  { label: 'Check my booking', hint: 'Status, technician, arrival', message: WHATSAPP_INTENTS.status },
-  { label: 'Talk to a person', hint: 'Reach the Dumuwaks team', message: WHATSAPP_INTENTS.help },
+  { label: 'Book a technician', hint: 'Tell us the job and the area', intent: 'BOOK' as WaIntent },
+  { label: 'Check my booking', hint: 'Status, technician, arrival', intent: 'STATUS' as WaIntent },
+  { label: 'Talk to a person', hint: 'Reach the Dumuwaks team', intent: 'HELP' as WaIntent },
 ];
 
 export const WhatsAppGlyph = ({ className = 'h-5 w-5' }: { className?: string }) => (
@@ -44,9 +44,9 @@ const WhatsAppButton = () => {
           </div>
           <ul>
             {CHOICES.map((c) => (
-              <li key={c.message} className="border-b border-line last:border-b-0">
+              <li key={c.intent} className="border-b border-line last:border-b-0">
                 <a
-                  href={whatsappLink(c.message)}
+                  href={whatsappIntentLink(c.intent, WA_PAGES.widget)}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => setOpen(false)}

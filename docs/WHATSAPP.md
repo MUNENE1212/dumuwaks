@@ -1,5 +1,35 @@
 # WhatsApp channel
 
+> **2026-12-22: one number for every Emen service, inbound only.** DumuWaks
+> has no WhatsApp number of its own. Customers and technicians write to the
+> Emen line, **0799 954 672**, whose assistant (ementech backend, `dumuwaks`
+> context) answers for DumuWaks:
+>
+> - **Links carry context.** Every link on the site opens the chat with words a
+>   person can read and a reference the line routes on before anything else:
+>   `DumuWaks: I need a fundi (ref DW-BOOK-HOME)`. Grammar in
+>   `frontend/src/config/brand.ts` (`whatsappIntentLink`), shared with ementech
+>   `backend/src/services/lineRefs.js`. Old bare keywords (`BOOK`, `STATUS`,
+>   `JOIN`, `HELP`) on printed QR codes still work.
+> - **Requests land here.** A fundi request or a technician who wants to join is
+>   filed through `POST /api/v1/bot/requests` as a `WhatsAppRequest`
+>   (`source.channel: 'wa-0799'`, with the link's ref and page) and shows in the
+>   WhatsApp Desk. Staff call the person, or answer in the Emen Inbox, which is
+>   where the chat is. The Desk does not send on WhatsApp and cannot link a phone.
+> - **Updates go through the line.** `notifier.service.js` hands booking and
+>   payment updates to ementech `POST /api/outbound/updates` with a service
+>   token (`EMEN_LINE_TOKEN`, scope `updates:send` only). The line sends only to
+>   people who have written to 0799, never after STOP, not 20:00-08:00 (except
+>   "on the way" / "arrived"), at most 8 a day. A refusal is recorded as
+>   `deliveryStatus.whatsapp.skipped`, not a failure: the app and email still
+>   have it. **No marketing ever goes on WhatsApp.**
+> - `GET /api/v1/bot/people?phone=` tells the line whether a number is a
+>   DumuWaks user (role and ID check only), so one person stays one person.
+>
+> The rest of this page describes the original design with its own number and
+> keyword bot (`dumuwaks-evolution`, :8083). That gateway was never paired and
+> is retired; the code stays for reference. Set `WHATSAPP_ENABLED=false`.
+
 Customers book, check status and reach a person on WhatsApp; the platform sends
 booking and M-Pesa updates to the same chat. Free to run: self-hosted
 [Evolution API v2](https://doc.evolution-api.com) linked to one WhatsApp number

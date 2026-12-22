@@ -1,17 +1,19 @@
 /**
- * Mirrors in-app notifications to WhatsApp.
+ * Mirrors in-app notifications to WhatsApp, through the Emen line (0799).
  *
  * notification.service.createNotification() calls deliver() for every
- * notification it stores. Only transactional types are sent — the things a
- * customer or technician would otherwise miss while away from the app — and
- * only to people who have not sent STOP or switched the channel off.
+ * notification it stores. Only transactional types are offered -- the things a
+ * customer or technician would otherwise miss while away from the app -- and
+ * only to people who have not switched the channel off here. The line then
+ * applies its own rules (config/whatsapp.js, config.line) and may refuse: the
+ * person never wrote to 0799, sent STOP, it is the middle of the night, or
+ * they have had enough today. A refusal is not a failure: the notification is
+ * still in the app and the email.
  */
 
 const config = require('../../config/whatsapp');
 const User = require('../../models/User');
 const Notification = require('../../models/Notification');
-const WhatsAppSession = require('../../models/WhatsAppSession');
-const evolution = require('./evolution.client');
 const { toWhatsAppNumber } = require('../../utils/phone');
 const logger = require('../../utils/logger');
 
@@ -42,68 +44,75 @@ const BUCKET = {
 
 const DEFAULTS = { bookings: true, payments: true, messages: false };
 
-function format(notification, { firstContact }) {
+/** The deep link for this notification on the site, or ''. */
+function linkFor(notification) {
   const id = notification.relatedBooking?._id || notification.relatedBooking;
   const path = id ? `/bookings/${id}` : notification.category === 'payment' ? '/dashboard' : null;
-  return [
-    `*${notification.title}*`,
-    notification.body,
-    path ? `\n${config.siteUrl}${path}` : null,
-    firstContact ? '\n_Dumuwaks booking updates. Reply STOP to turn them off._' : null,
-  ]
-    .filter(Boolean)
-    .join('\n');
+  return path ? `${config.siteUrl}${path}` : '';
 }
 
-function shouldSend(notification, user, session) {
+function shouldSend(notification, user) {
   const bucket = BUCKET[notification.type];
   if (!bucket) return false;
-  if (session?.optedOut) return false;
   const pref = user?.notificationPreferences?.whatsapp?.[bucket];
   return pref === undefined ? DEFAULTS[bucket] : Boolean(pref);
 }
 
+async function mark(notification, set) {
+  try {
+    await Notification.updateOne({ _id: notification._id }, { $set: set });
+  } catch (_) {
+    /* recording the outcome is best-effort */
+  }
+}
+
 /**
- * Send one notification to WhatsApp. Never throws: a WhatsApp outage must not
- * break the booking or payment flow that raised the notification.
+ * Offer one notification to the Emen line. Never throws: WhatsApp must not be
+ * able to break the booking or payment flow that raised the notification.
  */
 async function deliver(notification) {
-  if (!config.isConfigured() || !notification || !BUCKET[notification.type]) return { sent: false, reason: 'skipped' };
+  if (!config.lineConfigured() || !notification || !BUCKET[notification.type]) return { sent: false, reason: 'skipped' };
 
   try {
     const user = await User.findById(notification.recipient).select('phoneNumber notificationPreferences').lean();
     const number = toWhatsAppNumber(user?.phoneNumber, config.defaultCountryCode);
     if (!number) return { sent: false, reason: 'no-phone' };
+    if (!shouldSend(notification, user)) return { sent: false, reason: 'preference' };
 
-    const session = await WhatsAppSession.findOne({ phone: number }).select('optedOut lastOutboundAt').lean();
-    if (!shouldSend(notification, user, session)) return { sent: false, reason: 'preference' };
-
-    await evolution.sendText(number, format(notification, { firstContact: !session }));
-
-    await Promise.all([
-      WhatsAppSession.updateOne(
-        { phone: number },
-        { $set: { lastOutboundAt: new Date(), user: notification.recipient } },
-        { upsert: true }
-      ),
-      Notification.updateOne(
-        { _id: notification._id },
-        { $set: { 'deliveryStatus.whatsapp.sent': true, 'deliveryStatus.whatsapp.sentAt': new Date() } }
-      ),
-    ]);
-    return { sent: true };
-  } catch (error) {
-    logger.warn(`whatsapp: notification ${notification._id} not delivered: ${error.message}`);
+    const res = await fetch(config.line.updatesUrl, {
+      method: 'POST',
+      signal: AbortSignal.timeout(config.line.timeoutMs),
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.line.token}` },
+      body: JSON.stringify({
+        brand: 'dumuwaks',
+        phone: number,
+        type: notification.type,
+        title: String(notification.title || '').slice(0, 120),
+        body: String(notification.body || '').slice(0, 1000),
+        link: linkFor(notification) || undefined,
+        key: `dw-notif-${notification._id}`,
+      }),
+    });
+    let data = null;
     try {
-      await Notification.updateOne(
-        { _id: notification._id },
-        { $set: { 'deliveryStatus.whatsapp.failed': true, 'deliveryStatus.whatsapp.error': error.message } }
-      );
+      data = await res.json();
     } catch (_) {
-      /* recording the failure is best-effort */
+      data = null;
     }
+    if (!res.ok || !data?.success) throw new Error(`the line answered ${res.status}`);
+
+    if (data.sent) {
+      await mark(notification, { 'deliveryStatus.whatsapp.sent': true, 'deliveryStatus.whatsapp.sentAt': new Date() });
+      return { sent: true };
+    }
+    // The line's own rules said no (never wrote, STOP, quiet hours, cap): not an error.
+    await mark(notification, { 'deliveryStatus.whatsapp.skipped': data.reason || 'refused' });
+    return { sent: false, reason: data.reason || 'refused' };
+  } catch (error) {
+    logger.warn(`whatsapp: notification ${notification._id} not handed to the Emen line: ${error.message}`);
+    await mark(notification, { 'deliveryStatus.whatsapp.failed': true, 'deliveryStatus.whatsapp.error': String(error.message).slice(0, 200) });
     return { sent: false, reason: 'error', error: error.message };
   }
 }
 
-module.exports = { deliver, format, shouldSend, BUCKET };
+module.exports = { deliver, linkFor, shouldSend, BUCKET };

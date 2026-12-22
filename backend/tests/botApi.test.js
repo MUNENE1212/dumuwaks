@@ -6,6 +6,7 @@ const db = require('./utils/dbHandler');
 const User = require('../src/models/User');
 const Booking = require('../src/models/Booking');
 const SupportTicket = require('../src/models/SupportTicket');
+const WhatsAppRequest = require('../src/models/WhatsAppRequest');
 const fs = require('fs');
 const path = require('path');
 
@@ -31,13 +32,14 @@ const fundi = (over = {}) =>
 beforeAll(async () => {
   await db.connect();
   await SupportTicket.createIndexes();
+  await WhatsAppRequest.createIndexes();
   app = express();
   app.use('/api/v1/bot', express.json(), require('../src/routes/bot.routes'));
 });
 afterAll(() => db.closeDatabase());
 beforeEach(async () => {
   process.env.BOT_API_KEY = KEY;
-  await Promise.all([User.collection.deleteMany({}), Booking.collection.deleteMany({}), SupportTicket.collection.deleteMany({})]);
+  await Promise.all([User.collection.deleteMany({}), Booking.collection.deleteMany({}), SupportTicket.collection.deleteMany({}), WhatsAppRequest.collection.deleteMany({})]);
 });
 
 describe('the key', () => {
@@ -171,6 +173,62 @@ describe('problems', () => {
     expect((await bot().post('/problems', problem({ description: 'short' }))).status).toBe(400);
     expect((await bot().post('/problems', problem({ category: 'fraud' }))).status).toBe(400);
     expect((await bot().post('/problems', problem({ idempotencyKey: undefined }))).status).toBe(400);
+  });
+});
+
+describe('requests from the Emen line', () => {
+  const ask = (over = {}) => ({
+    phone: '0712 345 678', kind: 'booking', name: 'Wanjiru', trade: 'plumbing', area: 'Ruiru',
+    description: 'Kitchen sink leaking under the cupboard', preferredDate: 'kesho asubuhi',
+    ref: 'DW-BOOK', page: 'services/plumbing', idempotencyKey: 'wa0799:abc12345', ...over,
+  });
+
+  it('a fundi request lands in DumuWaks with where it came from; the same key is one request', async () => {
+    const a = await bot().post('/requests', ask());
+    expect(a.status).toBe(201);
+    expect(a.body.data.reference).toMatch(/^WR-\d{6}-\d{4}$/);
+    const b = await bot().post('/requests', ask({ description: 'sent again' }));
+    expect(b.status).toBe(200);
+    expect(b.body.data.reference).toBe(a.body.data.reference);
+    const rows = await WhatsAppRequest.find().lean();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      kind: 'booking', phone: '254712345678', serviceCategory: 'plumbing', status: 'open',
+      location: { text: 'Ruiru' }, preferredDate: 'kesho asubuhi',
+      source: { channel: 'wa-0799', ref: 'DW-BOOK', page: 'services/plumbing' },
+    });
+  });
+
+  it('links an existing account by phone; an unknown trade stays in the words, never invented', async () => {
+    const u = await fundi({ phoneNumber: '+254722000111' });
+    await bot().post('/requests', ask({ phone: '0722000111', kind: 'join', trade: 'roof thatching', idempotencyKey: 'wa0799:join0001' }));
+    const r = await WhatsAppRequest.findOne({ kind: 'join' }).lean();
+    expect(String(r.user)).toBe(String(u._id));
+    expect(r.serviceCategory).toBeUndefined();
+    expect(r.description).toMatch(/^Trade: roof thatching\./);
+  });
+
+  it('drops a ref or page that is not one of ours; refuses a bad phone, kind or key', async () => {
+    await bot().post('/requests', ask({ ref: '<script>', page: 'http://evil', idempotencyKey: 'wa0799:refs0001' }));
+    const r = await WhatsAppRequest.findOne().lean();
+    expect(r.source.ref).toBeUndefined();
+    expect(r.source.page).toBeUndefined();
+    expect((await bot().post('/requests', ask({ phone: '12345', idempotencyKey: 'wa0799:bad00001' }))).status).toBe(400);
+    expect((await bot().post('/requests', ask({ kind: 'refund', idempotencyKey: 'wa0799:bad00002' }))).status).toBe(400);
+    expect((await bot().post('/requests', ask({ idempotencyKey: 'x' }))).status).toBe(400);
+    expect((await bot(null).post('/requests', ask())).status).toBe(401);
+  });
+});
+
+describe('people', () => {
+  it('says whether a phone is a user, with the role and ID check only', async () => {
+    const u = await fundi({ phoneNumber: '+254733000222' });
+    const r = await bot().get('/people?phone=0733000222');
+    expect(r.status).toBe(200);
+    expect(r.body.data).toEqual({ known: true, id: String(u._id), role: 'technician', idChecked: true });
+    expect((await bot().get('/people?phone=0700000000')).body.data).toEqual({ known: false });
+    expect((await bot().get('/people?phone=abc')).status).toBe(400);
+    expect((await bot(null).get('/people?phone=0733000222')).status).toBe(401);
   });
 });
 

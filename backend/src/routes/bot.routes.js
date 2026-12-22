@@ -98,4 +98,39 @@ router.post('/problems', [
   });
 }));
 
+/**
+ * @swagger
+ * /api/v1/bot/requests:
+ *   post: { summary: "A request from the Emen line for DumuWaks staff: a fundi, a join, or a person (X-Bot-Key). The same idempotencyKey is one request", tags: [Bot], responses: { 201: { description: Filed }, 200: { description: Already filed } } }
+ * /api/v1/bot/people:
+ *   get: { summary: "Is this phone a DumuWaks user? Role and ID check only (X-Bot-Key)", tags: [Bot], responses: { 200: { description: "{ known, id?, role?, idChecked? }" } } }
+ */
+router.post('/requests', [
+  body('phone').isString().isLength({ max: 20 }),
+  body('kind').isIn(bot.REQUEST_KINDS),
+  body('name').optional({ values: 'falsy' }).isString().isLength({ max: 80 }),
+  body('trade').optional({ values: 'falsy' }).isString().isLength({ max: 60 }),
+  body('area').optional({ values: 'falsy' }).isString().isLength({ max: 80 }),
+  body('description').optional({ values: 'falsy' }).isString().trim().isLength({ max: 1000 }),
+  body('preferredDate').optional({ values: 'falsy' }).isString().isLength({ max: 80 }),
+  body('ref').optional({ values: 'falsy' }).isString().isLength({ max: 40 }),
+  body('page').optional({ values: 'falsy' }).isString().isLength({ max: 60 }),
+  body('idempotencyKey').isString().trim().isLength({ min: 8, max: 100 }).matches(/^[A-Za-z0-9_.:-]+$/),
+  validate,
+], run(async (req, res) => {
+  const { request, created } = await bot.createRequest(req.body);
+  res.status(created ? 201 : 200).json({
+    success: true,
+    message: created ? 'Filed' : 'Already filed',
+    data: { reference: request.reference, status: request.status },
+  });
+}));
+
+const peopleLookups = rateLimit({
+  windowMs: 60 * 1000, max: 30, keyGenerator: () => 'bot-people', standardHeaders: true, legacyHeaders: false, message: limitMsg,
+});
+router.get('/people', peopleLookups, [query('phone').isString().isLength({ max: 20 }), validate], run(async (req, res) => {
+  res.json({ success: true, message: 'Person', data: await bot.person(req.query.phone) });
+}));
+
 module.exports = router;

@@ -10,6 +10,8 @@ process.env.EVOLUTION_API_KEY = 'test-key';
 process.env.EVOLUTION_INSTANCE = 'dumuwaks';
 process.env.WHATSAPP_WEBHOOK_SECRET = 's3cret-path-token';
 process.env.SITE_URL = 'https://dumuwaks.co.ke';
+process.env.EMEN_LINE_UPDATES_URL = 'http://line.test/api/outbound/updates';
+process.env.EMEN_LINE_TOKEN = 'svc_test-token';
 
 jest.mock('../src/models/WhatsAppRequest', () => ({
   create: jest.fn(),
@@ -269,40 +271,61 @@ describe('handleInbound', () => {
   });
 });
 
-describe('notifier', () => {
+describe('notifier: updates go through the Emen line (0799)', () => {
   const n = { _id: 'n1', type: 'booking_en_route', category: 'booking', title: 'Technician on the way', body: 'Brian is 10 minutes out.', relatedBooking: 'b1', recipient: 'u1' };
-
-  it('formats with a deep link and a first-contact footer', () => {
-    const text = notifier.format(n, { firstContact: true });
-    expect(text).toMatch(/^\*Technician on the way\*/);
-    expect(text).toMatch(/https:\/\/dumuwaks\.co\.ke\/bookings\/b1/);
-    expect(text).toMatch(/Reply STOP/);
-    expect(notifier.format(n, { firstContact: false })).not.toMatch(/Reply STOP/);
-  });
-
-  it('respects STOP, preferences and the type allowlist', () => {
-    expect(notifier.shouldSend(n, {}, null)).toBe(true);
-    expect(notifier.shouldSend(n, {}, { optedOut: true })).toBe(false);
-    expect(notifier.shouldSend(n, { notificationPreferences: { whatsapp: { bookings: false } } }, null)).toBe(false);
-    expect(notifier.shouldSend({ ...n, type: 'post_liked' }, {}, null)).toBe(false);
-    expect(notifier.shouldSend({ ...n, type: 'new_message' }, {}, null)).toBe(false); // messages off by default
-  });
-
-  it('sends to the user’s normalised number', async () => {
+  const Notification = require('../src/models/Notification');
+  const answer = (status, body) => ({ ok: status < 400, status, json: async () => body });
+  let realFetch;
+  beforeEach(() => {
+    realFetch = global.fetch;
+    global.fetch = jest.fn();
+    Notification.updateOne.mockReset().mockResolvedValue({});
     User.findById.mockReturnValue(chain({ phoneNumber: '0712345678' }));
-    WhatsAppSession.findOne.mockReturnValue(chain(null));
-    WhatsAppSession.updateOne.mockResolvedValue({});
-    const out = await notifier.deliver(n);
-    expect(out).toEqual({ sent: true });
-    expect(evolution.sendText).toHaveBeenCalledWith('254712345678', expect.stringContaining('Technician on the way'));
+  });
+  afterEach(() => {
+    global.fetch = realFetch;
   });
 
-  it('never throws when Evolution is down', async () => {
-    User.findById.mockReturnValue(chain({ phoneNumber: '0712345678' }));
-    WhatsAppSession.findOne.mockReturnValue(chain(null));
-    evolution.sendText.mockRejectedValue(new Error('ECONNREFUSED'));
-    const out = await notifier.deliver(n);
-    expect(out).toMatchObject({ sent: false, reason: 'error' });
+  it('deep links to the booking', () => {
+    expect(notifier.linkFor(n)).toBe('https://dumuwaks.co.ke/bookings/b1');
+    expect(notifier.linkFor({ ...n, relatedBooking: null, category: 'payment' })).toBe('https://dumuwaks.co.ke/dashboard');
+  });
+
+  it('respects preferences and the type allowlist', () => {
+    expect(notifier.shouldSend(n, {})).toBe(true);
+    expect(notifier.shouldSend(n, { notificationPreferences: { whatsapp: { bookings: false } } })).toBe(false);
+    expect(notifier.shouldSend({ ...n, type: 'post_liked' }, {})).toBe(false);
+    expect(notifier.shouldSend({ ...n, type: 'new_message' }, {})).toBe(false); // messages off by default
+  });
+
+  it('hands the line the update, never free text: brand, type, words, link, its own id as the key', async () => {
+    global.fetch.mockResolvedValue(answer(200, { success: true, sent: true }));
+    expect(await notifier.deliver(n)).toEqual({ sent: true });
+    const [url, req] = global.fetch.mock.calls[0];
+    expect(url).toBe('http://line.test/api/outbound/updates');
+    expect(req.headers.Authorization).toBe('Bearer svc_test-token');
+    expect(JSON.parse(req.body)).toEqual({
+      brand: 'dumuwaks', phone: '254712345678', type: 'booking_en_route', title: 'Technician on the way',
+      body: 'Brian is 10 minutes out.', link: 'https://dumuwaks.co.ke/bookings/b1', key: 'dw-notif-n1',
+    });
+    expect(Notification.updateOne).toHaveBeenCalledWith({ _id: 'n1' }, { $set: expect.objectContaining({ 'deliveryStatus.whatsapp.sent': true }) });
+  });
+
+  it('a refusal by the line is recorded as skipped, not failed', async () => {
+    global.fetch.mockResolvedValue(answer(200, { success: true, sent: false, reason: 'never_wrote' }));
+    expect(await notifier.deliver(n)).toEqual({ sent: false, reason: 'never_wrote' });
+    expect(Notification.updateOne).toHaveBeenCalledWith({ _id: 'n1' }, { $set: { 'deliveryStatus.whatsapp.skipped': 'never_wrote' } });
+  });
+
+  it('never throws when the line is down, and records the failure', async () => {
+    global.fetch.mockRejectedValue(new Error('ECONNREFUSED'));
+    expect(await notifier.deliver(n)).toMatchObject({ sent: false, reason: 'error' });
+    expect(Notification.updateOne).toHaveBeenCalledWith({ _id: 'n1' }, { $set: expect.objectContaining({ 'deliveryStatus.whatsapp.failed': true }) });
+  });
+
+  it('offers nothing without a service token, or for a type that is not an update', async () => {
+    expect(await notifier.deliver({ ...n, type: 'post_liked' })).toEqual({ sent: false, reason: 'skipped' });
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 });
 

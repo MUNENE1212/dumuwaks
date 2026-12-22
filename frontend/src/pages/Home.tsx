@@ -6,7 +6,7 @@ import { BrandMark } from '@/components/brand/BrandMark';
 import { WhatsAppGlyph } from '@/components/common/WhatsAppButton';
 import ToolsBackdrop from '@/components/art/ToolsBackdrop';
 import { useCategories } from '@/hooks/useCategories';
-import { whatsappLink, WHATSAPP_INTENTS } from '@/config/brand';
+import { whatsappIntentLink, WA_PAGES } from '@/config/brand';
 
 /* The first eight, with icons; the rest of the live list follows them. */
 const CATEGORIES = [
@@ -106,7 +106,7 @@ const Home: React.FC = () => {
                 <ArrowRight className="h-5 w-5" />
               </Link>
               <a
-                href={whatsappLink(WHATSAPP_INTENTS.book)}
+                href={whatsappIntentLink('BOOK', WA_PAGES.home)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn btn-outline btn-lg"
@@ -297,7 +297,7 @@ const Home: React.FC = () => {
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <a
-                href={whatsappLink(WHATSAPP_INTENTS.book)}
+                href={whatsappIntentLink('BOOK', WA_PAGES.home)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn btn-whatsapp btn-lg"
@@ -356,7 +356,7 @@ const Home: React.FC = () => {
                 Join as a technician
               </Link>
               <a
-                href={whatsappLink(WHATSAPP_INTENTS.join)}
+                href={whatsappIntentLink('JOIN', WA_PAGES.home)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn btn-ghost btn-lg"

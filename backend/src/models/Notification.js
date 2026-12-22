@@ -163,7 +163,9 @@ const NotificationSchema = new Schema({
       sent: { type: Boolean, default: false },
       sentAt: Date,
       failed: { type: Boolean, default: false },
-      error: String
+      error: String,
+      // The Emen line's rules said no (never_wrote, opted_out, quiet_hours, daily_cap): not a failure.
+      skipped: String
     }
   },
 

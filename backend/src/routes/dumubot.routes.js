@@ -82,7 +82,7 @@ router.post('/chat', async (req, res) => {
     console.error('DumuBot chat error:', error);
     res.status(500).json({
       success: false,
-      message: 'Sorry, DumuBot is having trouble right now. Please try again or contact dumuwaks@ementech.co.ke'
+      message: 'Sorry, DumuBot is having trouble right now. Please try again or contact support@dumuwaks.co.ke'
     });
   }
 });
@@ -131,7 +131,7 @@ router.post('/action/:action', protect, async (req, res) => {
       case 'how-it-works':
         return res.json({
           success: true,
-          response: `Here's how Dumuwaks works:\n\n1️⃣ **Describe the job**\nWhat needs fixing and where — on the web, or send BOOK on WhatsApp to +254 799 954 672.\n\n2️⃣ **Choose a technician**\nCompare ratings, finished jobs, prices, and whether we have checked their ID.\n\n3️⃣ **Pay by M-Pesa**\n${PAY.whenAccepted}\n\n4️⃣ **Confirm the work**\n${PAY.finish}`,
+          response: `Here's how Dumuwaks works:\n\n1️⃣ **Describe the job**\nWhat needs fixing and where — on the web, or message us on WhatsApp at +254 799 954 672.\n\n2️⃣ **Choose a technician**\nCompare ratings, finished jobs, prices, and whether we have checked their ID.\n\n3️⃣ **Pay by M-Pesa**\n${PAY.whenAccepted}\n\n4️⃣ **Confirm the work**\n${PAY.finish}`,
           source: 'action'
         });
 
@@ -145,7 +145,7 @@ router.post('/action/:action', protect, async (req, res) => {
       case 'get-support':
         return res.json({
           success: true,
-          response: "Here's how to reach the Dumuwaks team 🆘\n\n💬 WhatsApp: send HELP to +254 799 954 672\n📱 Phone: +254 799 954 672\n📧 Email: dumuwaks@ementech.co.ke\n\nFor a problem with a job in progress, tap Report a problem on the booking.",
+          response: "Here's how to reach the Dumuwaks team 🆘\n\n💬 WhatsApp: +254 799 954 672, just say what is wrong\n📱 Phone: +254 799 954 672\n📧 Email: support@dumuwaks.co.ke\n\nFor a problem with a job in progress, tap Report a problem on the booking.",
           source: 'action'
         });
 

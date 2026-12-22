@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Clock, Copy } from 'lucide-react';
 import { useAppSelector } from '@/store/hooks';
-import { whatsappLink, WHATSAPP_INTENTS } from '@/config/brand';
+import { whatsappIntentLink, WA_PAGES } from '@/config/brand';
 import { mailError as apiError } from '@/services/mail.service';
 import { getManualPay, kes, PURPOSE, reportProblem, sendCode, type ManualPayView } from '@/services/manualPayments.service';
 
@@ -106,7 +106,7 @@ const ManualPayPanel: React.FC<{ bookingId: string; onChange?: () => void }> = (
         {!view.enabled && !['cancelled', 'refunded', 'paid'].includes(view.status) && (
           <p className="text-body-sm text-ink">
             M-Pesa payments are not open on the site yet.{' '}
-            <a className="text-lumen-ink underline underline-offset-2" href={whatsappLink(WHATSAPP_INTENTS.help)} target="_blank" rel="noopener noreferrer">
+            <a className="text-lumen-ink underline underline-offset-2" href={whatsappIntentLink('PAY', WA_PAGES.pay, view.bookingNumber ? `for booking ${view.bookingNumber}` : undefined)} target="_blank" rel="noopener noreferrer">
               Message us on WhatsApp
             </a>{' '}
             and we will arrange it with you.

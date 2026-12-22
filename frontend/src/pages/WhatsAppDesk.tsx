@@ -3,15 +3,9 @@ import { categoryLabel, useCategories } from '@/hooks/useCategories';
 import { Link } from 'react-router-dom';
 import { clsx } from 'clsx';
 import toast from 'react-hot-toast';
-import { ExternalLink, MapPin, RefreshCw, Send, Smartphone, X } from 'lucide-react';
-import { useAppSelector } from '@/store/hooks';
+import { ExternalLink, MapPin, RefreshCw, StickyNote } from 'lucide-react';
 import socketService from '@/services/socket';
-import whatsappService, {
-  WhatsAppLinkState,
-  WhatsAppRequest,
-  WhatsAppRequestStatus,
-  WhatsAppStatus,
-} from '@/services/whatsapp.service';
+import whatsappService, { WhatsAppRequest, WhatsAppRequestStatus, WhatsAppStatus } from '@/services/whatsapp.service';
 import { WhatsAppGlyph } from '@/components/common/WhatsAppButton';
 
 const TABS: { key: WhatsAppRequestStatus; label: string }[] = [
@@ -30,15 +24,13 @@ const URGENCY: Record<string, { label: string; cls: string }> = {
   low: { label: 'Flexible', cls: 'bg-surface-300 text-ink-muted' },
 };
 
-const LINK_STATE: Record<WhatsAppLinkState, { label: string; cls: string; dot: string }> = {
-  open: { label: 'Linked', cls: 'bg-ok/10 text-ok-ink', dot: 'bg-ok' },
-  connecting: { label: 'Waiting for scan', cls: 'bg-warn/10 text-warn-ink', dot: 'bg-warn' },
-  close: { label: 'Unlinked', cls: 'bg-fault/10 text-fault-ink', dot: 'bg-fault' },
-  no_instance: { label: 'Not set up', cls: 'bg-surface-300 text-ink-muted', dot: 'bg-ink-faint' },
-  not_configured: { label: 'Off on server', cls: 'bg-surface-300 text-ink-muted', dot: 'bg-ink-faint' },
-  unreachable: { label: 'Gateway down', cls: 'bg-fault/10 text-fault-ink', dot: 'bg-fault' },
-  unknown: { label: 'Unknown', cls: 'bg-surface-300 text-ink-muted', dot: 'bg-ink-faint' },
-};
+/**
+ * One WhatsApp number for every Emen service (2026-12-22): customers write to
+ * 0799, its assistant files their requests here, and staff answer them from
+ * the Emen Inbox, where the chat and its rules (opt-out, the 24-hour window)
+ * live. Nothing here sends on WhatsApp, and there is no second number to link.
+ */
+const EMEN_INBOX_URL = (import.meta.env.VITE_EMEN_INBOX_URL as string | undefined) || 'https://admin.ementech.co.ke/inbox';
 
 const formatPhone = (p: string) => p.replace(/^254(\d{3})(\d{3})(\d{3})$/, '+254 $1 $2 $3');
 
@@ -52,18 +44,13 @@ const timeAgo = (iso: string) => {
 
 const WhatsAppDesk: React.FC = () => {
   useCategories(); // the labels below come from the live list
-  const { user } = useAppSelector((s) => s.auth);
-  const isAdmin = user?.role === 'admin';
 
   const [status, setStatus] = useState<WhatsAppStatus | null>(null);
   const [tab, setTab] = useState<WhatsAppRequestStatus>('open');
   const [items, setItems] = useState<WhatsAppRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [reply, setReply] = useState('');
-  const [sending, setSending] = useState(false);
-  const [qr, setQr] = useState<string | null>(null);
-  const [linking, setLinking] = useState(false);
+  const [note, setNote] = useState('');
 
   const selected = useMemo(() => items.find((r) => r._id === selectedId) ?? null, [items, selectedId]);
 
@@ -84,40 +71,17 @@ const WhatsAppDesk: React.FC = () => {
     load();
   }, [load]);
 
-  // Live: new requests, link state and fresh QR codes
+  // Live: a new request from the Emen line
   useEffect(() => {
     const onRequest = (r: { reference: string; kind: string }) => {
-      toast(`New WhatsApp ${r.kind === 'booking' ? 'booking request' : 'message'} · ${r.reference}`);
+      toast(`New WhatsApp ${r.kind === 'booking' ? 'booking request' : r.kind === 'join' ? 'technician' : 'message'} · ${r.reference}`);
       if (tab === 'open') load();
     };
-    const onConnection = ({ state }: { state: WhatsAppLinkState }) => {
-      setStatus((s) => (s ? { ...s, state } : s));
-      if (state === 'open') setQr(null);
-    };
-    const onQr = ({ base64 }: { base64?: string }) => base64 && setQr(base64);
     socketService.on('whatsapp:request', onRequest);
-    socketService.on('whatsapp:connection', onConnection);
-    socketService.on('whatsapp:qr', onQr);
     return () => {
       socketService.off('whatsapp:request', onRequest);
-      socketService.off('whatsapp:connection', onConnection);
-      socketService.off('whatsapp:qr', onQr);
     };
   }, [tab, load]);
-
-  const linkPhone = async () => {
-    setLinking(true);
-    try {
-      const res = await whatsappService.connect();
-      if (res.base64) setQr(res.base64);
-      else toast('Already linked');
-      setStatus((s) => (s ? { ...s, state: res.base64 ? 'connecting' : s.state } : s));
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Could not reach the WhatsApp gateway');
-    } finally {
-      setLinking(false);
-    }
-  };
 
   const update = async (id: string, changes: Parameters<typeof whatsappService.update>[1], okText: string) => {
     try {
@@ -130,28 +94,11 @@ const WhatsAppDesk: React.FC = () => {
     }
   };
 
-  const sendReply = async () => {
-    if (!selected || !reply.trim()) return;
-    setSending(true);
-    try {
-      await whatsappService.send(selected.phone, reply.trim(), selected._id);
-      setItems((list) =>
-        list.map((r) =>
-          r._id === selected._id
-            ? { ...r, status: 'in_progress', notes: [...r.notes, { text: `→ ${reply.trim()}`, at: new Date().toISOString() }] }
-            : r
-        )
-      );
-      setReply('');
-      toast.success('Sent on WhatsApp');
-    } catch {
-      toast.error('Not sent — is the phone linked?');
-    } finally {
-      setSending(false);
-    }
+  const addNote = async () => {
+    if (!selected || !note.trim()) return;
+    await update(selected._id, { note: note.trim() }, 'Note added');
+    setNote('');
   };
-
-  const link = LINK_STATE[status?.state ?? 'unknown'];
 
   return (
     <div>
@@ -165,10 +112,7 @@ const WhatsAppDesk: React.FC = () => {
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <span className={clsx('chip', link.cls)}>
-            <span className={clsx('h-1.5 w-1.5 rounded-full', link.dot)} />
-            {link.label}
-          </span>
+          <span className="chip bg-surface-300 text-ink-muted">From the Emen line · 0799</span>
           {status?.requests && (
             <span className="font-mono text-spec text-ink-muted">
               {status.requests.open} open · {status.requests.inProgress} in progress
@@ -177,39 +121,17 @@ const WhatsAppDesk: React.FC = () => {
           <button onClick={load} className="btn btn-ghost btn-sm" aria-label="Refresh">
             <RefreshCw className={clsx('h-4 w-4', loading && 'animate-spin')} />
           </button>
-          {isAdmin && status?.state !== 'open' && status?.configured && (
-            <button onClick={linkPhone} disabled={linking} className="btn btn-primary btn-sm">
-              <Smartphone className="h-4 w-4" />
-              {linking ? 'Starting…' : 'Link phone'}
-            </button>
-          )}
         </div>
       </div>
 
-      {status && !status.configured && (
-        <div className="mt-6 rounded-md border border-line bg-surface-200 p-5 text-body-sm text-ink-muted">
-          WhatsApp is switched off on the server. Set <code className="text-ink">WHATSAPP_ENABLED</code>,{' '}
-          <code className="text-ink">EVOLUTION_API_KEY</code> and <code className="text-ink">WHATSAPP_WEBHOOK_SECRET</code>{' '}
-          in the backend environment — see <span className="font-mono">docs/WHATSAPP.md</span>.
-        </div>
-      )}
-
-      {qr && (
-        <div className="mt-6 flex flex-col gap-6 rounded-md border border-line-strong bg-surface-200 p-6 sm:flex-row sm:items-center">
-          <img src={qr} alt="WhatsApp link QR code" className="h-56 w-56 bg-white p-2" />
-          <div className="max-w-md">
-            <p className="eyebrow">Link the Dumuwaks phone</p>
-            <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-body-sm text-ink">
-              <li>Open WhatsApp on the Dumuwaks phone.</li>
-              <li>Settings → Linked devices → Link a device.</li>
-              <li>Scan this code. It refreshes on its own; this page updates when linked.</li>
-            </ol>
-            <button onClick={() => setQr(null)} className="btn btn-ghost btn-sm mt-4">
-              <X className="h-4 w-4" /> Hide
-            </button>
-          </div>
-        </div>
-      )}
+      <p className="mt-6 max-w-2xl text-body-sm text-ink-muted">
+        Requests the Emen line&rsquo;s assistant took on WhatsApp: people who need a fundi, technicians who want to join,
+        and people who asked for a person. Call them, or answer in the{' '}
+        <a href={EMEN_INBOX_URL} target="_blank" rel="noopener noreferrer" className="text-lumen-ink hover:underline">
+          Emen Inbox
+        </a>
+        , which is where the WhatsApp chat is.
+      </p>
 
       {/* Tabs */}
       <div role="tablist" className="mt-6 flex gap-6 border-b border-line">
@@ -272,7 +194,7 @@ const WhatsAppDesk: React.FC = () => {
         {/* Detail */}
         <div className="rounded-md border border-line bg-surface-200">
           {!selected ? (
-            <p className="p-8 text-center text-body-sm text-ink-muted">Pick a request to see it and reply.</p>
+            <p className="p-8 text-center text-body-sm text-ink-muted">Pick a request to see it.</p>
           ) : (
             <div>
               <div className="border-b border-line p-5">
@@ -345,21 +267,21 @@ const WhatsAppDesk: React.FC = () => {
               )}
 
               <div className="p-4">
-                <label htmlFor="wa-reply" className="eyebrow">
-                  Reply on WhatsApp
+                <label htmlFor="desk-note" className="eyebrow">
+                  Note for the team
                 </label>
                 <textarea
-                  id="wa-reply"
+                  id="desk-note"
                   rows={3}
-                  value={reply}
-                  onChange={(e) => setReply(e.target.value)}
-                  placeholder="e.g. Hi, Brian (verified electrician) can come today at 3pm. Quote KES 1,800. Shall I confirm?"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="e.g. Called her at 10:15, Brian can go tomorrow 9am. Creating the booking."
                   className="input mt-2 h-auto py-2.5"
                 />
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <button onClick={sendReply} disabled={sending || !reply.trim()} className="btn btn-primary btn-sm">
-                    <Send className="h-4 w-4" />
-                    {sending ? 'Sending…' : 'Send'}
+                  <button onClick={addNote} disabled={!note.trim()} className="btn btn-primary btn-sm">
+                    <StickyNote className="h-4 w-4" />
+                    Add note
                   </button>
                   {selected.status === 'open' && (
                     <button
@@ -377,13 +299,8 @@ const WhatsAppDesk: React.FC = () => {
                       Close
                     </button>
                   )}
-                  <a
-                    href={`https://wa.me/${selected.phone}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn btn-ghost btn-sm ml-auto"
-                  >
-                    Open chat <ExternalLink className="h-3.5 w-3.5" />
+                  <a href={EMEN_INBOX_URL} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm ml-auto">
+                    Reply in the Emen Inbox <ExternalLink className="h-3.5 w-3.5" />
                   </a>
                 </div>
                 {selected.kind === 'booking' && selected.status !== 'converted' && (
@@ -392,7 +309,7 @@ const WhatsAppDesk: React.FC = () => {
                     <Link to="/support-dashboard" className="text-lumen-ink hover:underline">
                       support dashboard
                     </Link>
-                    . Once the booking exists, its updates reach the customer on WhatsApp.
+                    . Once the booking exists, its updates reach the customer on WhatsApp from 0799.
                   </p>
                 )}
               </div>
