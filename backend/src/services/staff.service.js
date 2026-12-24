@@ -118,7 +118,10 @@ const ACTIONS = new Map(Object.entries({
   async handover(user, body, actor) {
     const next = { firstName: body.firstName, lastName: body.lastName, phoneNumber: cleanPhone(body.phoneNumber) };
     const email = body.email ? String(body.email).toLowerCase() : user.email;
-    await assertFree({ ...next, email }, user._id);
+    // Only a NEW number must be free: keeping the account's number is no conflict, even when
+    // another account shares it (production has staff on the business line).
+    const keepsPhone = next.phoneNumber === cleanPhone(user.phoneNumber);
+    await assertFree({ email, phoneNumber: keepsPhone ? undefined : next.phoneNumber }, user._id);
     const from = `${user.firstName} ${user.lastName}`.trim();
     const token = await lockWithLink(user, {
       ...next,

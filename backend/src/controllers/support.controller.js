@@ -1,8 +1,8 @@
 const SupportTicket = require('../models/SupportTicket');
 const User = require('../models/User');
+const AdminAudit = require('../models/AdminAudit');
 const Conversation = require('../models/Conversation');
 const Booking = require('../models/Booking');
-const bcrypt = require('bcryptjs');
 
 /**
  * @desc    Create a support ticket
@@ -1235,17 +1235,15 @@ exports.createCustomerAccount = async (req, res) => {
     const crypto = require('crypto');
     const userPassword = password || crypto.randomBytes(12).toString('base64url') + 'A1!';
 
-    // Hash password
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(userPassword, salt);
-
     // Create customer account
     const customer = await User.create({
       firstName,
       lastName,
       email: email?.toLowerCase(),
       phoneNumber,
-      password: hashedPassword,
+      // Plain: the User model hashes it on save. Hashing it here as well made the
+      // temporary password support gives the customer never work.
+      password: userPassword,
       role: 'customer',
       status: 'active',
       address: address || {},
@@ -1259,16 +1257,16 @@ exports.createCustomerAccount = async (req, res) => {
       isPhoneVerified: false
     });
 
-    // Create activity log
-    customer.activityLog.push({
-      action: 'account_created',
-      performedBy: req.user.id,
-      details: `Account created by support agent via ${source || 'WhatsApp'}`,
-      ipAddress: req.ip,
-      userAgent: req.headers['user-agent']
-    });
-
-    await customer.save();
+    // Who made the account, kept in the append-only staff audit (the User model
+    // has no activity log: writing one failed every request after the account
+    // was already made, so support never saw the temporary password)
+    await AdminAudit.create({
+      actor: req.user._id,
+      action: 'support.create_customer',
+      target: customer._id,
+      detail: { source: String(source || 'whatsapp').slice(0, 40) },
+      ip: String(req.ip || '').slice(0, 64),
+    }).catch((e) => console.error(`[support] audit not recorded: ${e.name}`));
 
     res.status(201).json({
       success: true,

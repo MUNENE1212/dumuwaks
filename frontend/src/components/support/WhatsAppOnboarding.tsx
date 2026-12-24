@@ -302,12 +302,13 @@ const WhatsAppOnboarding: React.FC<WhatsAppOnboardingProps> = ({ isOpen, onClose
 
                 <div>
                   <label className="block text-sm font-medium text-ink-muted mb-2">
-                    Email (Optional)
+                    Email
                   </label>
                   <div className="relative">
                     <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-ink-muted" />
                     <input
                       type="email"
+                      required
                       value={customerData.email}
                       onChange={(e) => setCustomerData({ ...customerData, email: e.target.value })}
                       className="w-full pl-10 pr-4 py-2 border border-line-strong rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500 bg-surface-200 text-ink"
@@ -369,7 +370,7 @@ const WhatsAppOnboarding: React.FC<WhatsAppOnboardingProps> = ({ isOpen, onClose
 
               <button
                 onClick={handleCreateCustomer}
-                disabled={!customerData.firstName || !customerData.lastName || !customerData.phoneNumber || isLoading}
+                disabled={!customerData.firstName || !customerData.lastName || !customerData.phoneNumber || !customerData.email || isLoading}
                 className="w-full px-6 py-3 bg-cyan-600 text-on-lumen rounded-lg hover:bg-cyan-700 disabled:opacity-50 disabled:cursor-not-allowed font-medium"
               >
                 {isLoading ? 'Creating Account...' : 'Create Account & Continue'}

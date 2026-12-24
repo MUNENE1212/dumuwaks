@@ -19,6 +19,29 @@ let io;
 /**
  * Initialize Socket.IO
  */
+/**
+ * Make every listener on `socket` unable to take the process down. In
+ * production an uncaught exception or an unhandled rejection ends the server
+ * (server.js), and a listener runs on whatever a client sends. The error is
+ * logged by name and event only, never the payload.
+ */
+function containListeners(socket) {
+  const on = socket.on.bind(socket);
+  socket.on = (event, listener) => on(event, (...args) => {
+    const fail = (e) => console.error(`[socket] ${String(event).slice(0, 40)} failed: ${e && e.name ? e.name : 'Error'}`);
+    try {
+      const out = listener(...args);
+      if (out && typeof out.catch === 'function') out.catch(fail);
+    } catch (e) {
+      fail(e);
+    }
+  });
+  return socket;
+}
+exports.containListeners = containListeners;
+
+const DEV_ORIGINS = ['http://localhost:3000', 'http://localhost:3001', 'http://localhost:5173', 'http://localhost:5174'];
+
 exports.initializeSocket = (server) => {
   io = socketIO(server, {
     cors: {
@@ -28,16 +51,20 @@ exports.initializeSocket = (server) => {
         'https://www.dumuwaks.co.ke',
         'https://dumuwaks.ementech.co.ke',
         'https://api.ementech.co.ke',
-        'http://localhost:3000',
-        'http://localhost:3001',
-        'http://localhost:5173',
-        'http://localhost:5174'
+        // Local pages only outside production
+        ...(process.env.NODE_ENV === 'production' ? [] : DEV_ORIGINS),
       ].filter(Boolean),
       methods: ['GET', 'POST'],
       credentials: true
     },
     pingTimeout: 60000,
     pingInterval: 25000
+  });
+
+  // First, before any handler module adds a listener
+  io.use((socket, next) => {
+    containListeners(socket);
+    next();
   });
 
   // Authentication middleware
