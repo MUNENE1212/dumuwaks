@@ -66,13 +66,13 @@ async function updateTechnicianStatus(technicianId, status, currentBookingId = n
 
   await technician.save();
 
-  // Broadcast status change
+  // Broadcast status change: to everyone, so only who is available. The booking
+  // they are on goes back to the technician alone (availability:updated).
   const io = getIO();
   io.emit('availability:changed', {
     technicianId,
     status,
-    lastSeen: technician.availability.lastSeen,
-    currentBookingId: technician.availability.currentBookingId
+    lastSeen: technician.availability.lastSeen
   });
 
   return {

@@ -107,11 +107,17 @@ it('queue position: the customer gets it; a stranger gets an error and no room',
 
 it('a technician going online is saved and confirmed (getIO was undefined in that service)', async () => {
   const tech = await db.createTestUser({ role: 'technician' });
+  const onlooker = await connect(await db.createTestUser({ role: 'customer' }));
   const c = await connect(tech);
   const failed = reply(c, 'availability:error');
   const done = reply(c, 'availability:updated');
+  const seen = reply(onlooker, 'availability:changed');
   c.emit('availability:update', { status: 'online' });
   expect(await done).not.toBeNull();
+  // Everyone may see who is available; not which booking they are on
+  const broadcast = await seen;
+  expect(broadcast).toMatchObject({ technicianId: String(tech._id), status: 'online' });
+  expect(broadcast).not.toHaveProperty('currentBookingId');
   expect(await failed).toBeNull();
   expect((await User.findById(tech._id).lean()).availability.status).toBe('online');
   expect(crashes).toEqual([]);
