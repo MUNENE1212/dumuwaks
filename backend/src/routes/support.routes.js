@@ -191,7 +191,9 @@ router.post(
     body('firstName').trim().notEmpty().withMessage('First name is required'),
     body('lastName').trim().notEmpty().withMessage('Last name is required'),
     body('phoneNumber').trim().notEmpty().withMessage('Phone number is required'),
-    body('email').optional().isEmail().withMessage('Valid email is required'),
+    // Every account needs an email (the User model requires one): say so instead of failing with a 500
+    body('email').trim().isEmail().withMessage('A valid email is required').normalizeEmail({ gmail_remove_dots: false }),
+    body('password').optional({ values: 'falsy' }).isString().isLength({ min: 8, max: 128 }).withMessage('Password must be 8 to 128 characters'),
     validate
   ],
   createCustomerAccount

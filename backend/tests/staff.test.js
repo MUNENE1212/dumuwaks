@@ -103,6 +103,28 @@ it('handover: same account, new person; old password, sessions and authenticator
   expect(sent[0]).toMatchObject({ to: 'desk@example.com', kind: 'handover' });
 });
 
+it('handover keeps a number another account shares; a new number must still be free', async () => {
+  // As in production: support@ is on the same business number as admin@ and a customer.
+  // Production has no unique index on the phone (autoIndex is off); the test database does.
+  await User.collection.dropIndex('phoneNumber_1');
+  const shared = '0799954672';
+  await User.updateOne({ _id: admin._id }, { $set: { phoneNumber: shared } });
+  const desk = await db.createTestUser({ role: 'support', email: 'desk2@example.com' });
+  await User.updateOne({ _id: desk._id }, { $set: { phoneNumber: shared } });
+  const taken = await db.createTestUser({ role: 'customer' });
+
+  const keep = await post(`/${desk._id}/handover`, { firstName: 'Neema', lastName: 'Achieng', phoneNumber: '0799 954 672' });
+  expect(keep.status).toBe(200);
+  expect(await User.findById(desk._id)).toMatchObject({ firstName: 'Neema', phoneNumber: shared });
+
+  const clash = await post(`/${desk._id}/handover`, { firstName: 'Neema', lastName: 'Achieng', phoneNumber: taken.phoneNumber });
+  expect([clash.status, clash.body.code]).toEqual([409, 'IN_USE']);
+  expect((await User.findById(desk._id)).phoneNumber).toBe(shared);
+
+  await User.collection.deleteMany({});
+  await User.collection.createIndex({ phoneNumber: 1 }, { unique: true }); // as the other tests expect
+});
+
 it('an admin may hand over their own account, but not demote, deactivate or reset themselves', async () => {
   for (const [action, body] of [['role', { role: 'support' }], ['deactivate', {}], ['reset-2fa', {}], ['reset-password', {}]]) {
     const res = await post(`/${admin._id}/${action}`, body);

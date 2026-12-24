@@ -78,10 +78,15 @@ const createIndexes = async () => {
     await require('../models/ManualLedgerEntry').createIndexes();
     await require('../models/Report').createIndexes(); // one open report per reporter, person and kind
     await require('../models/MailAdminAudit').createIndexes();
+    // One request per Emen-line message (idempotency key) and unique references:
+    // without these a retried webhook files the same request twice
+    await require('../models/WhatsAppRequest').createIndexes();
 
     console.log('✅ Database indexes ensured successfully');
+    return true;
   } catch (error) {
     console.error('❌ Error ensuring indexes:', error.message);
+    return false;
   }
 };
 

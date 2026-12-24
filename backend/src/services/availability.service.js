@@ -8,7 +8,9 @@
 const mongoose = require('mongoose');
 const User = require('../models/User');
 const Booking = require('../models/Booking');
-const { getIO } = require('../config/socket');
+// Looked up when used: config/socket loads this file while it is itself still
+// loading, so a destructured getIO here was undefined and every call threw.
+const getIO = () => require('../config/socket').getIO();
 
 /**
  * Availability status enum
@@ -64,13 +66,13 @@ async function updateTechnicianStatus(technicianId, status, currentBookingId = n
 
   await technician.save();
 
-  // Broadcast status change
+  // Broadcast status change: to everyone, so only who is available. The booking
+  // they are on goes back to the technician alone (availability:updated).
   const io = getIO();
   io.emit('availability:changed', {
     technicianId,
     status,
-    lastSeen: technician.availability.lastSeen,
-    currentBookingId: technician.availability.currentBookingId
+    lastSeen: technician.availability.lastSeen
   });
 
   return {
@@ -121,7 +123,7 @@ async function updateStatusBasedOnBooking(technicianId, bookingStatus, bookingId
  */
 async function calculateQueuePosition(bookingId) {
   const booking = await Booking.findById(bookingId)
-    .populate('technician', 'availability')
+    .populate('technician', 'firstName lastName availability')
     .populate('customer', 'firstName lastName');
 
   if (!booking) {
@@ -149,10 +151,6 @@ async function calculateQueuePosition(bookingId) {
 
   // Estimate wait time (assume 1 hour per booking on average)
   const estimatedWaitMinutes = position * 60;
-
-  // Update booking's queue position
-  booking.queuePosition = position;
-  await booking.save();
 
   // Notify customer of queue position
   const io = getIO();

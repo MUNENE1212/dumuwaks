@@ -200,8 +200,7 @@ function registerPricingHandlers(io) {
      * Unsubscribe from counter-offer updates
      */
     socket.on('counter_offer:unsubscribe', (data) => {
-      const { bookingId } = data;
-      socket.leave(`counter_offer:${bookingId}`);
+      socket.leave(`counter_offer:${String((data && data.bookingId) || '')}`);
     });
 
     /**

@@ -54,7 +54,8 @@ function registerMessagingHandlers(io) {
       }
     };
 
-    socket.on('message:delivered', async ({ messageId } = {}) => {
+    socket.on('message:delivered', async (payload) => {
+      const { messageId } = payload || {};
       try {
         const found = await messageFor(socket, messageId);
         if (!found) return refuse();
@@ -69,7 +70,8 @@ function registerMessagingHandlers(io) {
       return undefined;
     });
 
-    socket.on('message:read', async ({ messageId } = {}) => {
+    socket.on('message:read', async (payload) => {
+      const { messageId } = payload || {};
       try {
         const found = await messageFor(socket, messageId);
         if (!found) return refuse();
@@ -89,7 +91,8 @@ function registerMessagingHandlers(io) {
       return undefined;
     });
 
-    socket.on('conversation:mark_read', async ({ conversationId } = {}) => {
+    socket.on('conversation:mark_read', async (payload) => {
+      const { conversationId } = payload || {};
       try {
         const conversation = await requireParticipant(socket, conversationId);
         if (!conversation) return refuse('Not a participant');
@@ -100,7 +103,8 @@ function registerMessagingHandlers(io) {
       return undefined;
     });
 
-    socket.on('typing:start', async ({ conversationId } = {}) => {
+    socket.on('typing:start', async (payload) => {
+      const { conversationId } = payload || {};
       try {
         const conversation = await requireParticipant(socket, conversationId);
         if (!conversation) return;
@@ -115,7 +119,8 @@ function registerMessagingHandlers(io) {
     socket.on('voice:upload_start', relay('voice:upload_start', (d) => ({ duration: Number.isFinite(d.duration) ? Math.min(Math.max(d.duration, 0), 600) : undefined })));
     socket.on('voice:upload_complete', relay('voice:upload_complete', (d) => ({ messageId: valid(String(d.messageId || '')) ? d.messageId : undefined })));
 
-    socket.on('message:react', async ({ messageId, emoji } = {}) => {
+    socket.on('message:react', async (payload) => {
+      const { messageId, emoji } = payload || {};
       try {
         if (typeof emoji !== 'string' || emoji.length === 0 || emoji.length > 16) return refuse('Choose a reaction');
         const found = await messageFor(socket, messageId);
@@ -134,7 +139,8 @@ function registerMessagingHandlers(io) {
     });
 
     // Deleting happens through the API, which tells everyone. This only repeats a deletion that really happened.
-    socket.on('message:deleted', async ({ messageId } = {}) => {
+    socket.on('message:deleted', async (payload) => {
+      const { messageId } = payload || {};
       try {
         const found = await messageFor(socket, messageId);
         if (!found) return refuse();
@@ -147,7 +153,8 @@ function registerMessagingHandlers(io) {
       return undefined;
     });
 
-    socket.on('message:edited', async ({ messageId, newText } = {}) => {
+    socket.on('message:edited', async (payload) => {
+      const { messageId, newText } = payload || {};
       try {
         const found = await messageFor(socket, messageId);
         if (!found || String(found.message.sender) !== socket.userId) return refuse();

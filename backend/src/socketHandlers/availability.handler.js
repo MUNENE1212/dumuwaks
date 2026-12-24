@@ -14,6 +14,7 @@ const {
   getTechnicianStatus,
   AVAILABILITY_STATUS
 } = require('../services/availability.service');
+const { requireBookingParty } = require('./guards');
 
 /**
  * Register availability socket handlers
@@ -104,7 +105,11 @@ function registerAvailabilityHandlers(io) {
      */
     socket.on('queue:subscribe', async (data) => {
       try {
-        const { bookingId } = data;
+        const bookingId = String((data && data.bookingId) || '');
+        // Only the booking's customer, its technician or staff
+        if (!(await requireBookingParty(socket, bookingId))) {
+          return socket.emit('queue:error', { error: 'Not allowed' });
+        }
 
         // Join booking room for queue updates
         socket.join(`queue:${bookingId}`);
@@ -125,8 +130,7 @@ function registerAvailabilityHandlers(io) {
      * Unsubscribe from queue updates
      */
     socket.on('queue:unsubscribe', (data) => {
-      const { bookingId } = data;
-      socket.leave(`queue:${bookingId}`);
+      socket.leave(`queue:${String((data && data.bookingId) || '')}`);
     });
 
     /**
