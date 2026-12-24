@@ -34,6 +34,8 @@ require('./config/clientUrl').warnIfClientUrlWrong();
 // Mail: verify the SMTP login at boot and every 30 minutes; /health reports the state.
 const { startMailMonitor } = require('./services/email.service');
 if (process.env.NODE_ENV !== 'test') startMailMonitor();
+// Outreach: emails an admin started are sent a few a minute, 08:00-18:00, at most 40 a day.
+if (process.env.NODE_ENV !== 'test') require('./services/outreachRunner').start();
 
 connectDB().then(() => {
   // Create indexes after connection
@@ -203,6 +205,9 @@ app.use('/api/v1/reports', require('./routes/reports.routes'));
 app.use('/api/v1/admin', require('./routes/launch.routes'));
 app.use('/api/v1/admin/staff', require('./routes/staff.routes'));
 app.use('/api/v1/admin/categories', require('./routes/adminCategory.routes'));
+app.use('/api/v1/admin/outreach', require('./routes/outreach.routes'));
+app.use('/api/v1/admin/traffic', require('./routes/traffic.routes').admin);
+app.use('/api/v1/public', require('./routes/traffic.routes').hit);
 app.use('/api/v1/admin', require('./routes/admin.routes'));
 app.use('/api/v1/admin/analytics', require('./routes/analytics.routes'));
 app.use('/api/v1/public', require('./routes/traction.routes'));

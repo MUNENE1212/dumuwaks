@@ -17,7 +17,7 @@ const MAX_FAILURES_IN_A_ROW = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const RESERVED_DOMAIN = /@(?:.*\.)?(?:example\.[a-z.]+|[^@]*\.(?:example|test|invalid|localhost))$/i;
-const FIELDS = 'firstName email role status deletedAt isEmailVerified notificationPreferences.email.marketing emailMarketingConsent createdAt';
+const FIELDS = 'firstName email role status deletedAt isEmailVerified notificationPreferences.email.marketing emailMarketingConsent createdAt kyc.verified';
 
 class CampaignRefused extends Error {
   constructor(reason) {
@@ -27,7 +27,12 @@ class CampaignRefused extends Error {
   }
 }
 
-function getCampaign(id) {
+/**
+ * A built-in campaign by id, or one an admin wrote (services/email/outreach.js),
+ * passed in already built. Either way the same rules below apply to it.
+ */
+function getCampaign(id, given) {
+  if (given) return given;
   const campaign = Object.prototype.hasOwnProperty.call(CAMPAIGNS, id) ? CAMPAIGNS[id] : null;
   if (!campaign) throw new CampaignRefused(`unknown campaign "${id}"`);
   return campaign;
@@ -40,6 +45,8 @@ function skipReason(campaign, user) {
   if (!user.email) return 'no_email';
   if (RESERVED_DOMAIN.test(user.email)) return 'test_address';
   if (!campaign.roles.includes(user.role)) return 'other_role';
+  const outside = campaign.audience?.(user);
+  if (outside) return outside;
   if (campaign.kind === 'marketing') {
     if (user.notificationPreferences?.email?.marketing !== true) return 'not_opted_in';
     // Anyone can type a stranger's address at sign-up and tick the box. Consent
@@ -50,8 +57,8 @@ function skipReason(campaign, user) {
 }
 
 /** Who would get it and who would not. Counts only: no address leaves here. */
-async function plan(id) {
-  const campaign = getCampaign(id);
+async function plan(id, given) {
+  const campaign = getCampaign(id, given);
   const [users, rows] = await Promise.all([
     User.find({}).select(FIELDS).sort({ createdAt: 1 }).lean(),
     CampaignSend.find({ campaign: id }).select('user status').lean(),
@@ -118,8 +125,8 @@ async function claim(id, user, version, now) {
  * Send to one account. Reads the account again first, so a person who opted
  * out a second ago is skipped. There is deliberately no option to override this.
  */
-async function sendToAccount(id, userId, { sendEmail, now }) {
-  const campaign = getCampaign(id);
+async function sendToAccount(id, userId, { sendEmail, now, campaign: given }) {
+  const campaign = getCampaign(id, given);
   const blocked = campaign.blocked?.();
   if (blocked) throw new CampaignRefused(blocked);
   const user = await User.findById(userId).select(FIELDS).lean();
@@ -154,8 +161,8 @@ async function sendToAccount(id, userId, { sendEmail, now }) {
  * Run a campaign for at most `limit` people.
  * clock and sleep are parameters so tests do not wait.
  */
-async function runCampaign(id, { limit, sendEmail, retryRefused = false, clock = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), onProgress = () => {} }) {
-  const campaign = getCampaign(id);
+async function runCampaign(id, { limit, sendEmail, campaign: given, retryRefused = false, clock = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), onProgress = () => {} }) {
+  const campaign = getCampaign(id, given);
   const blocked = campaign.blocked?.();
   if (blocked) throw new CampaignRefused(blocked);
   if (!(Number.isInteger(limit) && limit > 0)) throw new CampaignRefused('--limit must be a whole number above 0');
@@ -165,7 +172,7 @@ async function runCampaign(id, { limit, sendEmail, retryRefused = false, clock =
   await CampaignSend.createIndexes();
   if (retryRefused) await CampaignSend.deleteMany({ campaign: id, status: 'refused' });
 
-  const { recipients } = await plan(id);
+  const { recipients } = await plan(id, campaign);
   const out = { campaign: id, sent: 0, refused: 0, unknown: 0, skipped: 0, stopped: null };
   let failures = 0;
 
@@ -200,7 +207,7 @@ async function runCampaign(id, { limit, sendEmail, retryRefused = false, clock =
 
     let result;
     try {
-      result = await sendToAccount(id, userId, { sendEmail, now: clock() });
+      result = await sendToAccount(id, userId, { sendEmail, now: clock(), campaign });
     } catch (e) {
       if (e instanceof CampaignRefused) { // changed their mind while we waited
         await CampaignSend.deleteOne({ _id: row._id });
@@ -250,4 +257,4 @@ async function sendProof(address, { ids = Object.keys(CAMPAIGNS), sendEmail, now
   return out;
 }
 
-module.exports = { plan, runCampaign, sendToAccount, sendProof, skipReason, takeSlot, CampaignRefused, DAILY_CAP, INTERVAL_MS };
+module.exports = { plan, runCampaign, sendToAccount, sendProof, skipReason, takeSlot, headersFor, CampaignRefused, DAILY_CAP, INTERVAL_MS, OPEN_HOUR, CLOSE_HOUR };

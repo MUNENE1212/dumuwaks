@@ -137,4 +137,4 @@ const CAMPAIGNS = {
   },
 };
 
-module.exports = { CAMPAIGNS, seasonLine, kenyaTime };
+module.exports = { CAMPAIGNS, seasonLine, kenyaTime, compose };
