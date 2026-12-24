@@ -109,7 +109,7 @@ pm2 reload dumuwaks-backend
 pm2 monit
 ```
 
-Configuration: `ecosystem.config.js`
+Configuration: `backend/ecosystem.config.js` (cluster mode, one instance, `wait_ready`): a reload starts the new process and stops the old one only once the new one has connected to the database, so the API stays up through a deploy.
 
 ## Nginx Configuration
 

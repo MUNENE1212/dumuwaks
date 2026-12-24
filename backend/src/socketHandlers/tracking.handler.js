@@ -30,6 +30,7 @@
  */
 
 const trackingService = require('../services/tracking.service');
+const lifecycle = require('../config/lifecycle');
 const Booking = require('../models/Booking');
 
 /**
@@ -449,9 +450,9 @@ function registerTrackingHandlers(socketIo) {
   });
 
   // Set up periodic cleanup of expired sessions (every 30 minutes)
-  setInterval(() => {
+  lifecycle.every(30 * 60 * 1000, () => {
     const cleaned = trackingService.cleanupExpiredSessions();
-  }, 30 * 60 * 1000);
+  });
 }
 
 module.exports = {

@@ -25,6 +25,7 @@
  */
 
 const analyticsService = require('../services/analytics.service');
+const lifecycle = require('../config/lifecycle');
 const User = require('../models/User');
 
 /**
@@ -249,10 +250,10 @@ function broadcastActivity(type, data) {
  */
 function startMetricsInterval() {
   if (metricsInterval) {
-    clearInterval(metricsInterval);
+    lifecycle.cancel(metricsInterval);
   }
 
-  metricsInterval = setInterval(broadcastMetricsUpdate, METRICS_UPDATE_INTERVAL);
+  metricsInterval = lifecycle.every(METRICS_UPDATE_INTERVAL, broadcastMetricsUpdate);
 }
 
 /**
@@ -260,7 +261,7 @@ function startMetricsInterval() {
  */
 function stopMetricsInterval() {
   if (metricsInterval) {
-    clearInterval(metricsInterval);
+    lifecycle.cancel(metricsInterval);
     metricsInterval = null;
   }
 }

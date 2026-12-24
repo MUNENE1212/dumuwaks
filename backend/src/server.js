@@ -15,7 +15,9 @@ const rateLimit = require('express-rate-limit');
 const swaggerUi = require('swagger-ui-express');
 const swaggerSpec = require('./config/swagger');
 const { connectDB, createIndexes } = require('./config/db');
-const { initializeSocket } = require('./config/socket');
+const http = require('http');
+const mongoose = require('mongoose');
+const { initializeSocket, getIO } = require('./config/socket');
 
 // Initialize Express app
 const app = express();
@@ -32,12 +34,14 @@ require('./config/manualPayments').assertSafe();
 // Email links: a wrong CLIENT_WEB_URL breaks verification quietly, so say so at boot.
 require('./config/clientUrl').warnIfClientUrlWrong();
 // Mail: verify the SMTP login at boot and every 30 minutes; /health reports the state.
-const { startMailMonitor } = require('./services/email.service');
+const { startMailMonitor, stopMailMonitor } = require('./services/email.service');
+const lifecycle = require('./config/lifecycle');
 if (process.env.NODE_ENV !== 'test') startMailMonitor();
 // Outreach: emails an admin started are sent a few a minute, 08:00-18:00, at most 40 a day.
 if (process.env.NODE_ENV !== 'test') require('./services/outreachRunner').start();
 
-connectDB().then(() => {
+// The server listens only once this is done (see SERVER below)
+const dbReady = connectDB().then(() => {
   // Create indexes after connection
   createIndexes();
   // Escrow jobs: STK/payout polling, auto-release/refund, daily reconciliation
@@ -289,8 +293,16 @@ app.use((err, req, res, next) => {
 // ===== SERVER =====
 const PORT = process.env.PORT || 5000;
 
-const server = app.listen(PORT, () => {
-  console.log(`
+const server = http.createServer(app);
+initializeSocket(server);
+
+// Listen only once the database is connected, then tell PM2 we are ready. On a
+// deploy PM2 (cluster mode, wait_ready) starts the new process and stops the
+// old one only after this message, so nobody meets a closed port or a server
+// that cannot reach its database. connectDB exits the process if it fails.
+dbReady.then(() => {
+  server.listen(PORT, () => {
+    console.log(`
 ╔═══════════════════════════════════════╗
 ║     🚀 Dumu Waks Server Started      ║
 ╠═══════════════════════════════════════╣
@@ -299,31 +311,49 @@ const server = app.listen(PORT, () => {
 ║  URL: http://localhost:${PORT}${' '.repeat(17 - PORT.toString().length)} ║
 ╚═══════════════════════════════════════╝
   `);
+    if (process.send) process.send('ready');
+  });
 });
 
-// Initialize Socket.IO
-initializeSocket(server);
-
-// Graceful shutdown handler — drains in-flight requests before closing
-const gracefulShutdown = (signal) => {
+// Graceful shutdown. Order matters: nothing new starts, then connections
+// close and in-flight requests finish, and only then the database closes.
+// Closing it first made every deploy log a burst of MongoClientClosedError.
+const SHUTDOWN_MS = 10 * 1000; // PM2's kill_timeout (ecosystem.config.js) is longer
+let stopping = false;
+const gracefulShutdown = async (signal) => {
+  if (stopping) return;
+  stopping = true;
   console.log(`\n${signal} received — starting graceful shutdown...`);
-  server.close(async () => {
-    console.log('HTTP server closed — no longer accepting connections');
-    try {
-      const mongoose = require('mongoose');
-      if (mongoose.connection.readyState === 1) {
-        await mongoose.connection.close();
-        console.log('MongoDB connection closed');
-      }
-    } catch (_) {}
-    process.exit(0);
-  });
-
-  // Force shutdown if draining takes too long (PM2 kill_timeout is 5s)
   setTimeout(() => {
     console.error('Graceful shutdown timed out — forcing exit');
     process.exit(1);
-  }, 4000);
+  }, SHUTDOWN_MS).unref();
+
+  // 1. Timers, scheduled jobs and the outreach sender stop
+  lifecycle.beginShutdown();
+  require('node-cron').getTasks().forEach((task) => task.stop());
+  stopMailMonitor();
+  require('./services/outreachRunner').stop();
+
+  // 2. No new connections; socket connections drop at the transport, which
+  // clients retry at once and so reach the new process (a socket.io
+  // disconnect would tell them not to come back); running requests finish
+  await new Promise((resolve) => {
+    server.close(() => resolve());
+    getIO().engine.close();
+    server.closeIdleConnections();
+  });
+  console.log('HTTP server closed — in-flight requests finished');
+
+  // 3. Work those requests started gets a moment, then the database closes
+  await new Promise((r) => setTimeout(r, 500));
+  try {
+    if (mongoose.connection.readyState === 1) {
+      await mongoose.connection.close();
+      console.log('MongoDB connection closed');
+    }
+  } catch (_) {}
+  process.exit(0);
 };
 
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));

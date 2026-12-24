@@ -13,6 +13,7 @@ const db = require('./utils/dbHandler');
 const User = require('../src/models/User');
 const Booking = require('../src/models/Booking');
 const socketConfig = require('../src/config/socket');
+const lifecycle = require('../src/config/lifecycle');
 
 let server;
 let url;
@@ -120,5 +121,26 @@ it('a technician going online is saved and confirmed (getIO was undefined in tha
   expect(broadcast).not.toHaveProperty('currentBookingId');
   expect(await failed).toBeNull();
   expect((await User.findById(tech._id).lean()).availability.status).toBe('online');
+  expect(crashes).toEqual([]);
+});
+
+it('during a deploy the old process stops its timers and does not mark people offline', async () => {
+  const tech = await db.createTestUser({ role: 'technician' });
+  const c = await connect(tech);
+  const done = reply(c, 'availability:updated');
+  c.emit('availability:update', { status: 'online' });
+  expect(await done).not.toBeNull();
+  expect(lifecycle._timers.size).toBeGreaterThan(0); // the handlers' intervals are registered
+
+  lifecycle.beginShutdown();
+  try {
+    expect(lifecycle._timers.size).toBe(0);
+    c.close(); // as when the old process drops its connections
+    await wait(800);
+    // They are reconnecting to the new process, not going offline
+    expect((await User.findById(tech._id).lean()).availability.status).toBe('online');
+  } finally {
+    lifecycle._reset();
+  }
   expect(crashes).toEqual([]);
 });

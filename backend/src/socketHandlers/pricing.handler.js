@@ -11,6 +11,7 @@ const {
   getSurgeInfo,
   calculateDynamicPrice
 } = require('../services/dynamicPricing.service');
+const lifecycle = require('../config/lifecycle');
 
 const Booking = require('../models/Booking');
 
@@ -219,14 +220,16 @@ function registerPricingHandlers(io) {
  * Start periodic surge alert broadcast to all subscribers
  * @param {Object} io - Socket.IO server instance
  */
+const SURGE_BROADCAST_MS = 30 * 1000;
+
 function startSurgeBroadcast(io) {
   // Clear existing interval if any
   if (surgeBroadcastInterval) {
-    clearInterval(surgeBroadcastInterval);
+    lifecycle.cancel(surgeBroadcastInterval);
   }
 
   // Broadcast surge alerts every 30 seconds
-  surgeBroadcastInterval = setInterval(async () => {
+  surgeBroadcastInterval = lifecycle.every(SURGE_BROADCAST_MS, async () => {
     try {
       const surgeAlerts = await getSurgeAlerts();
 
@@ -241,7 +244,7 @@ function startSurgeBroadcast(io) {
     } catch (error) {
       console.error('Error in surge broadcast:', error);
     }
-  }, 30000); // Every 30 seconds
+  });
 }
 
 /**

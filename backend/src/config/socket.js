@@ -1,6 +1,7 @@
 const socketIO = require('socket.io');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const lifecycle = require('./lifecycle');
 const { registerTrackingHandlers } = require('../socketHandlers/tracking.handler');
 const { registerBookingNotificationHandlers } = require('../socketHandlers/bookingNotification.handler');
 const { registerMessagingHandlers } = require('../socketHandlers/messaging.handler');
@@ -174,6 +175,8 @@ exports.initializeSocket = (server) => {
     // Handle disconnect
     // Offline only when their last device has gone: closing one tab keeps the phone online
     socket.on('disconnect', async () => {
+      // A deploy: they are reconnecting to the new process, not going offline
+      if (lifecycle.isShuttingDown()) return;
       try {
         const left = await io.in(socket.userId).fetchSockets();
         if (left.length === 0) updateUserOnlineStatus(socket.userId, false);
