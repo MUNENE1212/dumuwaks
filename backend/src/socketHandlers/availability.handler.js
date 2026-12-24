@@ -14,12 +14,15 @@ const {
   getTechnicianStatus,
   AVAILABILITY_STATUS
 } = require('../services/availability.service');
+const lifecycle = require('../config/lifecycle');
 const { requireBookingParty } = require('./guards');
 
 /**
  * Register availability socket handlers
  * @param {Object} io - Socket.IO server instance
  */
+const AUTO_AWAY_CHECK_MS = 60 * 1000;
+
 function registerAvailabilityHandlers(io) {
   // Track activity timestamps for auto-away feature
   const technicianActivity = new Map();
@@ -169,6 +172,8 @@ function registerAvailabilityHandlers(io) {
      * Handle disconnect - set technician to offline
      */
     socket.on('disconnect', async () => {
+      // A deploy: they are reconnecting to the new process, not going offline
+      if (lifecycle.isShuttingDown()) return;
       try {
         if (socket.user.role === 'technician') {
           // Set to offline
@@ -190,7 +195,7 @@ function registerAvailabilityHandlers(io) {
    * Periodic task to set inactive technicians to away
    * Runs every minute
    */
-  setInterval(async () => {
+  lifecycle.every(AUTO_AWAY_CHECK_MS, async () => {
     try {
       const now = Date.now();
       const fiveMinutes = 5 * 60 * 1000;
@@ -214,7 +219,7 @@ function registerAvailabilityHandlers(io) {
     } catch (error) {
       console.error('Error in auto-away check:', error);
     }
-  }, 60000); // Every minute
+  });
 }
 
 module.exports = {
