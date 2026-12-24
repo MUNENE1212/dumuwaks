@@ -22,6 +22,8 @@ import { getDashboardStats } from '@/services/admin.service';
 import type { DashboardMetrics } from '@/types/admin';
 import FinancePanel from '@/components/admin/FinancePanel';
 import TractionPanel from '@/components/admin/TractionPanel';
+import TrafficPanel from '@/components/admin/TrafficPanel';
+import OutreachPanel from '@/components/admin/OutreachPanel';
 
 /**
  * Admin Dashboard Page Component
@@ -148,6 +150,16 @@ const AdminDashboard: React.FC = () => {
       return <TractionPanel />;
     }
 
+
+    // Site visits, sources, WhatsApp taps and what they turned into
+    if (path === '/admin/traffic') {
+      return <TrafficPanel />;
+    }
+
+    // Email to groups of people
+    if (path === '/admin/outreach') {
+      return <OutreachPanel />;
+    }
 
     // Every kind of work people can offer and book
     if (path === '/admin/services') {

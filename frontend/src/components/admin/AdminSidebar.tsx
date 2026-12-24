@@ -135,6 +135,18 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
           path: '/technician-desk',
         },
         {
+          id: 'whatsapp-desk',
+          label: 'WhatsApp requests',
+          icon: Icons.Mail,
+          path: '/whatsapp-desk',
+        },
+        {
+          id: 'support-desk',
+          label: 'Support desk',
+          icon: Icons.Users,
+          path: '/support-dashboard',
+        },
+        {
           id: 'reports-desk',
           label: 'Reports about people',
           icon: Icons.Reports,
@@ -182,11 +194,23 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
           icon: Icons.Users,
           path: '/admin/users',
         },
+        {
+          id: 'outreach',
+          label: 'Email outreach',
+          icon: Icons.Mail,
+          path: '/admin/outreach',
+        },
       ],
     },
     {
       title: 'Analytics',
       items: [
+        {
+          id: 'traffic',
+          label: 'Traffic',
+          icon: Icons.Reports,
+          path: '/admin/traffic',
+        },
         {
           id: 'traction',
           label: 'Traction',

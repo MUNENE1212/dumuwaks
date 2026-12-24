@@ -1,0 +1,107 @@
+/**
+ * Admin email (group outreach and one-to-one) and the traffic report.
+ * Backend: routes/outreach.routes.js and routes/traffic.routes.js.
+ */
+import axios from '@/lib/axios';
+
+export type OutreachRole = 'customer' | 'technician' | 'corporate';
+export type OutreachStatus = 'draft' | 'sending' | 'paused' | 'done' | 'cancelled';
+
+export interface OutreachInput {
+  title: string;
+  kind: 'service' | 'marketing';
+  audience: {
+    roles: OutreachRole[];
+    emailVerifiedOnly?: boolean;
+    idCheckedOnly?: boolean;
+    joinedAfter?: string;
+    joinedBefore?: string;
+  };
+  subject: string;
+  heading: string;
+  body: string;
+  button?: { label?: string; href?: string };
+}
+
+export interface Outreach extends OutreachInput {
+  _id: string;
+  status: OutreachStatus;
+  stoppedReason?: string;
+  createdAt: string;
+  startedAt?: string;
+  finishedAt?: string;
+  problem: string | null;
+  progress: { sent: number; refused: number; unknown: number; claimed: number };
+}
+
+export interface OutreachRules {
+  dailyCap: number;
+  secondsApart: number;
+  hours: string;
+}
+
+export interface OutreachPlan {
+  report: { total: number; toSend: Record<string, number>; skipped: Record<string, number> };
+  problem: string | null;
+  preview: { subject: string; html: string; text: string } | null;
+}
+
+const BASE = '/admin/outreach';
+
+export async function listOutreach(): Promise<{ items: Outreach[]; rules: OutreachRules }> {
+  const { data } = await axios.get(BASE);
+  return { items: data.data, rules: data.rules };
+}
+export async function createOutreach(input: OutreachInput): Promise<Outreach> {
+  return (await axios.post(BASE, input)).data.data;
+}
+export async function updateOutreach(id: string, input: Partial<OutreachInput>): Promise<Outreach> {
+  return (await axios.patch(`${BASE}/${id}`, input)).data.data;
+}
+export async function deleteOutreach(id: string): Promise<void> {
+  await axios.delete(`${BASE}/${id}`);
+}
+export async function planOutreach(id: string): Promise<OutreachPlan> {
+  return (await axios.get(`${BASE}/${id}/plan`)).data.data;
+}
+export async function proofOutreach(id: string): Promise<string> {
+  return (await axios.post(`${BASE}/${id}/proof`)).data.message;
+}
+export async function startOutreach(id: string, totp: string): Promise<string> {
+  return (await axios.post(`${BASE}/${id}/start`, { totp })).data.message;
+}
+export async function pauseOutreach(id: string): Promise<void> {
+  await axios.post(`${BASE}/${id}/pause`);
+}
+export async function cancelOutreach(id: string): Promise<void> {
+  await axios.post(`${BASE}/${id}/cancel`);
+}
+export async function emailPerson(userId: string, subject: string, message: string): Promise<string> {
+  return (await axios.post(`${BASE}/direct/${userId}`, { subject, message })).data.message;
+}
+
+export interface TrafficDay {
+  day: string;
+  views: number;
+  visitors: number;
+  wa: number;
+  signups: number;
+  technicians: number;
+  bookings: number;
+  requests: number;
+}
+export interface TrafficReport {
+  days: number;
+  from: string;
+  to: string;
+  totals: Omit<TrafficDay, 'day'>;
+  series: TrafficDay[];
+  pages: { key: string; count: number }[];
+  sources: { key: string; count: number }[];
+  devices: { key: string; count: number }[];
+  whatsapp: { key: string; count: number }[];
+  countingSince: string | null;
+}
+export async function getTraffic(days: number): Promise<TrafficReport> {
+  return (await axios.get('/admin/traffic', { params: { days } })).data.data;
+}

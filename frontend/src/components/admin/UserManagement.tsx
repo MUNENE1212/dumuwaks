@@ -19,6 +19,8 @@ import Button from '@/components/ui/Button';
 import toast from 'react-hot-toast';
 import VerifiedBadge, { isVerifiedTechnician } from '@/components/common/VerifiedBadge';
 import { setTechnicianVerification } from '@/services/admin.service';
+import { emailPerson } from '@/services/outreach.service';
+import { getErrorMessage } from '@/lib/errorUtils';
 
 /**
  * User role options
@@ -75,6 +77,78 @@ const formatDate = (dateString: string): string => {
     month: 'short',
     day: 'numeric',
   });
+};
+
+/**
+ * One email to this person, about their account. Sent from the DumuWaks
+ * address with support@ as the reply address; recorded with who sent it.
+ */
+const EmailPerson: React.FC<{ userId: string; name: string; hasEmail: boolean }> = ({ userId, name, hasEmail }) => {
+  const [open, setOpen] = useState(false);
+  const [subject, setSubject] = useState('');
+  const [message, setMessage] = useState('');
+  const [sending, setSending] = useState(false);
+  useEffect(() => {
+    setOpen(false);
+    setSubject('');
+    setMessage('');
+  }, [userId]);
+  if (!hasEmail) return null;
+  const send = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSending(true);
+    try {
+      toast.success(await emailPerson(userId, subject, message));
+      setOpen(false);
+      setSubject('');
+      setMessage('');
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setSending(false);
+    }
+  };
+  return (
+    <div className="glass-card rounded-lg p-4 space-y-3">
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-semibold text-bone">Email {name}</h3>
+        {!open && (
+          <button type="button" className="btn btn-outline btn-sm" onClick={() => setOpen(true)}>
+            Write an email
+          </button>
+        )}
+      </div>
+      {open && (
+        <form onSubmit={send} className="space-y-3">
+          <input
+            className="h-11 w-full rounded-sm border border-line-strong bg-surface-300 px-3 text-body-sm text-ink"
+            placeholder="Subject"
+            value={subject}
+            onChange={(e) => setSubject(e.target.value)}
+            maxLength={120}
+            required
+          />
+          <textarea
+            className="min-h-[140px] w-full rounded-sm border border-line-strong bg-surface-300 p-3 text-body-sm text-ink"
+            placeholder="Message. Leave a blank line between paragraphs."
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            maxLength={5000}
+            required
+          />
+          <p className="text-xs text-steel">Replies go to the support mailbox.</p>
+          <div className="flex gap-2">
+            <button type="submit" className="btn btn-primary btn-sm" disabled={sending}>
+              {sending ? 'Sending…' : 'Send'}
+            </button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
 };
 
 /**
@@ -227,6 +301,8 @@ const UserDetailModal: React.FC<UserDetailModalProps> = ({
               </div>
             </div>
           </div>
+
+          <EmailPerson userId={user._id} name={user.firstName} hasEmail={Boolean(user.email)} />
 
           {/* Stats */}
           <div className="grid grid-cols-4 gap-4">
