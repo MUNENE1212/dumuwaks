@@ -132,14 +132,14 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
               alt={getSenderName()}
               className={cn(
                 "w-8 h-8 rounded-full object-cover transition-all ring-2",
-                roleStyles ? `${roleStyles.ring.replace('ring-', 'ring-')}/30 hover:${roleStyles.ring}` : 'ring-line hover:ring-primary-500'
+                roleStyles ? `${roleStyles.ring}/30 hover:${roleStyles.ring}` : 'ring-line hover:ring-primary-500'
               )}
               title={`View ${getSenderName()}'s profile`}
             />
           ) : (
             <div className={cn(
               "w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold transition-all ring-2",
-              roleStyles ? `${roleStyles.bgDark} ${roleStyles.text} ${roleStyles.ring.replace('ring-', 'ring-')}/30 hover:${roleStyles.ring}` : 'bg-primary text-on-lumen ring-line hover:ring-primary-500'
+              roleStyles ? `${roleStyles.bgDark} ${roleStyles.text} ${roleStyles.ring}/30 hover:${roleStyles.ring}` : 'bg-primary text-on-lumen ring-line hover:ring-primary-500'
             )}>
               {sender.firstName?.[0]}{sender.lastName?.[0]}
             </div>

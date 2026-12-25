@@ -17,7 +17,7 @@ async function listRequests({ status, kind, page = 1, limit = 25 } = {}) {
   limit = Math.min(100, parseInt(limit, 10) || 25);
   const filter = {};
   if (status) filter.status = { $in: String(status).split(',') };
-  if (kind) filter.kind = kind;
+  if (typeof kind === 'string' && kind) filter.kind = kind;
 
   const [items, total] = await Promise.all([
     WhatsAppRequest.find(filter)

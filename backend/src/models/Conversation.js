@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { textPattern } = require('../utils/textPattern');
 
 const Schema = mongoose.Schema;
 
@@ -423,7 +424,7 @@ ConversationSchema.statics.searchUserConversations = async function(userId, quer
     'participants.leftAt': { $exists: false },
     status: 'active',
     $or: [
-      { name: new RegExp(query, 'i') },
+      { name: new RegExp(textPattern(query), 'i') },
       { 'participants.user': { $in: userIds } }
     ]
   })

@@ -44,7 +44,7 @@ registerRoute(
 
 // Google Fonts Stylesheets - CacheFirst
 registerRoute(
-  /^https:\/\/fonts\.googleapis\.com/i,
+  /^https:\/\/fonts\.googleapis\.com\//i,
   new CacheFirst({
     cacheName: CACHES.googleFonts,
     plugins: [
@@ -62,7 +62,7 @@ registerRoute(
 
 // Google Fonts Files - CacheFirst
 registerRoute(
-  /^https:\/\/fonts\.gstatic\.com/i,
+  /^https:\/\/fonts\.gstatic\.com\//i,
   new CacheFirst({
     cacheName: CACHES.gstaticFonts,
     plugins: [
@@ -96,6 +96,8 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('message', (event) => {
+  // Only this site's own pages may tell the worker to take over
+  if (event.origin && event.origin !== self.location.origin) return;
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
   }

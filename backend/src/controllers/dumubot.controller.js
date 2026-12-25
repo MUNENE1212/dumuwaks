@@ -1,4 +1,5 @@
 require('dotenv').config();
+const { textPattern } = require('../utils/textPattern');
 const wording = require('../config/paymentWording.json');
 const PAY = wording[wording.provider];
 const { CohereClientV2 } = require('cohere-ai');
@@ -148,9 +149,9 @@ Never promise response times, guarantees, refunds beyond these rules, background
 
       const faq = await FAQ.findOne({
         $or: [
-          { question: { $regex: question, $options: 'i' } },
+          { question: { $regex: textPattern(question, 200), $options: 'i' } },
           { keywords: { $in: keywords } },
-          { category: { $regex: question, $options: 'i' } }
+          { category: { $regex: textPattern(question, 200), $options: 'i' } }
         ],
         isActive: true
       });

@@ -173,9 +173,15 @@ exports.rejectBooking = async (req, res) => {
  */
 exports.submitCounterOffer = async (req, res) => {
   try {
-    const { proposedAmount, reason, additionalNotes, expiresInHours } = req.body;
+    // Normalised here: the route checks presence, not type, and these reach
+    // arithmetic, a date and the stored offer
+    const proposedAmount = Number(req.body.proposedAmount);
+    const reason = typeof req.body.reason === 'string' ? req.body.reason.trim().slice(0, 500) : '';
+    const additionalNotes = typeof req.body.additionalNotes === 'string' ? req.body.additionalNotes.slice(0, 1000) : undefined;
+    const hours = Number(req.body.expiresInHours);
+    const expiresInHours = Number.isFinite(hours) && hours > 0 && hours <= 168 ? hours : undefined;
 
-    if (!proposedAmount || proposedAmount <= 0) {
+    if (!Number.isFinite(proposedAmount) || proposedAmount <= 0) {
       return res.status(400).json({
         success: false,
         message: 'Valid proposed amount is required'

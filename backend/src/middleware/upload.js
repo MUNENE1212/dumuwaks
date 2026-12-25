@@ -187,9 +187,20 @@ exports.cleanupFiles = (files) => {
 
   const fileList = Array.isArray(files) ? files : [files];
 
+  // Only multer's own temp files: a path outside the upload folder is never deleted
+  const root = fs.existsSync(uploadDir) ? fs.realpathSync(uploadDir) : path.resolve(uploadDir);
   fileList.forEach(file => {
-    if (file && file.path && fs.existsSync(file.path)) {
-      fs.unlink(file.path, (err) => {
+    if (!file || typeof file.path !== 'string') return;
+    // Both sides resolved: in production uploads/ is a symlink into shared/
+    let target;
+    try {
+      target = path.join(fs.realpathSync(path.dirname(path.resolve(file.path))), path.basename(file.path));
+    } catch (_) {
+      return;
+    }
+    if (!target.startsWith(root + path.sep)) return;
+    if (fs.existsSync(target)) {
+      fs.unlink(target, (err) => {
         if (err) console.error('Error deleting temp file:', err);
       });
     }

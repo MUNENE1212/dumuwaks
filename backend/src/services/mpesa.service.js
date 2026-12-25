@@ -363,7 +363,7 @@ class MpesaService {
         // Extract callback metadata
         const callbackMetadata = stkCallback.CallbackMetadata?.Item || [];
 
-        const metadata = {};
+        const metadata = Object.create(null); // keys come from the callback
         callbackMetadata.forEach(item => {
           metadata[item.Name] = item.Value;
         });
@@ -525,7 +525,7 @@ class MpesaService {
         // Extract result parameters
         const resultParameters = Result.ResultParameters?.ResultParameter || [];
 
-        const parameters = {};
+        const parameters = Object.create(null); // keys come from the callback
         resultParameters.forEach(param => {
           parameters[param.Key] = param.Value;
         });
@@ -646,7 +646,7 @@ class MpesaService {
 
       if (Result.ResultCode === 0) {
         const resultParameters = Result.ResultParameters?.ResultParameter || [];
-        const parameters = {};
+        const parameters = Object.create(null); // keys come from the callback
         resultParameters.forEach(param => {
           parameters[param.Key] = param.Value;
         });

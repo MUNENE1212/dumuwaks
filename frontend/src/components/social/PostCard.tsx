@@ -152,7 +152,7 @@ const PostCard: React.FC<PostCardProps> = ({ post }) => {
             alt={post.author.firstName}
             className={cn(
               "h-12 w-12 rounded-full object-cover ring-2 cursor-pointer transition-all hover:scale-105",
-              `ring-2 ${roleStyles.ring.replace('ring-', 'ring-')}/30 hover:${roleStyles.ring}`
+              `ring-2 ${roleStyles.ring}/30 hover:${roleStyles.ring}`
             )}
           />
         </Link>

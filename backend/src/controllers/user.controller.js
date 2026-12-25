@@ -1,4 +1,5 @@
 const User = require('../models/User');
+const { textPattern } = require('../utils/textPattern');
 const { isStaff, PUBLIC_ROLES } = require('../services/staff.service');
 const Booking = require('../models/Booking');
 const Review = require('../models/Review');
@@ -809,9 +810,9 @@ exports.searchUsersForMentions = async (req, res) => {
     // Search by firstName, lastName, or username
     const users = await User.find({
       $or: [
-        { firstName: { $regex: searchQuery, $options: 'i' } },
-        { lastName: { $regex: searchQuery, $options: 'i' } },
-        { username: { $regex: searchQuery, $options: 'i' } }
+        { firstName: { $regex: textPattern(searchQuery), $options: 'i' } },
+        { lastName: { $regex: textPattern(searchQuery), $options: 'i' } },
+        { username: { $regex: textPattern(searchQuery), $options: 'i' } }
       ],
       status: 'active',
       deletedAt: null

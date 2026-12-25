@@ -1,4 +1,5 @@
 const SupportTicket = require('../models/SupportTicket');
+const { textPattern } = require('../utils/textPattern');
 const User = require('../models/User');
 const AdminAudit = require('../models/AdminAudit');
 const Conversation = require('../models/Conversation');
@@ -1446,9 +1447,9 @@ exports.searchTechnicians = async (req, res) => {
     // Text search
     if (search) {
       query.$or = [
-        { firstName: { $regex: search, $options: 'i' } },
-        { lastName: { $regex: search, $options: 'i' } },
-        { 'skills.name': { $regex: search, $options: 'i' } }
+        { firstName: { $regex: textPattern(search), $options: 'i' } },
+        { lastName: { $regex: textPattern(search), $options: 'i' } },
+        { 'skills.name': { $regex: textPattern(search), $options: 'i' } }
       ];
     }
 
