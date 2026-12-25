@@ -1,3 +1,5 @@
+// First: configures zod before any schema module is evaluated
+import './lib/zodConfig';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { Provider } from 'react-redux';
