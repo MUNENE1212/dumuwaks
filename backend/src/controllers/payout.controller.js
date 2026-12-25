@@ -108,6 +108,14 @@ exports.getPayoutDetails = async (req, res) => {
  */
 exports.processPayout = async (req, res) => {
   try {
+    // Checked first: a payout must not be left 'processing' for a call that cannot be made
+    if (!mpesaService.isConfigured()) {
+      return res.status(503).json({
+        success: false,
+        code: 'MPESA_NOT_CONFIGURED',
+        message: 'M-Pesa direct payments are not set up',
+      });
+    }
     const { remarks } = req.body;
 
     const payout = await Transaction.findById(req.params.id)
@@ -197,6 +205,14 @@ exports.processPayout = async (req, res) => {
  */
 exports.batchProcessPayouts = async (req, res) => {
   try {
+    // Checked first: a payout must not be left 'processing' for a call that cannot be made
+    if (!mpesaService.isConfigured()) {
+      return res.status(503).json({
+        success: false,
+        code: 'MPESA_NOT_CONFIGURED',
+        message: 'M-Pesa direct payments are not set up',
+      });
+    }
     const { payoutIds, remarks } = req.body;
 
     if (!payoutIds || !Array.isArray(payoutIds) || payoutIds.length === 0) {

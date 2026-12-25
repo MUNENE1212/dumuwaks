@@ -6,7 +6,6 @@ const {
   getTransaction,
   releaseEscrow,
   processRefund,
-  handleWebhook,
   getTransactionStats
 } = require('../controllers/transaction.controller');
 const { protect, authorize } = require('../middleware/auth');
@@ -16,9 +15,6 @@ const router = express.Router();
 
 // Stats route
 router.get('/stats', protect, getTransactionStats);
-
-// Webhook route (public but verified by signature)
-router.post('/webhook/:gateway', handleWebhook);
 
 // Get all transactions
 router.get('/', protect, getTransactions);

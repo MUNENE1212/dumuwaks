@@ -17,42 +17,35 @@
 const logger = require('../utils/logger') || console;
 
 // SECURITY: Startup validation - fail fast if security is not properly configured
+const { isDarajaConfigured, isDarajaPartlyConfigured } = require('../config/mpesa');
+const crypto = require('crypto');
+
+// Direct M-Pesa (Daraja) is on only with every setting present, the callback
+// secret included (config/mpesa.js). While it is off these routes refuse every
+// call, so nothing here may stop the server from booting.
 const performStartupValidation = () => {
-  const isProduction = process.env.NODE_ENV === 'production';
-
-  if (isProduction) {
-    const errors = [];
-
-    // CRITICAL: Callback secret is REQUIRED in production
-    if (!process.env.MPESA_CALLBACK_SECRET) {
-      errors.push('MPESA_CALLBACK_SECRET is REQUIRED in production environment');
-    }
-
-    // HIGH: IP validation should be enabled in production
-    if (process.env.MPESA_VALIDATE_IPS === 'false') {
+  if (isDarajaConfigured()) {
+    if (process.env.NODE_ENV === 'production' && process.env.MPESA_VALIDATE_IPS === 'false') {
       logger.warn('SECURITY WARNING: M-Pesa IP validation is disabled in production. This is not recommended.');
     }
-
-    if (errors.length > 0) {
-      const errorMessage = `SECURITY CONFIGURATION ERROR: ${errors.join('; ')}`;
-      logger.error(errorMessage);
-      throw new Error(errorMessage);
-    }
-
-    logger.info('M-Pesa security validation passed for production environment');
-  } else {
-    // Development environment warnings
-    if (!process.env.MPESA_CALLBACK_SECRET) {
-      logger.warn('SECURITY WARNING: MPESA_CALLBACK_SECRET not set. Callbacks will not be authenticated.');
-    }
-    if (process.env.MPESA_VALIDATE_IPS !== 'false') {
-      logger.info('M-Pesa IP validation is enabled (can be disabled with MPESA_VALIDATE_IPS=false in development)');
-    }
+    return;
+  }
+  if (isDarajaPartlyConfigured()) {
+    logger.warn('Direct M-Pesa is partly configured and stays off: its callback routes refuse all calls.');
   }
 };
-
-// Run startup validation immediately
 performStartupValidation();
+
+/** While Daraja is off, a call to its callback routes cannot be genuine */
+const refuseWhenOff = (res) => res.status(404).json({ ResultCode: 1, ResultDesc: 'Not found' });
+
+/** Constant-time comparison of the shared callback secret */
+const secretMatches = (provided, expected) => {
+  if (typeof provided !== 'string' || typeof expected !== 'string') return false;
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+};
 
 /**
  * Safaricom IP ranges for M-Pesa callbacks
@@ -103,20 +96,9 @@ const isAllowedIP = (ip) => {
  * @returns {string} - Client IP address
  */
 const getClientIP = (req) => {
-  // Check X-Forwarded-For header (for reverse proxies)
-  const forwardedFor = req.headers['x-forwarded-for'];
-  if (forwardedFor) {
-    // Take the first IP in the chain (original client)
-    return forwardedFor.split(',')[0].trim();
-  }
-
-  // Check X-Real-IP header (nginx)
-  if (req.headers['x-real-ip']) {
-    return req.headers['x-real-ip'];
-  }
-
-  // Fall back to socket remote address
-  return req.socket?.remoteAddress || req.connection?.remoteAddress || '';
+  // trust proxy is 1, so req.ip is the address nginx saw. The first
+  // X-Forwarded-For entry is set by the caller and proves nothing.
+  return req.ip || req.socket?.remoteAddress || '';
 };
 
 /**
@@ -187,6 +169,7 @@ const validateCallbackStructure = (body) => {
  * @param {function} next - Express next function
  */
 const mpesaCallbackVerify = (req, res, next) => {
+  if (!isDarajaConfigured()) return refuseWhenOff(res);
   const clientIP = getClientIP(req);
   const isProduction = process.env.NODE_ENV === 'production';
 
@@ -250,7 +233,7 @@ const mpesaCallbackVerify = (req, res, next) => {
     const providedSecret = req.headers['x-mpesa-callback-secret'] ||
                           req.headers['x-callback-secret'];
 
-    if (!providedSecret || providedSecret !== callbackSecret) {
+    if (!secretMatches(providedSecret, callbackSecret)) {
       logger.error('M-Pesa callback rejected: Invalid callback secret', {
         ip: clientIP,
         hasSecret: !!providedSecret,
@@ -301,6 +284,7 @@ const mpesaCallbackVerify = (req, res, next) => {
  * SECURITY: Callback secret verification is still REQUIRED in production
  */
 const mpesaTimeoutVerify = (req, res, next) => {
+  if (!isDarajaConfigured()) return refuseWhenOff(res);
   const clientIP = getClientIP(req);
   const isProduction = process.env.NODE_ENV === 'production';
 
@@ -323,7 +307,7 @@ const mpesaTimeoutVerify = (req, res, next) => {
   if (callbackSecret) {
     const providedSecret = req.headers['x-mpesa-callback-secret'];
 
-    if (!providedSecret || providedSecret !== callbackSecret) {
+    if (!secretMatches(providedSecret, callbackSecret)) {
       logger.error('M-Pesa timeout callback rejected: Invalid callback secret', {
         ip: clientIP,
         hasSecret: !!providedSecret,

@@ -1,5 +1,6 @@
 const axios = require('axios');
 const crypto = require('crypto');
+const { isDarajaConfigured, MpesaNotConfiguredError } = require('../config/mpesa');
 
 /**
  * M-Pesa Daraja API Service
@@ -57,16 +58,8 @@ const validateMpesaCredentials = () => {
   }
 };
 
-// Run credential validation on module load
-try {
-  validateMpesaCredentials();
-} catch (error) {
-  console.error('M-Pesa Configuration Error:', error.message);
-  // In production, we want to fail fast
-  if (process.env.NODE_ENV === 'production') {
-    throw error;
-  }
-}
+// Not run at load: DumuWaks has no Daraja account, and the server must boot
+// without any MPESA_* setting. assertReady() runs these checks before a call.
 
 class MpesaService {
   constructor() {
@@ -81,8 +74,10 @@ class MpesaService {
     const allowSandboxInProd = process.env.ALLOW_SANDBOX_IN_PROD === 'true';
     this.environment = process.env.MPESA_ENVIRONMENT;
 
-    // SECURITY: Require explicit environment configuration in production
-    if (process.env.NODE_ENV === 'production') {
+    // Checked before each call (assertReady), not here: the service loads
+    // when Daraja is not set up
+    this.checkEnvironment = () => {
+      if (process.env.NODE_ENV !== 'production') return;
       if (!this.environment) {
         throw new Error('CRITICAL: MPESA_ENVIRONMENT is REQUIRED in production. Set to "production" or "sandbox" in environment variables.');
       }
@@ -93,7 +88,7 @@ class MpesaService {
       if (this.environment === 'sandbox') {
         console.warn('⚠️  WARNING: Running M-Pesa in SANDBOX mode on production server. Payments will NOT be real.');
       }
-    }
+    };
 
     // Default to sandbox only in development/test
     if (!this.environment) {
@@ -110,12 +105,6 @@ class MpesaService {
     this.b2cCallbackURL = process.env.MPESA_B2C_CALLBACK_URL;
     this.b2cTimeoutURL = process.env.MPESA_B2C_TIMEOUT_URL;
 
-    // SECURITY: Validate callback URLs are configured in production
-    if (process.env.NODE_ENV === 'production') {
-      if (!this.callbackURL) {
-        throw new Error('MPESA_CALLBACK_URL is required in production');
-      }
-    }
 
     // B2C Configuration - SECURITY: No default value for initiator name
     this.initiatorName = process.env.MPESA_INITIATOR_NAME;
@@ -127,11 +116,27 @@ class MpesaService {
     }
   }
 
+  /** Every Daraja setting is present (config/mpesa.js) */
+  isConfigured() {
+    return isDarajaConfigured();
+  }
+
+  /**
+   * Before any Daraja call: it is switched on, and its settings pass the
+   * production checks. Throws MpesaNotConfiguredError (503) when it is off.
+   */
+  assertReady() {
+    if (!isDarajaConfigured()) throw new MpesaNotConfiguredError();
+    validateMpesaCredentials();
+    this.checkEnvironment();
+  }
+
   /**
    * Generate OAuth access token
    * SECURITY: Validates credentials before making request
    */
   async getAccessToken() {
+    this.assertReady();
     try {
       // SECURITY: Validate credentials exist before making request
       if (!this.consumerKey || !this.consumerSecret) {

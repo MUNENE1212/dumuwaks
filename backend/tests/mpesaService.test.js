@@ -19,6 +19,7 @@ process.env.MPESA_CONSUMER_SECRET = 'test-consumer-secret';
 process.env.MPESA_PASSKEY = 'test-passkey-value';
 process.env.MPESA_SHORTCODE = '174379';
 process.env.MPESA_CALLBACK_URL = 'https://example.com/callback';
+process.env.MPESA_CALLBACK_SECRET = 'test-callback-secret-value';
 
 const mpesaService = require('../src/services/mpesa.service');
 
@@ -436,7 +437,8 @@ describe('MpesaService', () => {
       process.env.MPESA_CONSUMER_SECRET = '';
 
       const freshService = require('../src/services/mpesa.service');
-      await expect(freshService.getAccessToken()).rejects.toThrow('Failed to get M-Pesa access token');
+      expect(freshService.isConfigured()).toBe(false);
+      await expect(freshService.getAccessToken()).rejects.toMatchObject({ code: 'MPESA_NOT_CONFIGURED', statusCode: 503 });
 
       process.env.MPESA_CONSUMER_KEY = origKey;
       process.env.MPESA_CONSUMER_SECRET = origSecret;
@@ -534,17 +536,24 @@ describe('MpesaService', () => {
   });
 
   describe('credential validation on module load', () => {
-    it('should throw in production when credentials are missing', () => {
+    it('loads in production with no M-Pesa settings at all, and refuses calls', async () => {
       jest.resetModules();
       const origEnv = process.env.NODE_ENV;
       process.env.NODE_ENV = 'production';
-      // Clear credentials
-      const origKey = process.env.MPESA_CONSUMER_KEY;
-      process.env.MPESA_CONSUMER_KEY = '';
+      const names = ['MPESA_CONSUMER_KEY', 'MPESA_CONSUMER_SECRET', 'MPESA_PASSKEY', 'MPESA_SHORTCODE', 'MPESA_CALLBACK_URL', 'MPESA_CALLBACK_SECRET', 'MPESA_ENVIRONMENT'];
+      const saved = Object.fromEntries(names.map((n) => [n, process.env[n]]));
+      names.forEach((n) => delete process.env[n]);
+      const origKey = saved.MPESA_CONSUMER_KEY;
 
-      expect(() => {
-        require('../src/services/mpesa.service');
-      }).toThrow('Missing M-Pesa credentials in production');
+      let svc;
+      expect(() => { svc = require('../src/services/mpesa.service'); }).not.toThrow();
+      expect(() => require('../src/middleware/mpesaVerify')).not.toThrow();
+      expect(svc.isConfigured()).toBe(false);
+      const stk = await svc.initiateSTKPush({ phoneNumber: '254712345678', amount: 10, accountReference: 'x', transactionDesc: 'x' });
+      expect(stk).toMatchObject({ success: false, error: 'M-Pesa direct payments are not set up' });
+      await expect(svc.getAccessToken()).rejects.toMatchObject({ code: 'MPESA_NOT_CONFIGURED' });
+
+      Object.entries(saved).forEach(([n, v]) => { if (v !== undefined) process.env[n] = v; });
 
       process.env.NODE_ENV = origEnv;
       process.env.MPESA_CONSUMER_KEY = origKey;
@@ -559,9 +568,9 @@ describe('MpesaService', () => {
       const origKey = process.env.MPESA_CONSUMER_KEY;
       process.env.MPESA_CONSUMER_KEY = 'sandbox-test-key';
 
-      expect(() => {
-        require('../src/services/mpesa.service');
-      }).toThrow('sandbox/test credential');
+      // Checked before a call, not at load
+      const svc = require('../src/services/mpesa.service');
+      expect(() => svc.assertReady()).toThrow('sandbox/test credential');
 
       process.env.NODE_ENV = origEnv;
       process.env.MPESA_ENVIRONMENT = origMpesaEnv;

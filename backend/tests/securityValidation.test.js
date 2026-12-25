@@ -43,8 +43,8 @@ describe('Security Validation', () => {
       expect(REQUIRED_VARS.production).toContain('MONGODB_URI');
     });
 
-    it('should require MPESA_CALLBACK_SECRET in production', () => {
-      expect(REQUIRED_VARS.production).toContain('MPESA_CALLBACK_SECRET');
+    it('does not require MPESA_CALLBACK_SECRET while direct M-Pesa is off', () => {
+      expect(REQUIRED_VARS.production).not.toContain('MPESA_CALLBACK_SECRET');
     });
   });
 
@@ -64,6 +64,28 @@ describe('Security Validation', () => {
   });
 
   describe('validateSecurityConfig', () => {
+    const strongBase = () => {
+      process.env.JWT_SECRET = 'a'.repeat(64);
+      process.env.JWT_REFRESH_SECRET = 'b'.repeat(64);
+      process.env.MONGODB_URI = 'mongodb+srv://prod:pass@cluster.mongodb.net/db';
+      process.env.ENCRYPTION_KEY = 'f'.repeat(64);
+    };
+    const DARAJA = ['MPESA_CONSUMER_KEY', 'MPESA_CONSUMER_SECRET', 'MPESA_PASSKEY', 'MPESA_SHORTCODE', 'MPESA_CALLBACK_URL', 'MPESA_CALLBACK_SECRET'];
+
+    it('passes in production with no M-Pesa settings at all', () => {
+      strongBase();
+      DARAJA.forEach((n) => delete process.env[n]);
+      expect(() => validateSecurityConfig('production')).not.toThrow();
+    });
+
+    it('checks the callback secret once direct M-Pesa is switched on', () => {
+      strongBase();
+      DARAJA.forEach((n) => { process.env[n] = 'x'.repeat(40); });
+      process.env.MPESA_CALLBACK_SECRET = 'callback-secret';
+      expect(() => validateSecurityConfig('production')).toThrow('SECURITY CONFIGURATION ERROR');
+      DARAJA.forEach((n) => delete process.env[n]);
+    });
+
     it('should throw in production when required vars are missing', () => {
       // Clear all required vars
       delete process.env.JWT_SECRET;

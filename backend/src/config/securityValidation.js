@@ -19,8 +19,8 @@ const REQUIRED_VARS = {
     'JWT_SECRET',
     'JWT_REFRESH_SECRET',
     'MONGODB_URI',
-    'MPESA_CALLBACK_SECRET',
     'ENCRYPTION_KEY',
+    // MPESA_CALLBACK_SECRET is required only when Daraja is set up (below)
   ],
   development: [], // No required vars in development
   test: [], // No required vars in test
@@ -103,7 +103,9 @@ const validateSecurityConfig = (environment = process.env.NODE_ENV) => {
   const warnings = [];
 
   // Check required variables
-  const requiredVars = REQUIRED_VARS[environment] || REQUIRED_VARS.production;
+  const requiredVars = [...(REQUIRED_VARS[environment] || REQUIRED_VARS.production)];
+  // The legacy direct M-Pesa path needs its callback secret only when it is on
+  if (isProduction && require('./mpesa').isDarajaConfigured()) requiredVars.push('MPESA_CALLBACK_SECRET');
 
   for (const varName of requiredVars) {
     const value = process.env[varName];
@@ -146,6 +148,9 @@ const validateSecurityConfig = (environment = process.env.NODE_ENV) => {
     }
 
     // Check M-Pesa security
+    if (require('./mpesa').isDarajaPartlyConfigured()) {
+      warnings.push(`Direct M-Pesa is partly configured and stays off; missing: ${require('./mpesa').missing().join(', ')}`);
+    }
     if (process.env.MPESA_ENVIRONMENT === 'sandbox') {
       warnings.push('MPESA_ENVIRONMENT is set to "sandbox" - production should use "production"');
     }
