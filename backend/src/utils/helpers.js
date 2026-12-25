@@ -169,8 +169,7 @@ exports.getTimeDifference = (date) => {
  * Validate email format
  */
 exports.isValidEmail = (email) => {
-  const emailRegex = /^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/;
-  return emailRegex.test(email);
+  return require('./emailPattern').isEmailShape(email);
 };
 
 /**
