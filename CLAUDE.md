@@ -22,7 +22,7 @@ npm test             # vitest run
 npx vitest run <path>  # single test
 ```
 
-### SEO (`cd seo`) — Next.js 14
+### SEO (`cd seo`) — Next.js 14, not deployed
 ```
 npm run dev          # port 3000
 npm run build && npm start
@@ -82,7 +82,7 @@ router.post('/path', protect, authorize('customer'), [body('field').notEmpty(), 
 
 ### SEO
 
-Dynamic rendering: Nginx routes bots to Next.js SSR, regular users to React SPA. Generates `robots.txt`, `sitemap.xml`. JSON-LD structured data.
+Not deployed (checked 25 Dec 2026): nginx serves the React SPA to everyone, bots included; `robots.txt` and the sitemap come from the SPA's `public/`. The app here (SSR pages, JSON-LD) is on Next 14.2.35, whose open advisories need Next 16 + React 19 — upgrade it before deploying it. Port 3000 on the VPS belongs to another site.
 
 ## Conventions
 
