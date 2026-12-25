@@ -1,0 +1,14 @@
+# The DumuWaks API's own logs (PM2 cluster mode, written as appuser).
+# Installed at /etc/logrotate.d/dumuwaks. copytruncate: the process keeps its
+# file open, so the file is copied and emptied in place.
+/var/log/dumuwaks/*.log {
+    daily
+    rotate 14
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+    su appuser appuser
+    create 0640 appuser appuser
+}
