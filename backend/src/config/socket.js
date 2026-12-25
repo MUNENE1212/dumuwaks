@@ -1,5 +1,4 @@
 const socketIO = require('socket.io');
-const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const lifecycle = require('./lifecycle');
 const { registerTrackingHandlers } = require('../socketHandlers/tracking.handler');
@@ -77,7 +76,7 @@ exports.initializeSocket = (server) => {
         return next(new Error('Authentication error: No token provided'));
       }
 
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      const decoded = require('../utils/sessionToken').verifySessionToken(token);
       const user = await User.findById(decoded.id).select('-password');
 
       if (!user) {
