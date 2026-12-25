@@ -80,5 +80,16 @@
   "engines": {
     "node": ">=18.0.0",
     "npm": ">=9.0.0"
+  },
+  "overrides": {
+    "bull": {
+      "uuid": "^11.1.1"
+    },
+    "node-cron": {
+      "uuid": "^11.1.1"
+    },
+    "firebase-admin": {
+      "uuid": "^11.1.1"
+    }
   }
 }
