@@ -528,6 +528,14 @@ exports.validateServiceType = async (req, res) => {
         message: 'Service category and type are required'
       });
     }
+    // Text of a sane length: the similarity check below costs length x length
+    if (typeof serviceCategory !== 'string' || typeof serviceType !== 'string' ||
+        serviceCategory.length > 100 || serviceType.length > 100) {
+      return res.status(400).json({
+        success: false,
+        message: 'Service category and type must be text of up to 100 characters'
+      });
+    }
 
     const config = await PricingConfig.getActivePricing();
     if (!config) {

@@ -1,4 +1,5 @@
 const DiagnosticFlow = require('../models/DiagnosticFlow');
+const { textPattern } = require('../utils/textPattern');
 
 /**
  * Diagnostic Controller - Intelligent problem diagnosis
@@ -256,8 +257,8 @@ class DiagnosticController {
       const problems = await DiagnosticFlow.find({
         isActive: true,
         $or: [
-          { problemName: { $regex: q, $options: 'i' } },
-          { serviceCategory: { $regex: q, $options: 'i' } }
+          { problemName: { $regex: textPattern(q), $options: 'i' } },
+          { serviceCategory: { $regex: textPattern(q), $options: 'i' } }
         ]
       }).select('serviceCategory problemName');
 

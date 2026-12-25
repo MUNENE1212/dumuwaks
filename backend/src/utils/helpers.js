@@ -115,14 +115,6 @@ exports.buildPaginationResponse = (data, total, page, limit) => {
 };
 
 /**
- * Sanitize user input (remove HTML tags)
- */
-exports.sanitizeInput = (input) => {
-  if (typeof input !== 'string') return input;
-  return input.replace(/<[^>]*>/g, '').trim();
-};
-
-/**
  * Generate slug from string
  */
 exports.generateSlug = (text) => {

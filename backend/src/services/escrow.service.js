@@ -213,7 +213,10 @@ async function releaseMilestone(escrowId, milestoneIndex, releasedBy) {
     throw new Error('Escrow not found');
   }
 
-  // Check if milestone exists
+  // Check if milestone exists (a whole, in-range index only)
+  if (!Number.isInteger(milestoneIndex) || milestoneIndex < 0 || milestoneIndex >= escrow.milestones.length) {
+    throw new Error('Milestone not found');
+  }
   const milestone = escrow.milestones[milestoneIndex];
   if (!milestone) {
     throw new Error('Milestone not found');

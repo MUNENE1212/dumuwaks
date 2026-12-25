@@ -381,26 +381,35 @@ exports.getUsers = async (req, res) => {
     // Build query
     const query = { deletedAt: null };
 
-    if (role) query.role = role;
-    if (status) query.status = status;
-    if (search) {
+    // Query values are strings, or nothing: an array or object never reaches the query
+    const str = (v) => (typeof v === 'string' ? v : '');
+    if (str(role)) query.role = str(role);
+    if (str(status)) query.status = str(status);
+    const term = str(search).trim().slice(0, 100);
+    if (term) {
+      // Matched as typed: the search box is text, not a pattern
+      const pattern = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       query.$or = [
-        { firstName: { $regex: search, $options: 'i' } },
-        { lastName: { $regex: search, $options: 'i' } },
-        { email: { $regex: search, $options: 'i' } },
-        { phoneNumber: { $regex: search, $options: 'i' } },
+        { firstName: { $regex: pattern, $options: 'i' } },
+        { lastName: { $regex: pattern, $options: 'i' } },
+        { email: { $regex: pattern, $options: 'i' } },
+        { phoneNumber: { $regex: pattern, $options: 'i' } },
       ];
     }
 
-    // Pagination
-    const skip = (parseInt(page) - 1) * parseInt(limit);
+    // Pagination, bounded
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
+    const skip = (pageNum - 1) * limitNum;
     const sortOrder = order === 'desc' ? -1 : 1;
+    const SORTABLE = ['createdAt', 'firstName', 'lastName', 'email', 'role', 'status', 'lastLogin'];
+    const sortField = SORTABLE.includes(sortBy) ? sortBy : 'createdAt';
 
     const users = await User.find(query)
       .select('-password -refreshTokens')
-      .sort({ [sortBy]: sortOrder })
+      .sort({ [sortField]: sortOrder })
       .skip(skip)
-      .limit(parseInt(limit));
+      .limit(limitNum);
 
     const total = await User.countDocuments(query);
 
@@ -409,10 +418,10 @@ exports.getUsers = async (req, res) => {
       data: {
         users,
         pagination: {
-          page: parseInt(page),
-          limit: parseInt(limit),
+          page: pageNum,
+          limit: limitNum,
           total,
-          pages: Math.ceil(total / parseInt(limit)),
+          pages: Math.ceil(total / limitNum),
         },
       },
     });

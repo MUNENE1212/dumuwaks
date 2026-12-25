@@ -276,8 +276,10 @@ exports.getPendingCompletions = async (req, res) => {
 exports.uploadCompletionMedia = async (req, res) => {
   try {
     const { id: bookingId } = req.params;
-    const { caption } = req.body;
-    const files = req.files;
+    // Types fixed here: a caption sent as an array or object, or req.files in
+    // a shape other than multer's array, must not reach the checks below
+    const caption = typeof req.body?.caption === 'string' ? req.body.caption.slice(0, 500) : '';
+    const files = Array.isArray(req.files) ? req.files : [];
 
     // Validate booking ID
     if (!mongoose.Types.ObjectId.isValid(bookingId)) {
@@ -362,7 +364,7 @@ exports.uploadCompletionMedia = async (req, res) => {
           url: uploadResult.url,
           publicId: uploadResult.publicId,
           type: getMediaType(file.mimetype),
-          caption: caption || '',
+          caption,
           uploadedAt: new Date(),
           uploadedBy: req.user.id
         };
@@ -577,6 +579,10 @@ exports.updateCompletionMediaCaption = async (req, res) => {
         success: false,
         message: 'Invalid media ID format'
       });
+    }
+
+    if (caption !== undefined && caption !== null && typeof caption !== 'string') {
+      return res.status(400).json({ success: false, message: 'Caption must be text' });
     }
 
     // Validate caption length

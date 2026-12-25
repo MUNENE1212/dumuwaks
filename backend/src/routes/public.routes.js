@@ -1,4 +1,5 @@
 const express = require('express');
+const { textPattern } = require('../utils/textPattern');
 const { publiclyListableTechnicianFilter } = require('../utils/publicListing');
 const { apiLimiter } = require('../middleware/rateLimiter');
 const router = express.Router();
@@ -195,7 +196,7 @@ router.get('/technicians', async (req, res) => {
 
     // Filter by location
     if (location) {
-      query['location.city'] = { $regex: location, $options: 'i' };
+      query['location.city'] = { $regex: textPattern(location), $options: 'i' };
     }
 
     // Find technicians

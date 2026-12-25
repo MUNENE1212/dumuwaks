@@ -109,7 +109,7 @@ export default defineConfig({
           },
           // Google Fonts - CacheFirst for very long-term storage
           {
-            urlPattern: /^https:\/\/fonts\.googleapis\.com/i,
+            urlPattern: /^https:\/\/fonts\.googleapis\.com\//i,
             handler: 'CacheFirst',
             options: {
               cacheName: 'google-fonts-cache',
@@ -124,7 +124,7 @@ export default defineConfig({
           },
           // Google Fonts static - CacheFirst
           {
-            urlPattern: /^https:\/\/fonts\.gstatic\.com/i,
+            urlPattern: /^https:\/\/fonts\.gstatic\.com\//i,
             handler: 'CacheFirst',
             options: {
               cacheName: 'gstatic-fonts-cache',
