@@ -13,7 +13,15 @@
  * assume one process. During a reload two run for a few seconds; the jobs
  * hold Mongo locks for that.
  *
+ * Logs: in cluster mode the process opens its own log files, as appuser, so
+ * they cannot live under /root/.pm2 (fork mode had the PM2 daemon write them).
+ * On 25 Dec the first switch failed on exactly that: the worker exited before
+ * any code ran, and the API was down for almost three minutes until the
+ * previous setup was restored.
+ *
  * Apply once on the server (root), then save so a reboot keeps it:
+ *   install -d -o appuser -g appuser -m 750 /var/log/dumuwaks
+ *   install -m 644 scripts/deploy/logrotate-dumuwaks /etc/logrotate.d/dumuwaks
  *   pm2 delete dumuwaks-backend
  *   pm2 start /var/www/dumuwaks/backend/ecosystem.config.js
  *   pm2 save
@@ -42,8 +50,9 @@ module.exports = {
 
       merge_logs: true,
       log_date_format: 'YYYY-MM-DDTHH:mm:ss',
-      out_file: '/root/.pm2/logs/dumuwaks-backend-out.log',
-      error_file: '/root/.pm2/logs/dumuwaks-backend-error.log',
+      // Written by the process itself (appuser): see the note above
+      out_file: '/var/log/dumuwaks/backend-out.log',
+      error_file: '/var/log/dumuwaks/backend-error.log',
     },
   ],
 };

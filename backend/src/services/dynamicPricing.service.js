@@ -8,6 +8,7 @@
 const Booking = require('../models/Booking');
 const PricingConfig = require('../models/PricingConfig');
 const redis = require('../config/redis');
+const lifecycle = require('../config/lifecycle');
 
 // Cache keys for demand tracking
 const DEMAND_CACHE_PREFIX = 'demand:';
@@ -357,6 +358,8 @@ async function getMarketRates() {
     const rates = {};
 
     for (const category of categories) {
+      // A deploy closes the database under a pass that is still running
+      if (lifecycle.isShuttingDown()) break;
       const surgeInfo = await getSurgeInfo(category);
       const demandLevel = await getDemandLevel(category);
 
@@ -394,6 +397,7 @@ async function getSurgeAlerts() {
     const alerts = [];
 
     for (const category of categories) {
+      if (lifecycle.isShuttingDown()) break;
       const surgeInfo = await getSurgeInfo(category);
 
       if (surgeInfo.active) {

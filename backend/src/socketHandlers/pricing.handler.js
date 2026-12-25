@@ -238,6 +238,8 @@ function startSurgeBroadcast(io) {
         io.emit('pricing:surge_alert', surgeAlerts);
       }
 
+      if (lifecycle.isShuttingDown()) return;
+
       // Also broadcast market rates every minute
       const marketRates = await getMarketRates();
       io.emit('pricing:market_rates', marketRates);

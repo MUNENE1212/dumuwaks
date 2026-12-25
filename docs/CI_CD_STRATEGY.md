@@ -228,8 +228,8 @@ The `ecosystem.config.js` file configures:
 - Rotation: logrotate daily
 
 **PM2 Logs:**
-- Output: `~/.pm2/logs/dumuwaks-backend-out.log`
-- Error: `~/.pm2/logs/dumuwaks-backend-error.log`
+- Output: `/var/log/dumuwaks/backend-out.log`
+- Error: `/var/log/dumuwaks/backend-error.log` (cluster mode: the process writes them as appuser, see `backend/ecosystem.config.js`)
 
 ### 4.3 Metrics Collection
 
