@@ -294,7 +294,7 @@ exports.verify2FA = async (req, res) => {
     }
 
     // Verify temp token
-    const decoded = jwt.verify(tempToken, process.env.JWT_SECRET);
+    const decoded = jwt.verify(String(tempToken), process.env.JWT_SECRET, { algorithms: ['HS256'] });
 
     if (!decoded.requires2FA) {
       return res.status(400).json({

@@ -1,6 +1,6 @@
-const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const redis = require('../config/redis');
+const { verifySessionToken } = require('../utils/sessionToken');
 
 /** The only routes an admin without 2FA may use. */
 const ADMIN_2FA_SETUP_PATHS = new Set([
@@ -33,7 +33,7 @@ exports.protect = async (req, res, next) => {
 
     try {
       // Verify token
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      const decoded = verifySessionToken(token);
 
       // Check if token has been revoked (blacklisted on logout)
       try {
@@ -144,7 +144,7 @@ exports.optionalAuth = async (req, res, next) => {
 
     if (token) {
       try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        const decoded = verifySessionToken(token);
         req.user = await User.findById(decoded.id).select('-password');
 
         // Ensure both req.user.id and req.user._id are available for consistency
