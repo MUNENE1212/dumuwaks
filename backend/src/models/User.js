@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { EMAIL_PATTERN, EMAIL_MAX } = require('../utils/emailPattern');
 const { categoryField } = require('../services/category.service');
 const bcrypt = require('bcryptjs');
 
@@ -168,7 +169,8 @@ const UserSchema = new Schema({
     unique: true,
     lowercase: true,
     trim: true,
-    match: [/^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/, 'Please enter a valid email']
+    maxlength: [EMAIL_MAX, 'Email is too long'],
+    match: [EMAIL_PATTERN, 'Please enter a valid email']
   },
   phoneNumber: {
     type: String,
