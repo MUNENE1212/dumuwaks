@@ -13,6 +13,16 @@
 // Must set env before requiring module (startup validation runs on import)
 process.env.NODE_ENV = 'test';
 process.env.MPESA_CALLBACK_SECRET = 'test-mpesa-secret-for-testing';
+// Direct M-Pesa is on only with every setting present (config/mpesa.js)
+const DARAJA = {
+  MPESA_CONSUMER_KEY: 'test-consumer-key',
+  MPESA_CONSUMER_SECRET: 'test-consumer-secret',
+  MPESA_PASSKEY: 'test-passkey',
+  MPESA_SHORTCODE: '174379',
+  MPESA_CALLBACK_URL: 'https://example.com/callback',
+  MPESA_CALLBACK_SECRET: 'test-mpesa-secret-for-testing',
+};
+Object.assign(process.env, DARAJA);
 
 const {
   mpesaCallbackVerify,
@@ -174,14 +184,18 @@ describe('M-Pesa Verify Middleware', () => {
   });
 
   describe('getClientIP', () => {
-    it('should extract IP from X-Forwarded-For header', () => {
-      const req = { headers: { 'x-forwarded-for': '1.2.3.4, 5.6.7.8' }, socket: {} };
-      expect(getClientIP(req)).toBe('1.2.3.4');
+    it('uses the address Express resolved through the trusted proxy', () => {
+      const req = { ip: '9.8.7.6', headers: {}, socket: { remoteAddress: '127.0.0.1' } };
+      expect(getClientIP(req)).toBe('9.8.7.6');
     });
 
-    it('should extract IP from X-Real-IP header', () => {
-      const req = { headers: { 'x-real-ip': '9.8.7.6' }, socket: {} };
-      expect(getClientIP(req)).toBe('9.8.7.6');
+    it('ignores forwarding headers the caller sets', () => {
+      const req = {
+        ip: '41.90.1.2',
+        headers: { 'x-forwarded-for': SAFARICOM_IP_RANGES[0], 'x-real-ip': SAFARICOM_IP_RANGES[1] },
+        socket: {},
+      };
+      expect(getClientIP(req)).toBe('41.90.1.2');
     });
 
     it('should fall back to socket remoteAddress', () => {
@@ -300,5 +314,35 @@ describe('M-Pesa Verify Middleware', () => {
       expect(next).not.toHaveBeenCalled();
       expect(res.statusCode).toBe(403);
     });
+  });
+});
+
+describe('while direct M-Pesa is not set up', () => {
+  const saved = {};
+  beforeEach(() => {
+    for (const k of Object.keys(DARAJA)) { saved[k] = process.env[k]; delete process.env[k]; }
+  });
+  afterEach(() => Object.assign(process.env, saved));
+
+  it.each([
+    ['callback', () => mpesaCallbackVerify],
+    ['timeout', () => mpesaTimeoutVerify],
+  ])('the %s route refuses every call, even one with a well-formed body', (_name, get) => {
+    const req = { ip: '127.0.0.1', headers: {}, body: validStkBody(), path: '/x', socket: {}, protocol: 'https' };
+    const res = mockResponse();
+    const next = jest.fn();
+    get()(req, res, next);
+    expect(next).not.toHaveBeenCalled();
+    expect(res.statusCode).toBe(404);
+  });
+
+  it('a partial setup (secret only) is still off', () => {
+    process.env.MPESA_CALLBACK_SECRET = 'test-mpesa-secret-for-testing';
+    const req = { ip: '127.0.0.1', headers: { 'x-mpesa-callback-secret': 'test-mpesa-secret-for-testing' }, body: validStkBody(), path: '/x', socket: {} };
+    const res = mockResponse();
+    const next = jest.fn();
+    mpesaCallbackVerify(req, res, next);
+    expect(next).not.toHaveBeenCalled();
+    expect(res.statusCode).toBe(404);
   });
 });

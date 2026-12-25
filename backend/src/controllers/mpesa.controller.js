@@ -10,6 +10,13 @@ const User = require('../models/User');
  */
 exports.initiateSTKPush = async (req, res) => {
   try {
+    if (!mpesaService.isConfigured()) {
+      return res.status(503).json({
+        success: false,
+        code: 'MPESA_NOT_CONFIGURED',
+        message: 'M-Pesa direct payments are not set up',
+      });
+    }
     const { phoneNumber, bookingId, amount, type } = req.body;
     // Validate required fields
     if (!phoneNumber || !bookingId || !amount) {

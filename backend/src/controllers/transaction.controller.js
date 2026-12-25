@@ -9,6 +9,13 @@ const User = require('../models/User');
  */
 exports.createTransaction = async (req, res) => {
   try {
+    if (req.body.gateway === 'mpesa' && !require('../services/mpesa.service').isConfigured()) {
+      return res.status(503).json({
+        success: false,
+        code: 'MPESA_NOT_CONFIGURED',
+        message: 'M-Pesa direct payments are not set up',
+      });
+    }
     const {
       booking,
       amount,
@@ -346,72 +353,6 @@ exports.processRefund = async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Error processing refund'
-    });
-  }
-};
-
-/**
- * @desc    Webhook handler for payment gateways
- * @route   POST /api/v1/transactions/webhook/:gateway
- * @access  Public (verified by gateway signature)
- */
-exports.handleWebhook = async (req, res) => {
-  try {
-    const { gateway } = req.params;
-    const webhookData = req.body;
-
-    // Verify webhook data based on gateway
-    if (gateway === 'mpesa') {
-      const mpesaService = require('../services/mpesa.service');
-      if (!mpesaService.validateCallback(webhookData)) {
-        return res.status(400).json({
-          success: false,
-          message: 'Invalid M-Pesa callback data'
-        });
-      }
-    } else {
-      console.warn(`Webhook received for unknown gateway: ${gateway}`);
-    }
-
-    // Find transaction by gateway reference
-    const transaction = await Transaction.findOne({
-      'gatewayResponse.reference': webhookData.reference || webhookData.id
-    });
-
-    if (!transaction) {
-      return res.status(404).json({
-        success: false,
-        message: 'Transaction not found'
-      });
-    }
-
-    // Update transaction based on webhook event
-    transaction.gatewayResponse = {
-      ...transaction.gatewayResponse,
-      ...webhookData,
-      webhookReceivedAt: new Date()
-    };
-
-    // Update status based on gateway response
-    if (webhookData.status === 'success' || webhookData.status === 'completed') {
-      transaction.status = 'completed';
-      transaction.completedAt = new Date();
-    } else if (webhookData.status === 'failed') {
-      transaction.status = 'failed';
-      transaction.failureReason = webhookData.message || 'Payment failed';
-    }
-
-    await transaction.save();
-
-    res.status(200).json({
-      success: true,
-      message: 'Webhook processed successfully'
-    });
-  } catch (error) {
-    console.error('Webhook handler error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Error processing webhook'
     });
   }
 };
