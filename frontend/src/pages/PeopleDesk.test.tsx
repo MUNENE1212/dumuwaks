@@ -15,7 +15,7 @@ const row = {
 };
 const view = {
   person: { ...row, firstName: 'Achieng', lastName: 'Atieno', businessName: null, bio: null, city: 'Kisumu', county: null, skills: [],
-    contactChannels: { email: false, whatsapp: true, sms: false, call: true }, newsByEmail: false, phoneVerified: false, statusReason: null },
+    contactChannels: { email: false, whatsapp: true, sms: false, call: true }, newsByEmail: false, phoneVerified: false, statusReason: null, invitedBy: null, invited: 0 },
   bookings: [], tickets: [], whatsapp: [], emails: [], notes: [{ _id: 'n1', text: 'Calls after 5', by: 'Sue', createdAt: new Date().toISOString() }], history: [],
 };
 

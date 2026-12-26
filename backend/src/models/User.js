@@ -303,7 +303,9 @@ const UserSchema = new Schema({
 
   // KYC Information
   // Which link they joined from (?src=); set once at sign-up
-  signupSource: { type: String, enum: ['emen', 'status', 'wa'] },
+  signupSource: { type: String, enum: ['emen', 'status', 'wa', 'invite', 'staff'] },
+  // The provider whose invite link they joined from (src=invite&ref=<id>)
+  referredBy: { type: Schema.Types.ObjectId, ref: 'User' },
 
   kyc: {
     idType: {

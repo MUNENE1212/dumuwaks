@@ -27,6 +27,12 @@ const OutreachSchema = new mongoose.Schema(
       idCheckedOnly: { type: Boolean, default: false }, // technicians whose ID staff checked
       joinedAfter: Date,
       joinedBefore: Date,
+      // Providers only: offering any of these kinds of work (category slugs)
+      categories: { type: [{ type: String, trim: true, maxlength: 60 }], default: undefined },
+      // Town or county, any of these (case does not matter)
+      places: { type: [{ type: String, trim: true, maxlength: 60 }], default: undefined },
+      // Providers only: still missing any of these steps (services/launch.service.js)
+      missing: { type: [{ type: String, enum: ['email', 'work', 'area', 'id', 'payout'] }], default: undefined },
     },
     subject: { type: String, required: true, trim: true, maxlength: 120 },
     heading: { type: String, required: true, trim: true, maxlength: 120 },

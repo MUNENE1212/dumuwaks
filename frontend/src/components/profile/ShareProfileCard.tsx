@@ -13,6 +13,8 @@ const ShareProfileCard: React.FC<{ userId: string; name: string; title?: string 
   const url = `${window.location.origin}/technicians/${userId}`;
   const [qr, setQr] = useState<string | null>(null);
   const message = `${name}, ${providerLabel(title).toLowerCase()} on DumuWaks. See my work and book me: ${url}`;
+  const invite = `${window.location.origin}/register?role=technician&src=invite&ref=${userId}`;
+  const inviteMessage = `I get work through DumuWaks. Anyone with a skill can join free and get their own page: ${invite}`;
 
   useEffect(() => {
     QRCode.toDataURL(url, { margin: 1, width: 480, color: { dark: '#000000', light: '#ffffff' } })
@@ -80,6 +82,40 @@ const ShareProfileCard: React.FC<{ userId: string; name: string; title?: string 
               Open my page
             </a>
           </div>
+        </div>
+      </div>
+
+      <div className="mt-6 border-t border-line pt-5">
+        <h3 className="text-body font-semibold text-ink">Invite another provider</h3>
+        <p className="mt-1 text-body-sm text-ink-muted">
+          Know a fundi, a photographer, a tutor or anyone good at what they do? Send them your invite link; we note that they came
+          through you.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <a
+            href={`https://wa.me/?text=${encodeURIComponent(inviteMessage)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn btn-outline btn-sm h-11"
+          >
+            <WhatsAppGlyph className="mr-1.5 h-4 w-4" />
+            Invite on WhatsApp
+          </a>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm h-11"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(invite);
+                toast.success('Invite link copied');
+              } catch {
+                toast.error('Could not copy');
+              }
+            }}
+          >
+            <Copy className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            Copy invite link
+          </button>
         </div>
       </div>
     </section>

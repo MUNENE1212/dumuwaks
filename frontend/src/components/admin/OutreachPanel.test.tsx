@@ -69,4 +69,25 @@ describe('OutreachPanel', () => {
     expect(screen.getByText('New email', { selector: 'h2' })).toBeInTheDocument();
     expect(screen.getByLabelText('Button link (optional)')).toBeInTheDocument();
   });
+
+  it('targets providers by kind of work, place and a step still to do', async () => {
+    svc.listOutreach.mockResolvedValue({ items: [], rules });
+    svc.createOutreach.mockResolvedValue({ ...draft, _id: 'o2' });
+    render(<OutreachPanel />);
+    await screen.findByText(/Nothing written yet/);
+    fireEvent.click(screen.getByRole('button', { name: 'New email' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Plumbing' }));
+    fireEvent.change(screen.getByPlaceholderText('Kisumu, Nakuru'), { target: { value: 'Kisumu, Nakuru' } });
+    fireEvent.click(screen.getByLabelText('Add a payout number'));
+    fireEvent.change(screen.getByLabelText('Name (only you see it)'), { target: { value: 'Payout reminder' } });
+    fireEvent.change(screen.getByLabelText('Subject line'), { target: { value: 'Add your payout number' } });
+    fireEvent.change(screen.getByLabelText('Heading inside the email'), { target: { value: 'One step left' } });
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Hi {first name}' } });
+    fireEvent.submit(screen.getByLabelText('Subject line').closest('form')!);
+    await waitFor(() =>
+      expect(svc.createOutreach).toHaveBeenCalledWith(
+        expect.objectContaining({ audience: expect.objectContaining({ categories: ['plumbing'], places: ['Kisumu', 'Nakuru'], missing: ['payout'] }) })
+      )
+    );
+  });
 });

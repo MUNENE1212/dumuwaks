@@ -35,6 +35,8 @@ export interface PersonView {
     newsByEmail: boolean;
     phoneVerified: boolean;
     statusReason: string | null;
+    invitedBy: { _id: string; name: string } | null;
+    invited: number;
   };
   bookings: { _id: string; number: string; status: string; category: string; as: 'customer' | 'provider'; date: string | null; amount: number | null; createdAt: string }[];
   tickets: { _id: string; ticketNumber: string; subject: string; status: string; priority: string; source: string; createdAt: string }[];
