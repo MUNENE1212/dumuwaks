@@ -12,7 +12,7 @@ const HowItWorks = () => {
     {
       icon: UserCheck,
       title: 'Get Matched Instantly',
-      description: 'We suggest technicians near you, ranked by skills, distance and availability.',
+      description: 'We suggest fundis and service providers near you, ranked by skills, distance and availability.',
     },
     {
       icon: DollarSign,
@@ -26,7 +26,7 @@ const HowItWorks = () => {
     },
     {
       icon: Wrench,
-      title: 'Technician Arrives',
+      title: 'Your Pro Arrives',
       description: PAY.travel,
     },
     {
@@ -78,12 +78,12 @@ const HowItWorks = () => {
     {
       icon: UserCheck,
       title: 'Public Track Record',
-      description: 'Every technician builds ratings and reviews from completed jobs.',
+      description: 'Every provider builds ratings and reviews from completed jobs.',
     },
     {
       icon: MessageCircle,
       title: 'Real-time Chat',
-      description: 'Communicate directly with technicians through our in-app messaging.',
+      description: 'Talk to your fundi or service provider through our in-app messaging.',
     },
     {
       icon: Star,

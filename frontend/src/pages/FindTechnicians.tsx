@@ -46,7 +46,7 @@ const FindTechnicians: React.FC = () => {
     if (findTechnicians.fulfilled.match(result)) {
       const count = result.payload.data.length;
       if (count === 0) {
-        toast.error('No technicians found matching your criteria. Try adjusting your filters.');
+        toast.error('Nobody matched yet. Try adjusting your filters.');
       } else {
         toast.success(`Found ${count} matching technician${count > 1 ? 's' : ''}!`);
       }
@@ -95,7 +95,7 @@ const FindTechnicians: React.FC = () => {
         <h1 className="flex flex-col sm:flex-row sm:items-center text-2xl sm:text-3xl font-bold text-ink gap-2">
           <div className="flex items-center">
             <Sparkles className="mr-2 h-6 w-6 sm:h-8 sm:w-8 text-primary-600 flex-shrink-0" />
-            <span>Find the Perfect Technician</span>
+            <span>Find the right fundi or service provider</span>
           </div>
         </h1>
         <p className="mt-2 text-sm sm:text-base text-ink-muted">
@@ -129,7 +129,7 @@ const FindTechnicians: React.FC = () => {
             <div className="flex min-h-[400px] items-center justify-center rounded-lg border border-line bg-surface-200">
               <div className="text-center">
                 <Loading size="lg" />
-                <p className="mt-4 text-ink-muted">Searching for the best technicians...</p>
+                <p className="mt-4 text-ink-muted">Searching for the best match...</p>
                 <p className="mt-2 text-sm text-ink-muted">
                   Analyzing skills, ratings, location, and availability
                 </p>
@@ -222,7 +222,7 @@ const FindTechnicians: React.FC = () => {
                   </li>
                   <li className="flex items-start gap-2">
                     <span className="flex-shrink-0 text-base">📍</span>
-                    <span>Closer technicians may arrive faster and have lower travel costs</span>
+                    <span>Closer providers may arrive faster and have lower travel costs</span>
                   </li>
                 </ul>
               </div>

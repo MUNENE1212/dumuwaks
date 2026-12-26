@@ -26,6 +26,7 @@ const MyReports = lazy(() => import('./pages/MyReports'));
 const TechnicianDesk = lazy(() => import('./pages/TechnicianDesk'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const FindTechnicians = lazy(() => import('./pages/FindTechnicians'));
+const BrowsePros = lazy(() => import('./pages/BrowsePros'));
 const TechnicianProfile = lazy(() => import('./pages/TechnicianProfile'));
 const UserProfile = lazy(() => import('./pages/UserProfile'));
 const MyBookings = lazy(() => import('./pages/MyBookings'));
@@ -134,6 +135,10 @@ const App: React.FC = () => {
             <Route path="install-pwa" element={<InstallPWA />} />
             <Route path="install-app" element={<InstallApp />} />
             <Route path="whatsapp-support" element={<WhatsAppSupport />} />
+            {/* Public: the directory and every provider's own page, shared on WhatsApp and QR codes */}
+            <Route path="pros" element={<BrowsePros />} />
+            <Route path="technicians/:id" element={<TechnicianProfile />} />
+            <Route path="profile/:id" element={<UserProfile />} />
 
             {/* Protected Routes */}
             <Route element={<ProtectedRoute />}>
@@ -141,8 +146,6 @@ const App: React.FC = () => {
               <Route path="join" element={<JoinSteps />} />
               <Route path="dashboard" element={<Dashboard />} />
               <Route path="find-technicians" element={<FindTechnicians />} />
-              <Route path="technicians/:id" element={<TechnicianProfile />} />
-              <Route path="profile/:id" element={<UserProfile />} />
               {/* One booking route. The old ones redirect and keep their state and query. */}
               <Route path="booking-flow" element={<FeatureErrorBoundary name="Booking"><CreateBookingFlow /></FeatureErrorBoundary>} />
               <Route path="booking/create" element={<ToBookingFlow />} />

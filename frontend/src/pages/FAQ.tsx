@@ -9,16 +9,16 @@ const FAQ = () => {
   // Keep in step with seo/src/lib/constants.ts FAQS — facts only, each backed by the code
   const faqs = [
     {
-      question: 'How do I book a technician on Dumuwaks?',
-      answer: 'Describe the problem and choose a technician and a time, on the web or by sending BOOK on WhatsApp to +254 799 954 672. ' + PAY.whenAccepted,
+      question: 'How do I book a fundi or service provider on Dumuwaks?',
+      answer: 'Describe what you need and choose a provider and a time, on the web or by sending BOOK on WhatsApp to +254 799 954 672. ' + PAY.whenAccepted,
     },
     {
       question: 'What happens to my money if something goes wrong?',
       answer: PAY.wrong,
     },
     {
-      question: 'How do I choose a technician?',
-      answer: 'Each technician has a profile with their skills, ratings from customers who booked them, finished jobs and prices. An “ID checked” badge means our staff compared their ID with their face; no badge means we have not. You can also set your preferences to show only technicians with the badge.',
+      question: 'How do I choose who to book?',
+      answer: 'Each provider has a profile with their skills, ratings from customers who booked them, finished jobs and prices. An “ID checked” badge means our staff compared their ID with their face; no badge means we have not. You can also set your preferences to show only technicians with the badge.',
     },
     {
       question: 'What payment methods does Dumuwaks accept?',
@@ -30,7 +30,7 @@ const FAQ = () => {
     },
     {
       question: 'How much does Dumuwaks charge?',
-      answer: 'Customers pay the price agreed with the technician, nothing added. Dumuwaks takes a 7.5% platform fee (plus VAT) from the technician\'s payment.',
+      answer: 'Customers pay the price agreed with the provider, nothing added. Dumuwaks takes a 7.5% platform fee (plus VAT) from the technician\'s payment.',
     },
     {
       question: 'Can I cancel a booking?',
@@ -38,19 +38,19 @@ const FAQ = () => {
     },
     {
       question: 'Can I get help urgently?',
-      answer: 'Mark the job urgent when you book and we look for someone available today. Whether someone can come depends on technicians near you; you\'ll see who accepts before you pay.',
+      answer: 'Mark the job urgent when you book and we look for someone available today. Whether someone can come depends on providers near you; you\'ll see who accepts before you pay.',
     },
     {
-      question: 'How do I become a technician on Dumuwaks?',
-      answer: 'Register as a technician, complete your profile with your skills, service areas and rates, and add your M-Pesa or bank payout details. Joining is free; Dumuwaks takes a 7.5% fee plus VAT from completed jobs.',
+      question: 'How do I offer my services on Dumuwaks?',
+      answer: 'Sign up and choose “Offer my services”: any skill or trade is welcome, and you choose what customers call you (fundi, pro, service provider, technician or your own word). Complete your profile with your skills, service areas and rates, and add your M-Pesa or bank payout details. Joining is free; Dumuwaks takes a 7.5% fee plus VAT from completed jobs.',
     },
     {
       question: 'Where does Dumuwaks work?',
-      answer: 'You can book anywhere in Kenya. Whether a technician is available depends on who is registered near you — you\'ll see who can take the job when you book.',
+      answer: 'You can book anywhere in Kenya. Whether a provider is available depends on who is registered near you — you\'ll see who can take the job when you book.',
     },
     {
-      question: 'How quickly can I get a technician?',
-      answer: 'It depends on who is available near you and when they accept. You\'ll get a WhatsApp message as soon as a technician accepts your job.',
+      question: 'How quickly can I get someone?',
+      answer: 'It depends on who is available near you and when they accept. You\'ll get a WhatsApp message as soon as a provider accepts your job.',
     },
     {
       question: 'What services does Dumuwaks offer?',
