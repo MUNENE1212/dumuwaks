@@ -9,6 +9,11 @@ export type MailKind =
   | 'new_job'
   | 'payment_receipt'
   | 'desk_reply'
+  | 'direct'
+  | 'staff_link'
+  | 'account_made'
+  | 'campaign_service'
+  | 'campaign_marketing'
   | 'test'
   | 'other';
 

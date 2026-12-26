@@ -183,6 +183,9 @@ exports.sendPasswordResetEmail = (user, token, by) =>
 /** For staff accounts: kind is invite | handover | reset. */
 exports.sendStaffLinkEmail = (user, token, kind, by) =>
   sendTemplate(user.email, templates.staffLink(user, token, kind), { kind: 'staff_link', user: user._id, by });
+/** An account staff made for someone (services/people.service.js). */
+exports.sendAccountMadeEmail = (user, token, by) =>
+  sendTemplate(user.email, templates.accountMade(user, token), { kind: 'account_made', user: user._id, by });
 exports.sendPasswordChangedEmail = (user) =>
   sendTemplate(user.email, templates.passwordChanged(user), { kind: 'password_changed', user: user._id });
 exports.sendWelcomeEmail = (user) => sendTemplate(user.email, templates.welcome(user), { kind: 'welcome', user: user._id });

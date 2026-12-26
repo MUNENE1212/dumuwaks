@@ -98,7 +98,7 @@ const RealtimeDashboard: React.FC = () => {
     if (activity.type.includes('booking') && activity.data.id) {
       navigate(`/admin/bookings/${activity.data.id}`);
     } else if (activity.type.includes('user') && activity.data.id) {
-      navigate(`/admin/users/${activity.data.id}`);
+      navigate(`/people/${activity.data.id}`);
     }
   };
 

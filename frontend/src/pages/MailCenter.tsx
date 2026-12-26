@@ -21,6 +21,11 @@ const KIND_LABEL: Record<MailKind, string> = {
   new_job: 'New job',
   payment_receipt: 'Payment receipt',
   desk_reply: 'Desk reply',
+  direct: 'From staff',
+  staff_link: 'Staff account link',
+  account_made: 'Account made by staff',
+  campaign_service: 'Outreach',
+  campaign_marketing: 'News',
   test: 'Test',
   other: 'Other',
 };

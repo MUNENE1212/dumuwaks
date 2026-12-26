@@ -26,6 +26,8 @@ const MyReports = lazy(() => import('./pages/MyReports'));
 const TechnicianDesk = lazy(() => import('./pages/TechnicianDesk'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const FindTechnicians = lazy(() => import('./pages/FindTechnicians'));
+const PeopleDesk = lazy(() => import('./pages/PeopleDesk'));
+const PersonPage = lazy(() => import('./pages/PersonPage'));
 const BrowsePros = lazy(() => import('./pages/BrowsePros'));
 const TechnicianProfile = lazy(() => import('./pages/TechnicianProfile'));
 const UserProfile = lazy(() => import('./pages/UserProfile'));
@@ -177,6 +179,8 @@ const App: React.FC = () => {
               <Route path="my-reports" element={<MyReports />} />
               <Route path="technician-desk" element={<FeatureErrorBoundary name="Technicians"><TechnicianDesk /></FeatureErrorBoundary>} />
               <Route path="mail" element={<FeatureErrorBoundary name="Mail"><MailCenter /></FeatureErrorBoundary>} />
+              <Route path="people" element={<FeatureErrorBoundary name="People"><PeopleDesk /></FeatureErrorBoundary>} />
+              <Route path="people/:id" element={<FeatureErrorBoundary name="Person"><PersonPage /></FeatureErrorBoundary>} />
             </Route>
 
             {/* 404 Page */}

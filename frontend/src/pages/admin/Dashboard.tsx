@@ -14,7 +14,6 @@ import type { RootState } from '@/store';
 import AdminSidebar from '@/components/admin/AdminSidebar';
 import DashboardOverview from '@/components/admin/DashboardOverview';
 import ServiceApprovalDashboard from '@/components/admin/ServiceApprovalDashboard';
-import UserManagement from '@/components/admin/UserManagement';
 import CategoriesPanel from '@/components/admin/CategoriesPanel';
 import StaffPanel from '@/components/admin/StaffPanel';
 import FeeConfiguration from '@/pages/admin/FeeConfiguration';
@@ -171,9 +170,9 @@ const AdminDashboard: React.FC = () => {
       return <StaffPanel />;
     }
 
-    // User management
-    if (path === '/admin/users') {
-      return <UserManagement />;
+    // Customers and providers live on the people desk, shared with support
+    if (path === '/admin/users' || path.startsWith('/admin/users/')) {
+      return <Navigate to="/people" replace />;
     }
 
     // Fee configuration

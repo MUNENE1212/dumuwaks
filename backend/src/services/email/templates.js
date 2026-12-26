@@ -180,6 +180,28 @@ function staffLink(user, token, kind) {
   };
 }
 
+/** An account a member of staff made for someone: choose a password to start. */
+function accountMade(user, token) {
+  const href = link('/reset-password', token);
+  const provider = user.role === 'technician';
+  const heading = 'Your DumuWaks account is ready';
+  const intro = provider
+    ? 'We made you a DumuWaks account, as we agreed, so customers can find and book you. Choose a password to sign in, then add your work and photos.'
+    : 'We made you a DumuWaks account, as we agreed, so you can book and follow your jobs. Choose a password to sign in.';
+  const late = 'The link works for 3 days and only once. If it has expired, use "Forgot password" on the sign-in page.';
+  const why = 'You got this email because a member of the DumuWaks team made an account for this address. If you did not ask for one, ignore it and nothing more will happen.';
+  return {
+    subject: heading,
+    html: layout({
+      preheader: intro,
+      heading,
+      bodyHtml: p(`Hi ${esc(firstName(user))},`) + p(esc(intro)) + button(href, 'Choose a password') + p(esc(late)) + fallbackLink(href),
+      why,
+    }),
+    text: [`Hi ${firstName(user)},`, '', intro, href, '', late, textFooter(why)].join('\n'),
+  };
+}
+
 function passwordChanged(user) {
   const href = link('/forgot-password');
   const why = 'You got this email because the password on your DumuWaks account was changed.';
@@ -279,4 +301,4 @@ function notice({ subject, heading, intro, rows = [], cta, why }) {
   };
 }
 
-module.exports = { esc, plain, link, p, button, textFooter, layout, verification, passwordReset, staffLink, passwordChanged, welcome, notice };
+module.exports = { esc, plain, link, p, button, textFooter, layout, verification, passwordReset, staffLink, accountMade, passwordChanged, welcome, notice };
