@@ -1,0 +1,515 @@
+#!/usr/bin/env python3
+"""
+dw-mailbox: read and answer the @dumuwaks.co.ke mailboxes from the staff
+dashboard. The ONLY way the web app touches mail in a mailbox.
+
+Installed as /usr/local/sbin/dw-mailbox (root:root 0755). The backend runs it
+as `sudo -n /usr/local/sbin/dw-mailbox <verb> ...` through one sudoers rule
+(scripts/mail/sudoers.d-dw-mailbox). It runs as root, so it trusts nothing:
+
+  * Only mailboxes listed in Postfix's virtual_mailboxes for @dumuwaks.co.ke,
+    never an alias, never another domain (ementech shares the server).
+  * Folders come from a fixed list; uids are digits; no shell is ever used.
+  * It cannot delete mail. "Delete" is a move to Trash, and Dovecot's own
+    rules (or a person, by hand) empty Trash.
+  * Sending: the message is built here from JSON on stdin (no header the
+    caller writes goes out as is), From is always the mailbox itself, at
+    most 20 recipients, then /usr/sbin/sendmail (DKIM-signed by the milter)
+    and a copy saved to Sent. noreply@ is the platform's and is refused.
+  * Reading returns text only: HTML is turned into plain text here, so no
+    mail markup ever reaches the dashboard. Attachments are listed; one is
+    returned (base64) only when asked for by number.
+
+Which staff member may open which mailbox is the backend's decision
+(services/mail/inbox.js); this helper only keeps it inside the domain.
+
+Verbs (one JSON object on stdout; exit 0 ok, 2 refused, 1 failed):
+
+  folders     <local>                          counts per folder
+  list        <local> <folder> <page>          newest first, 25 a page
+  read        <local> <folder> <uid>           headers, text, attachment list
+  attachment  <local> <folder> <uid> <n>       one attachment, base64
+  flag        <local> <folder> <uid> <flag>    seen|unseen|flagged|unflagged
+  move        <local> <folder> <uid> <to>      INBOX|Archives|Junk|Trash
+  send        <local>                          JSON on stdin (see v_send)
+
+  --actor <id>  who asked (logged); required for flag, move and send.
+"""
+
+import base64
+import datetime as _dt
+import email
+import email.header
+import email.message
+import email.policy
+import email.utils
+import html
+import html.parser
+import json
+import os
+import re
+import subprocess
+import sys
+
+DOMAIN = "dumuwaks.co.ke"
+
+# Constants on purpose: sudo resets the environment. Tests patch these in-process.
+PATHS = {"mailboxes": "/etc/postfix/virtual_mailboxes"}
+BIN = {
+    "doveadm": "/usr/bin/doveadm",
+    "sendmail": "/usr/sbin/sendmail",
+    "logger": "/usr/bin/logger",
+}
+
+LOCAL_RE = re.compile(r"[a-z0-9](?:[a-z0-9_-]|\.(?!\.)){0,62}[a-z0-9]|[a-z0-9]")
+ACTOR_RE = re.compile(r"[A-Za-z0-9_.:@-]{1,80}")
+UID_RE = re.compile(r"[1-9][0-9]{0,9}")
+# A plain address: no display name, no comments, no quoting, nothing to inject.
+ADDR_RE = re.compile(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+")
+MSGID_RE = re.compile(r"<[^<>\s]{1,250}>")
+
+FOLDERS = ["INBOX", "Sent", "Drafts", "Junk", "Trash", "Archives"]
+MOVE_TO = {"INBOX", "Archives", "Junk", "Trash"}
+FLAGS = {"seen": ("add", "\\Seen"), "unseen": ("remove", "\\Seen"), "flagged": ("add", "\\Flagged"), "unflagged": ("remove", "\\Flagged")}
+NO_SEND = {"noreply"}  # the platform's own sender; changing what it sends is a code change
+
+PAGE = 25
+MAX_READ = 25 * 1024 * 1024  # bigger messages: headers only
+MAX_TEXT = 200 * 1024  # characters of body text returned
+MAX_ATTACHMENT = 15 * 1024 * 1024
+MAX_RECIPIENTS = 20
+MAX_SUBJECT = 200
+MAX_BODY = 50 * 1024
+NAMES = {"support": "DumuWaks Support", "admin": "DumuWaks Admin", "hello": "DumuWaks", "join": "DumuWaks"}
+
+
+class Refused(Exception):
+    """Understood and not allowed. Exit 2."""
+
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
+# --------------------------------------------------------------------- helpers
+
+def run(argv, stdin=None, timeout=60):
+    res = subprocess.run(argv, input=stdin, capture_output=True, timeout=timeout)
+    if res.returncode != 0:
+        raise RuntimeError(f"{os.path.basename(argv[0])} exited {res.returncode}: {res.stderr.decode('utf-8', 'replace').strip()[:200]}")
+    return res.stdout
+
+
+def log(actor, verb, target, result):
+    msg = f"actor={actor} verb={verb} target={target or '-'} result={result}"
+    try:
+        subprocess.run([BIN["logger"], "-t", "dw-mailbox", msg], check=False, timeout=5)
+    except Exception:
+        pass
+
+
+def mailboxes():
+    """Real mailboxes here (not aliases), from Postfix's map."""
+    out = set()
+    with open(PATHS["mailboxes"], encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            key = line.split()[0].lower()
+            if key.endswith("@" + DOMAIN):
+                out.add(key[: -len(DOMAIN) - 1])
+    return out
+
+
+def user(local):
+    if not isinstance(local, str) or not LOCAL_RE.fullmatch(local):
+        raise Refused("BAD_NAME", "Not a mailbox name.")
+    if local not in mailboxes():
+        raise Refused("NO_MAILBOX", f"There is no mailbox {local}@{DOMAIN}.")
+    return f"{local}@{DOMAIN}"
+
+
+def folder(name):
+    if name not in FOLDERS:
+        raise Refused("BAD_FOLDER", "Folders: " + ", ".join(FOLDERS))
+    return name
+
+
+def uid(value):
+    if not isinstance(value, str) or not UID_RE.fullmatch(value):
+        raise Refused("BAD_UID", "Not a message number.")
+    return value
+
+
+def doveadm_json(args):
+    out = run([BIN["doveadm"], "-f", "json", *args])
+    text = out.decode("utf-8", "replace").strip()
+    return json.loads(text) if text else []
+
+
+def exists(u, name):
+    rows = doveadm_json(["mailbox", "list", "-u", u])
+    return any((r.get("mailbox") if isinstance(r, dict) else r) == name for r in rows)
+
+
+def decode_header(value):
+    if not value:
+        return ""
+    try:
+        return str(email.header.make_header(email.header.decode_header(value)))[:500]
+    except Exception:
+        return value[:500]
+
+
+def addresses(value):
+    return [{"name": decode_header(n), "email": a} for n, a in email.utils.getaddresses([value or ""]) if a][:50]
+
+
+class _Text(html.parser.HTMLParser):
+    """HTML to readable text: block tags become line breaks, links keep their address."""
+
+    BLOCK = {"p", "div", "br", "tr", "li", "h1", "h2", "h3", "h4", "h5", "h6", "table", "blockquote", "hr"}
+    SKIP = {"script", "style", "head", "title"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.out, self.skip, self.href = [], 0, None
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self.SKIP:
+            self.skip += 1
+        elif tag in self.BLOCK:
+            self.out.append("\n")
+        if tag == "a":
+            self.href = dict(attrs).get("href")
+
+    def handle_endtag(self, tag):
+        if tag in self.SKIP and self.skip:
+            self.skip -= 1
+        elif tag in self.BLOCK:
+            self.out.append("\n")
+        if tag == "a" and self.href:
+            if self.href.startswith(("http://", "https://", "mailto:")):
+                self.out.append(f" ({self.href})")
+            self.href = None
+
+    def handle_data(self, data):
+        if not self.skip:
+            self.out.append(data)
+
+
+def html_to_text(markup):
+    p = _Text()
+    try:
+        p.feed(markup)
+        p.close()
+    except Exception:
+        return re.sub(r"<[^>]+>", " ", markup)
+    text = "".join(p.out)
+    text = re.sub(r"[ \t\r\f\v]+", " ", text)
+    return re.sub(r"\n\s*\n\s*\n+", "\n\n", text).strip()
+
+
+def parts(msg):
+    """(text, attachments, parts-by-number) of a parsed message."""
+    plain, rich, files = None, None, []
+    for part in msg.walk():
+        if part.is_multipart():
+            continue
+        disp = part.get_content_disposition()
+        ctype = part.get_content_type()
+        name = part.get_filename()
+        if disp == "attachment" or name or not ctype.startswith("text/"):
+            files.append(part)
+            continue
+        try:
+            body = part.get_content()
+        except Exception:
+            body = (part.get_payload(decode=True) or b"").decode("utf-8", "replace")
+        if ctype == "text/plain" and plain is None:
+            plain = body
+        elif ctype == "text/html" and rich is None:
+            rich = body
+    text = plain if plain is not None else html_to_text(rich) if rich else ""
+    return text, files
+
+
+def raw_message(u, f, n):
+    rows = doveadm_json(["fetch", "-u", u, "size.physical", "mailbox", f, "uid", n])
+    if not rows:
+        raise Refused("NO_MESSAGE", "That message is not there (moved or gone).")
+    size = int(rows[0].get("size.physical") or 0)
+    if size > MAX_READ:
+        return None, size
+    out = run([BIN["doveadm"], "fetch", "-u", u, "text", "mailbox", f, "uid", n])
+    # Output starts with "text:\n"; the rest is the message as stored.
+    if out.startswith(b"text:\n"):
+        out = out[len(b"text:\n"):]
+    return out, size
+
+
+# ----------------------------------------------------------------------- verbs
+
+def v_folders(args, _actor):
+    u = user(args[0])
+    rows = doveadm_json(["mailbox", "status", "-u", u, "messages unseen", "*"])
+    by = {r.get("mailbox"): r for r in rows}
+    return {
+        "mailbox": u,
+        "folders": [
+            {"name": name, "messages": int(by.get(name, {}).get("messages") or 0), "unseen": int(by.get(name, {}).get("unseen") or 0)}
+            for name in FOLDERS
+            if name in by or name in ("INBOX", "Sent", "Archives", "Trash")
+        ],
+    }
+
+
+def v_list(args, _actor):
+    u, f = user(args[0]), folder(args[1])
+    if not re.fullmatch(r"[1-9][0-9]{0,4}", args[2]):
+        raise Refused("BAD_PAGE", "Page is a number from 1.")
+    page = int(args[2])
+    if f != "INBOX" and not exists(u, f):
+        return {"mailbox": u, "folder": f, "total": 0, "page": page, "pages": 0, "messages": []}
+    found = run([BIN["doveadm"], "search", "-u", u, "mailbox", f, "ALL"]).decode("utf-8", "replace").split("\n")
+    uids = sorted({int(l.split()[1]) for l in found if len(l.split()) == 2 and l.split()[1].isdigit()}, reverse=True)
+    chunk = uids[(page - 1) * PAGE: page * PAGE]
+    messages = []
+    if chunk:
+        rows = doveadm_json([
+            "fetch", "-u", u,
+            "uid flags date.received date.sent size.physical hdr.from hdr.to hdr.subject",
+            "mailbox", f, "uid", ",".join(map(str, chunk)),
+        ])
+        for r in rows:
+            flags = r.get("flags", "")
+            frm = addresses(r.get("hdr.from", ""))
+            messages.append({
+                "uid": int(r["uid"]),
+                "from": frm[0] if frm else {"name": "", "email": ""},
+                "to": addresses(r.get("hdr.to", ""))[:5],
+                "subject": decode_header(r.get("hdr.subject", "")) or "(no subject)",
+                "date": r.get("date.received") or r.get("date.sent"),
+                "size": int(r.get("size.physical") or 0),
+                "seen": "\\Seen" in flags,
+                "flagged": "\\Flagged" in flags,
+                "answered": "\\Answered" in flags,
+            })
+        messages.sort(key=lambda m: m["uid"], reverse=True)
+    pages = (len(uids) + PAGE - 1) // PAGE
+    return {"mailbox": u, "folder": f, "total": len(uids), "page": page, "pages": pages, "messages": messages}
+
+
+def v_read(args, _actor):
+    u, f, n = user(args[0]), folder(args[1]), uid(args[2])
+    raw, size = raw_message(u, f, n)
+    if raw is None:
+        return {"uid": int(n), "size": size, "tooBig": True, "text": "", "attachments": []}
+    msg = email.message_from_bytes(raw, policy=email.policy.default)
+    text, files = parts(msg)
+    flags = doveadm_json(["fetch", "-u", u, "flags", "mailbox", f, "uid", n])
+    return {
+        "uid": int(n),
+        "size": size,
+        "from": (addresses(str(msg.get("From", ""))) or [{"name": "", "email": ""}])[0],
+        "replyTo": addresses(str(msg.get("Reply-To", ""))),
+        "to": addresses(str(msg.get("To", ""))),
+        "cc": addresses(str(msg.get("Cc", ""))),
+        "subject": decode_header(str(msg.get("Subject", ""))) or "(no subject)",
+        "date": str(msg.get("Date", "")),
+        "messageId": (MSGID_RE.search(str(msg.get("Message-ID", ""))) or [None])[0],
+        "references": MSGID_RE.findall(str(msg.get("References", "")))[-20:],
+        "seen": bool(flags) and "\\Seen" in flags[0].get("flags", ""),
+        "text": text[:MAX_TEXT],
+        "cut": len(text) > MAX_TEXT,
+        "attachments": [
+            {"n": i, "name": decode_header(p.get_filename() or "") or f"attachment-{i + 1}", "type": p.get_content_type(), "size": len(p.get_payload(decode=True) or b"")}
+            for i, p in enumerate(files)
+        ],
+    }
+
+
+def v_attachment(args, _actor):
+    u, f, n = user(args[0]), folder(args[1]), uid(args[2])
+    if not re.fullmatch(r"[0-9]{1,3}", args[3]):
+        raise Refused("BAD_PART", "Not an attachment number.")
+    raw, _size = raw_message(u, f, n)
+    if raw is None:
+        raise Refused("TOO_BIG", "This message is too big to open here.")
+    _text, files = parts(email.message_from_bytes(raw, policy=email.policy.default))
+    i = int(args[3])
+    if i >= len(files):
+        raise Refused("NO_PART", "No such attachment.")
+    data = files[i].get_payload(decode=True) or b""
+    if len(data) > MAX_ATTACHMENT:
+        raise Refused("TOO_BIG", "This attachment is too big to open here.")
+    name = decode_header(files[i].get_filename() or "") or f"attachment-{i + 1}"
+    return {"name": name, "type": files[i].get_content_type(), "data": base64.b64encode(data).decode("ascii")}
+
+
+def v_flag(args, _actor):
+    u, f, n = user(args[0]), folder(args[1]), uid(args[2])
+    if args[3] not in FLAGS:
+        raise Refused("BAD_FLAG", "Flags: " + ", ".join(FLAGS))
+    op, flag = FLAGS[args[3]]
+    run([BIN["doveadm"], "flags", op, "-u", u, flag, "mailbox", f, "uid", n])
+    return {"uid": int(n), "flag": args[3]}
+
+
+def v_move(args, _actor):
+    u, f, n = user(args[0]), folder(args[1]), uid(args[2])
+    to = args[3]
+    if to not in MOVE_TO or to == f:
+        raise Refused("BAD_FOLDER", "Move to: " + ", ".join(sorted(MOVE_TO - {f})))
+    if not doveadm_json(["fetch", "-u", u, "uid", "mailbox", f, "uid", n]):
+        raise Refused("NO_MESSAGE", "That message is not there (moved or gone).")
+    if not exists(u, to):
+        run([BIN["doveadm"], "mailbox", "create", "-u", u, "-s", to])
+    run([BIN["doveadm"], "move", "-u", u, to, "mailbox", f, "uid", n])
+    return {"uid": int(n), "movedTo": to}
+
+
+def clean_line(value, field, limit):
+    if not isinstance(value, str) or not value.strip():
+        raise Refused("BAD_MESSAGE", f"{field} is needed.")
+    if re.search(r"[\r\n\x00]", value) or len(value) > limit:
+        raise Refused("BAD_MESSAGE", f"{field} must be one line of at most {limit} characters.")
+    return value.strip()
+
+
+def clean_addrs(values, field):
+    if values is None:
+        return []
+    if not isinstance(values, list) or not all(isinstance(a, str) for a in values):
+        raise Refused("BAD_MESSAGE", f"{field} must be a list of addresses.")
+    out = []
+    for a in values:
+        a = a.strip()
+        if not ADDR_RE.fullmatch(a) or len(a) > 254:
+            raise Refused("BAD_ADDRESS", f"{a[:80]!r} is not an email address.")
+        if a.lower() not in (x.lower() for x in out):
+            out.append(a)
+    return out
+
+
+def v_send(args, _actor):
+    local = args[0]
+    u = user(local)
+    if local in NO_SEND:
+        raise Refused("NOT_FROM_HERE", f"{u} is the platform's own sender; it does not send from the dashboard.")
+    try:
+        req = json.loads(sys.stdin.read(MAX_BODY * 2 + 20000) or "{}")
+    except ValueError:
+        raise Refused("BAD_MESSAGE", "The message is not valid JSON.")
+    if not isinstance(req, dict):
+        raise Refused("BAD_MESSAGE", "The message is not an object.")
+    to, cc = clean_addrs(req.get("to"), "To"), clean_addrs(req.get("cc"), "Cc")
+    if not to:
+        raise Refused("BAD_ADDRESS", "Who is it to?")
+    if len(to) + len(cc) > MAX_RECIPIENTS:
+        raise Refused("TOO_MANY", f"At most {MAX_RECIPIENTS} people per email.")
+    subject = clean_line(req.get("subject"), "Subject", MAX_SUBJECT)
+    body = req.get("text")
+    if not isinstance(body, str) or not body.strip() or len(body) > MAX_BODY:
+        raise Refused("BAD_MESSAGE", f"Write a message (at most {MAX_BODY // 1024} KB).")
+    name = req.get("fromName")
+    if name is not None:
+        name = clean_line(name, "Name", 60)
+        if re.search(r"[<>\"@,;:\\]", name):
+            raise Refused("BAD_MESSAGE", "The name may not contain < > \" @ , ; : or \\.")
+    in_reply_to = req.get("inReplyTo")
+    if in_reply_to is not None and (not isinstance(in_reply_to, str) or not MSGID_RE.fullmatch(in_reply_to)):
+        raise Refused("BAD_MESSAGE", "inReplyTo is not a message id.")
+    refs = req.get("references") or []
+    if not isinstance(refs, list) or not all(isinstance(r, str) and MSGID_RE.fullmatch(r) for r in refs):
+        raise Refused("BAD_MESSAGE", "references are not message ids.")
+
+    msg = email.message.EmailMessage(policy=email.policy.SMTP)
+    msg["From"] = email.utils.formataddr((name or NAMES.get(local, "DumuWaks"), u))
+    msg["To"] = ", ".join(to)
+    if cc:
+        msg["Cc"] = ", ".join(cc)
+    msg["Subject"] = subject
+    msg["Date"] = email.utils.format_datetime(_dt.datetime.now(_dt.timezone.utc))
+    msg["Message-ID"] = email.utils.make_msgid(domain=DOMAIN)
+    if in_reply_to:
+        msg["In-Reply-To"] = in_reply_to
+        msg["References"] = " ".join((refs + [in_reply_to])[-20:])
+    msg.set_content(body.replace("\r\n", "\n"))
+    raw = msg.as_bytes()
+
+    # Envelope sender is the mailbox; recipients given explicitly (no -t).
+    run([BIN["sendmail"], "-i", "-f", u, "--", *to, *cc], stdin=raw, timeout=60)
+    saved = True
+    try:
+        if not exists(u, "Sent"):
+            run([BIN["doveadm"], "mailbox", "create", "-u", u, "-s", "Sent"])
+        run([BIN["doveadm"], "save", "-u", u, "-m", "Sent"], stdin=raw)
+        run([BIN["doveadm"], "flags", "add", "-u", u, "\\Seen", "mailbox", "Sent", "header", "Message-ID", msg["Message-ID"]])
+    except Exception:
+        saved = False  # it was sent; only the Sent copy failed
+    if in_reply_to and req.get("replyTo") and isinstance(req["replyTo"], dict):
+        r = req["replyTo"]
+        if r.get("folder") in FOLDERS and isinstance(r.get("uid"), int) and r["uid"] > 0:
+            try:
+                run([BIN["doveadm"], "flags", "add", "-u", u, "\\Answered", "mailbox", r["folder"], "uid", str(r["uid"])])
+            except Exception:
+                pass
+    return {"messageId": msg["Message-ID"], "to": to, "cc": cc, "savedToSent": saved}
+
+
+VERBS = {
+    "folders": (v_folders, 1, False),
+    "list": (v_list, 3, False),
+    "read": (v_read, 3, False),
+    "attachment": (v_attachment, 4, False),
+    "flag": (v_flag, 4, True),
+    "move": (v_move, 4, True),
+    "send": (v_send, 1, True),
+}
+
+
+def main(argv):
+    args, actor = [], None
+    it = iter(argv)
+    for x in it:
+        if x == "--actor":
+            actor = next(it, None)
+        else:
+            args.append(x)
+    if not args or args[0] not in VERBS:
+        print(json.dumps({"ok": False, "code": "USAGE", "message": "verbs: " + ", ".join(VERBS)}))
+        return 2
+    verb, rest = args[0], args[1:]
+    fn, nargs, changes = VERBS[verb]
+    if len(rest) != nargs:
+        print(json.dumps({"ok": False, "code": "USAGE", "message": f"{verb} takes {nargs} argument(s)"}))
+        return 2
+    if changes and (not actor or not ACTOR_RE.fullmatch(actor)):
+        print(json.dumps({"ok": False, "code": "NO_ACTOR", "message": "--actor <id> is required for changes"}))
+        return 2
+    target = f"{rest[0]}" if rest else None
+    try:
+        result = fn(rest, actor)
+        if changes:
+            log(actor, verb, target, "ok")
+        print(json.dumps({"ok": True, **result}))
+        return 0
+    except Refused as e:
+        if changes:
+            log(actor, verb, target, f"refused:{e.code}")
+        print(json.dumps({"ok": False, "code": e.code, "message": str(e)}))
+        return 2
+    except Exception as e:  # noqa: BLE001 - one line, no message content
+        if changes:
+            log(actor, verb, target, "failed")
+        print(json.dumps({"ok": False, "code": "FAILED", "message": str(e)[:300]}))
+        return 1
+
+
+if __name__ == "__main__":
+    if os.geteuid() != 0:
+        print(json.dumps({"ok": False, "code": "NOT_ROOT", "message": "run through sudo"}))
+        sys.exit(1)
+    sys.exit(main(sys.argv[1:]))

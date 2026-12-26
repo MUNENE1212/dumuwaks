@@ -14,6 +14,7 @@ vi.mock('@/services/mail.service', async (orig) => {
     default: { log: vi.fn(), resend: vi.fn(), health: vi.fn(), recheck: vi.fn(), test: vi.fn() },
   };
 });
+vi.mock('@/components/mail/Inbox', () => ({ default: () => <p>inbox here</p> }));
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }));
 const svc = vi.mocked(mailService);
 
@@ -42,7 +43,7 @@ const health: MailHealth = {
   },
 };
 
-const renderAs = (role: string) => {
+const renderAs = (role: string, tab = 'Sent by the platform') => {
   const auth: AuthState = {
     user: { role } as NonNullable<AuthState['user']>,
     token: 't',
@@ -54,13 +55,15 @@ const renderAs = (role: string) => {
     verificationEmailSent: null,
   };
   const store = configureStore({ reducer: { auth: authReducer }, preloadedState: { auth } });
-  return render(
+  const out = render(
     <Provider store={store}>
       <MemoryRouter>
         <MailCenter />
       </MemoryRouter>
     </Provider>
   );
+  if (tab) fireEvent.click(screen.getByRole('tab', { name: tab }));
+  return out;
 };
 
 beforeEach(() => {
@@ -70,10 +73,16 @@ beforeEach(() => {
 });
 
 describe('Mail page', () => {
+  it('opens on the inbox', () => {
+    renderAs('support', '');
+    expect(screen.getByRole('tab', { name: 'Inbox' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('inbox here')).toBeInTheDocument();
+  });
+
   it('customer care sees sent mail but no Health tab', async () => {
     renderAs('support');
     expect(await screen.findByText(/amina@example.com/)).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Sent mail' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Inbox' })).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Health' })).toBeNull();
     expect(svc.health).not.toHaveBeenCalled();
   });

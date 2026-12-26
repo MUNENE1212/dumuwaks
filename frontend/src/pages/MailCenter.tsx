@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { AlertCircle, CheckCircle2, Mail, RefreshCw, Search, Send, XCircle } from 'lucide-react';
 import { useAppSelector } from '@/store/hooks';
 import Mailboxes from '@/components/mail/Mailboxes';
+import Inbox from '@/components/mail/Inbox';
 import mailService, { DnsVerdict, MailHealth, MailKind, MailLogEntry, MailLogPage, MailState } from '@/services/mail.service';
 
 /**
@@ -44,13 +45,13 @@ const when = (iso?: string | null) =>
 
 const name = (u?: { firstName?: string; lastName?: string }) => [u?.firstName, u?.lastName].filter(Boolean).join(' ');
 
-type Tab = 'sent' | 'health' | 'mailboxes';
+type Tab = 'inbox' | 'sent' | 'health' | 'mailboxes';
 
 const MailCenter: React.FC = () => {
   const role = useAppSelector((s) => s.auth.user?.role);
   const isAdmin = role === 'admin';
-  const [tab, setTab] = useState<Tab>('sent');
-  const tabs: { key: Tab; label: string }[] = [{ key: 'sent', label: 'Sent mail' }, ...(isAdmin ? [{ key: 'health' as Tab, label: 'Health' }, { key: 'mailboxes' as Tab, label: 'Mailboxes' }] : [])];
+  const [tab, setTab] = useState<Tab>('inbox');
+  const tabs: { key: Tab; label: string }[] = [{ key: 'inbox', label: 'Inbox' }, { key: 'sent', label: 'Sent by the platform' }, ...(isAdmin ? [{ key: 'health' as Tab, label: 'Health' }, { key: 'mailboxes' as Tab, label: 'Mailboxes' }] : [])];
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -60,7 +61,7 @@ const MailCenter: React.FC = () => {
           <Mail className="h-6 w-6 text-lumen-ink" aria-hidden="true" /> Mail
         </h1>
         <p className="mt-1 text-body-sm text-ink-muted">
-          Every email the platform sends, and whether it went. Resend a link when someone says it never arrived.
+          Read and answer support@ and your own mailbox here. Also every email the platform sends, and whether it went.
         </p>
       </header>
 
@@ -82,6 +83,7 @@ const MailCenter: React.FC = () => {
         ))}
       </div>
 
+      {tab === 'inbox' && <Inbox />}
       {tab === 'sent' && <SentMail isAdmin={isAdmin} />}
       {tab === 'health' && isAdmin && <Health />}
       {tab === 'mailboxes' && isAdmin && <Mailboxes />}

@@ -8,7 +8,7 @@ import { fetchUnreadCount } from '@/store/slices/notificationSlice';
 import { useBookingNotifications } from '@/hooks/useBookingNotifications';
 import NotificationDropdown from '../notifications/NotificationDropdown';
 import { BrandLockup } from '../brand/BrandMark';
-
+import { unreadCount as unreadMail } from '@/services/inbox.service';
 interface NavItem {
   to: string;
   label: string;
@@ -66,6 +66,27 @@ const Navbar: React.FC = () => {
   const { unreadCount: bookingUnreadCount } = useBookingNotifications({ showToasts: true, playSound: false });
   const totalUnread = unreadCount + bookingUnreadCount;
 
+  // Staff: unread mail in the mailboxes they answer, shown on the Mail link.
+  const isStaff = user?.role === 'support' || user?.role === 'admin';
+  const [mailUnread, setMailUnread] = useState(0);
+  useEffect(() => {
+    if (!isAuthenticated || !isStaff) return;
+    let live = true;
+    const load = () => unreadMail().then((n) => live && setMailUnread(n), () => undefined);
+    load();
+    const interval = setInterval(load, 120_000);
+    return () => {
+      live = false;
+      clearInterval(interval);
+    };
+  }, [isAuthenticated, isStaff, location.pathname]);
+  const badge = (l: NavItem) =>
+    l.to === '/mail' && mailUnread > 0 ? (
+      <span className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-sm bg-lumen px-1 font-mono text-[11px] text-on-lumen" aria-label={`${mailUnread} unread`}>
+        {mailUnread > 99 ? '99+' : mailUnread}
+      </span>
+    ) : null;
+
   useEffect(() => {
     if (!isAuthenticated) return;
     dispatch(fetchUnreadCount());
@@ -90,6 +111,7 @@ const Navbar: React.FC = () => {
           {links.map((l) => (
             <NavLink key={l.to} to={l.to} className={linkClass} end={l.to === '/dashboard'}>
               {l.label}
+              {badge(l)}
             </NavLink>
           ))}
         </nav>
@@ -180,6 +202,7 @@ const Navbar: React.FC = () => {
                 }
               >
                 {l.label}
+                {badge(l)}
               </NavLink>
             ))}
             {isAuthenticated ? (

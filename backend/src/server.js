@@ -234,6 +234,7 @@ app.use('/api/v1/escrow', require('./routes/escrow.routes'));
 app.use('/api/v1/payment-plans', require('./routes/paymentPlan.routes'));
 app.use('/api/v1/whatsapp', require('./routes/whatsapp.routes'));
 app.use('/api/v1/payments', require('./routes/payments.routes'));
+app.use('/api/v1/mail/inbox', require('./routes/inbox.routes'));
 app.use('/api/v1/mail', require('./routes/mail.routes'));
 app.use('/api/v1/email', require('./routes/emailPreferences.routes'));
 

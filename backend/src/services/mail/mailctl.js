@@ -1,5 +1,5 @@
 const fs = require('fs');
-const { spawn } = require('child_process');
+const { spawnSudo } = require('./sudoRun');
 
 /**
  * Runs the root helper /usr/local/sbin/dw-mailctl (scripts/mail/) through
@@ -13,7 +13,6 @@ const { spawn } = require('child_process');
  */
 
 const HELPER = process.env.MAILCTL_BIN || '/usr/local/sbin/dw-mailctl';
-const SUDO = '/usr/bin/sudo';
 const TIMEOUT_MS = 30 * 1000;
 
 class MailctlError extends Error {
@@ -32,24 +31,7 @@ const statusFor = (code) => (BAD_REQUEST.has(code) ? 400 : NOT_FOUND.has(code) ?
 const installed = () => fs.existsSync(HELPER);
 
 /** The real runner: sudo -n <helper> <argv...>, stdin optional. */
-const spawnRunner = (argv, stdin) =>
-  new Promise((resolve, reject) => {
-    const child = spawn(SUDO, ['-n', HELPER, ...argv], { stdio: ['pipe', 'pipe', 'pipe'], env: { PATH: '/usr/bin:/bin' } });
-    let out = '';
-    let err = '';
-    const timer = setTimeout(() => child.kill('SIGKILL'), TIMEOUT_MS);
-    child.stdout.on('data', (d) => (out += d));
-    child.stderr.on('data', (d) => (err += d));
-    child.on('error', (e) => {
-      clearTimeout(timer);
-      reject(e);
-    });
-    child.on('close', (code) => {
-      clearTimeout(timer);
-      resolve({ code, stdout: out, stderr: err });
-    });
-    child.stdin.end(stdin || '');
-  });
+const spawnRunner = (argv, stdin) => spawnSudo(HELPER, argv, stdin, TIMEOUT_MS);
 
 let runner = spawnRunner;
 
