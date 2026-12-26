@@ -1,4 +1,5 @@
 import axios from '@/lib/axios';
+import type { ContactChannels } from '@/lib/providerWords';
 
 /**
  * Get all notifications for the current user
@@ -72,6 +73,7 @@ export const updateNotificationPreferences = async (preferences: {
   smsNotifications?: boolean;
   whatsappNotifications?: boolean;
   emailMarketing?: boolean;
+  contactChannels?: Partial<ContactChannels>;
 }) => {
   const response = await axios.put('/notifications/preferences', preferences);
   return response.data;

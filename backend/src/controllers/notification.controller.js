@@ -1,4 +1,5 @@
 const Notification = require('../models/Notification');
+const { CHANNELS, channelOn, readChannels, channelsUpdate, ContactPrefsError } = require('../services/contactPrefs');
 const { setMarketingConsent } = require('../services/email/consent');
 
 /**
@@ -316,7 +317,7 @@ exports.clearReadNotifications = async (req, res) => {
 exports.getPreferences = async (req, res) => {
   try {
     const User = require('../models/User');
-    const user = await User.findById(req.user.id).select('preferences.notifications notificationPreferences.whatsapp notificationPreferences.email.marketing');
+    const user = await User.findById(req.user.id).select('preferences.notifications notificationPreferences.whatsapp notificationPreferences.email.marketing contactChannels');
     const whatsapp = user.notificationPreferences?.whatsapp;
 
     res.status(200).json({
@@ -326,7 +327,9 @@ exports.getPreferences = async (req, res) => {
         // Booking and payment updates on WhatsApp (see services/whatsapp/notifier.service.js)
         whatsapp: whatsapp ? whatsapp.bookings !== false && whatsapp.payments !== false : true,
         // News and offers by email: off unless the person said yes
-        emailMarketing: user.notificationPreferences?.email?.marketing === true
+        emailMarketing: user.notificationPreferences?.email?.marketing === true,
+        // How we, staff and customers may reach this person (services/contactPrefs.js)
+        contactChannels: Object.fromEntries(CHANNELS.map((c) => [c, channelOn(user, c)]))
       }
     });
   } catch (error) {
@@ -346,13 +349,23 @@ exports.getPreferences = async (req, res) => {
 exports.updatePreferences = async (req, res) => {
   try {
     const User = require('../models/User');
-    const { emailNotifications, pushNotifications, smsNotifications, whatsappNotifications, emailMarketing } = req.body;
+    const { emailNotifications, pushNotifications, smsNotifications, whatsappNotifications, emailMarketing, contactChannels } = req.body;
 
     if (emailMarketing !== undefined && typeof emailMarketing !== 'boolean') {
       return res.status(400).json({ success: false, message: 'emailMarketing must be true or false' });
     }
 
     const user = await User.findById(req.user.id);
+
+    let channels;
+    if (contactChannels !== undefined) {
+      try {
+        channels = readChannels(contactChannels, user.contactChannels);
+      } catch (e) {
+        if (e instanceof ContactPrefsError) return res.status(400).json({ success: false, code: e.code, message: e.message });
+        throw e;
+      }
+    }
 
     if (!user.preferences) user.preferences = {};
     if (!user.preferences.notifications) user.preferences.notifications = {};
@@ -373,6 +386,7 @@ exports.updatePreferences = async (req, res) => {
 
     await user.save();
     if (emailMarketing !== undefined) await setMarketingConsent(user._id, emailMarketing, 'settings');
+    if (channels) await User.updateOne({ _id: user._id }, { $set: channelsUpdate(channels, 'settings') });
 
     res.status(200).json({
       success: true,
@@ -380,7 +394,8 @@ exports.updatePreferences = async (req, res) => {
       preferences: {
         ...user.preferences.notifications,
         whatsapp: user.notificationPreferences?.whatsapp?.bookings !== false,
-        emailMarketing: emailMarketing ?? user.notificationPreferences?.email?.marketing === true
+        emailMarketing: emailMarketing ?? user.notificationPreferences?.email?.marketing === true,
+        contactChannels: channels || Object.fromEntries(CHANNELS.map((c) => [c, channelOn(user, c)]))
       }
     });
   } catch (error) {

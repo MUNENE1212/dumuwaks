@@ -47,27 +47,31 @@ describe('Register', () => {
     const firstField = form.querySelector('fieldset, input, select, textarea')!;
     expect(firstField.tagName).toBe('FIELDSET');
     expect(within(firstField as HTMLElement).getByText('I want to…')).toBeInTheDocument();
-    expect(screen.getByLabelText(/hire a fundi/i)).toBeChecked();
+    expect(screen.getByLabelText(/hire someone/i)).toBeChecked();
   });
 
   it('opens on the technician choice from ?role=technician, and the copy follows it', () => {
     withStore(<Register />, '/register?role=technician');
-    expect(screen.getByLabelText(/find work/i)).toBeChecked();
-    expect(screen.getByRole('button', { name: /create my technician account/i })).toBeInTheDocument();
+    expect(screen.getByLabelText(/offer my services/i)).toBeChecked();
     expect(screen.getByText(/your m-pesa number/i)).toBeInTheDocument();
+    // They pick the word customers see: service provider by default
+    expect(screen.getByRole('group', { name: /what should customers call you/i })).toBeInTheDocument();
+    expect(screen.getByLabelText(/^service provider$/i)).toBeChecked();
   });
 
   it('switches the button and hint when the role changes', () => {
     withStore(<Register />);
-    fireEvent.click(screen.getByLabelText(/find work/i));
-    expect(screen.getByRole('button', { name: /create my technician account/i })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: /what should customers call you/i })).toBeNull();
+    fireEvent.click(screen.getByLabelText(/offer my services/i));
+    expect(screen.getByRole('group', { name: /what should customers call you/i })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: /reach you about work/i })).toBeInTheDocument();
   });
 
   it('lets the browser and password managers fill it in', () => {
     withStore(<Register />);
     expect(screen.getByLabelText(/first name/i)).toHaveAttribute('autocomplete', 'given-name');
     expect(screen.getByLabelText(/last name/i)).toHaveAttribute('autocomplete', 'family-name');
-    expect(screen.getByLabelText(/^email$/i)).toHaveAttribute('autocomplete', 'email');
+    expect(screen.getByRole('textbox', { name: /^email$/i })).toHaveAttribute('autocomplete', 'email');
     const phone = screen.getByLabelText(/phone number/i);
     expect(phone).toHaveAttribute('autocomplete', 'tel');
     expect(phone).toHaveAttribute('type', 'tel');

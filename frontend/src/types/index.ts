@@ -80,6 +80,8 @@ export interface User {
     schedule?: Record<string, unknown>;
   };
   subscription?: Subscription;
+  /** What a provider wants to be called (lib/providerWords.ts). */
+  providerTitle?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -98,6 +100,10 @@ export interface RegisterData {
   password: string;
   role: 'customer' | 'technician';
   marketingOptIn?: boolean;
+  /** How we may reach them; at least one on. */
+  contactChannels?: { email: boolean; whatsapp: boolean; sms: boolean; call: boolean };
+  /** Providers: what they want to be called. */
+  providerTitle?: string;
   /** Which link brought them; the server keeps only the ones it knows. */
   src?: string;
 }

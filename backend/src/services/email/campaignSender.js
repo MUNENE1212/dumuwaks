@@ -17,7 +17,7 @@ const MAX_FAILURES_IN_A_ROW = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const RESERVED_DOMAIN = /@(?:.*\.)?(?:example\.[a-z.]+|[^@]*\.(?:example|test|invalid|localhost))$/i;
-const FIELDS = 'firstName email role status deletedAt isEmailVerified notificationPreferences.email.marketing emailMarketingConsent createdAt kyc.verified';
+const FIELDS = 'firstName email role status deletedAt isEmailVerified notificationPreferences.email.marketing emailMarketingConsent contactChannels.email createdAt kyc.verified';
 
 class CampaignRefused extends Error {
   constructor(reason) {
@@ -45,6 +45,8 @@ function skipReason(campaign, user) {
   if (!user.email) return 'no_email';
   if (RESERVED_DOMAIN.test(user.email)) return 'test_address';
   if (!campaign.roles.includes(user.role)) return 'other_role';
+  // They chose not to be reached by email (services/contactPrefs.js)
+  if (user.contactChannels?.email === false) return 'email_off';
   const outside = campaign.audience?.(user);
   if (outside) return outside;
   if (campaign.kind === 'marketing') {
