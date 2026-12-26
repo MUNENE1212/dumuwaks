@@ -215,6 +215,8 @@ app.use('/api/v1/public', require('./routes/traffic.routes').hit);
 app.use('/api/v1/admin', require('./routes/admin.routes'));
 app.use('/api/v1/admin/analytics', require('./routes/analytics.routes'));
 app.use('/api/v1/public', require('./routes/traction.routes'));
+// The public provider directory, reviews and counts (no login)
+app.use('/api/v1/public', require('./routes/public.routes'));
 app.use('/api/v1/admin/fee-config', require('./routes/feeConfig.routes'));
 app.use('/api/v1/matching', require('./routes/matching.routes'));
 app.use('/api/v1/media', require('./routes/media.routes'));

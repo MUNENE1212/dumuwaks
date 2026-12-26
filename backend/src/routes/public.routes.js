@@ -97,16 +97,13 @@ router.get('/stats', async (req, res) => {
  */
 router.get('/reviews', async (req, res) => {
   try {
-    const {
-      limit = 10,
-      skip = 0,
-      sort = '-createdAt',
-      minRating = 1
-    } = req.query;
+    const { limit = 10, skip = 0 } = req.query;
+    const sort = ['-createdAt', 'createdAt', '-rating', 'rating'].includes(req.query.sort) ? req.query.sort : '-createdAt';
+    const minRating = Number(req.query.minRating) >= 1 ? Math.min(Number(req.query.minRating), 5) : 1;
 
     // Validate inputs
-    const parsedLimit = Math.min(parseInt(limit), 50); // Max 50 reviews
-    const parsedSkip = parseInt(skip) || 0;
+    const parsedLimit = Math.min(Math.max(parseInt(limit, 10) || 10, 1), 50); // Max 50 reviews
+    const parsedSkip = Math.min(Math.max(parseInt(skip, 10) || 0, 0), 10000);
 
     // Fetch reviews with real customer and booking data
     const reviews = await Review.find({
@@ -176,12 +173,12 @@ router.get('/reviews', async (req, res) => {
  */
 router.get('/technicians', async (req, res) => {
   try {
-    const {
-      serviceCategory,
-      location,
-      availability = 'all',
-      limit = 20
-    } = req.query;
+    const str = (v) => (typeof v === 'string' ? v.trim().slice(0, 80) : '');
+    const serviceCategory = str(req.query.serviceCategory);
+    const location = str(req.query.location);
+    const availability = str(req.query.availability) || 'all';
+    const lim = Math.min(Math.max(parseInt(req.query.limit, 10) || 24, 1), 50);
+    const page = Math.min(Math.max(parseInt(req.query.page, 10) || 1, 1), 200);
 
     const now = new Date();
     const thirtyMinutesAgo = new Date(now - 30 * 60 * 1000);
@@ -194,17 +191,24 @@ router.get('/technicians', async (req, res) => {
       query['skills.category'] = (await require('../services/category.service').toSlug(String(serviceCategory))) || String(serviceCategory);
     }
 
-    // Filter by location
+    // Filter by town or county
     if (location) {
-      query['location.city'] = { $regex: textPattern(location), $options: 'i' };
+      const near = { $regex: textPattern(location), $options: 'i' };
+      query.$or = [{ 'location.city': near }, { 'location.county': near }, { 'location.address': near }];
     }
 
     // Find technicians
     // Public listing: allow-list the fields (lean() skips the User JSON transform)
-    let technicians = await User.find(query)
-      .select('firstName lastName profilePicture bio skills location rating businessName isOnline lastLogin availability kyc.verified kyc.verifiedAt createdAt')
-      .limit(parseInt(limit))
-      .lean();
+    const [found, matching] = await Promise.all([
+      User.find(query)
+        .select('firstName lastName providerTitle profilePicture bio skills location rating businessName isOnline lastLogin availability kyc.verified kyc.verifiedAt createdAt')
+        .sort({ 'kyc.verified': -1, 'rating.average': -1, createdAt: -1 })
+        .skip((page - 1) * lim)
+        .limit(lim)
+        .lean(),
+      User.countDocuments(query)
+    ]);
+    let technicians = found;
 
     // Jobs actually completed and paid through Dumuwaks (not the rating count)
     const done = await Booking.aggregate([
@@ -250,6 +254,9 @@ router.get('/technicians', async (req, res) => {
       data: {
         technicians: filteredTechnicians,
         total: filteredTechnicians.length,
+        matching,
+        page,
+        pages: Math.ceil(matching / lim),
         availableNow,
         availableToday,
         lastUpdated: now.toISOString()

@@ -7,12 +7,12 @@ const About = () => {
     {
       icon: Shield,
       title: 'Quality',
-      description: 'Every technician has a profile with ratings and finished jobs, so you can check before you book.',
+      description: 'Every service provider has a profile with ratings and finished jobs, so you can check before you book.',
     },
     {
       icon: Zap,
       title: 'Transparency',
-      description: 'You pay the price agreed with the technician. The platform fee comes out of their share.',
+      description: 'You pay the price agreed with the provider. The platform fee comes out of their share.',
     },
     {
       icon: Heart,
@@ -22,7 +22,7 @@ const About = () => {
     {
       icon: Award,
       title: 'Community',
-      description: 'Building trust between Kenyan technicians and customers, one job at a time.',
+      description: 'Building trust between Kenya’s fundis, pros and service providers and their customers, one job at a time.',
     },
   ];
 

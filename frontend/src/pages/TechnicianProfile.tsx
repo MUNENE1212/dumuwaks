@@ -27,13 +27,16 @@ import { getErrorMessage } from '@/lib/errorUtils';
 import { WorkGalleryCarousel, WorkGalleryLightbox } from '@/components/workgallery';
 import type { WorkGalleryImage } from '@/types/workGallery';
 import VerifiedBadge from '@/components/common/VerifiedBadge';
+import { providerLabel } from '@/lib/providerWords';
 
 interface Technician {
+  providerTitle?: string;
+  businessName?: string;
   _id: string;
   firstName: string;
   lastName: string;
-  email: string;
-  phoneNumber: string;
+  email?: string;
+  phoneNumber?: string;
   profilePicture?: string;
   bio?: string;
   rating: number;
@@ -88,7 +91,7 @@ const TechnicianProfile: React.FC = () => {
         const response = await axios.get(`/users/${id}`);
         setTechnician(response.data.data);
       } catch (err: any) {
-        setError(err.response?.data?.message || 'Failed to load technician profile');
+        setError(err.response?.data?.message || 'Could not load this profile');
       } finally {
         setIsLoading(false);
       }
@@ -137,7 +140,7 @@ const TechnicianProfile: React.FC = () => {
 
   const handleSendMessage = async () => {
     if (!hasActiveBooking) {
-      toast.error('You need an active booking with this technician to send a message');
+      toast.error('Book first: messages open once you have a booking');
       return;
     }
 
@@ -165,7 +168,7 @@ const TechnicianProfile: React.FC = () => {
   if (isLoading) {
     return (
       <div className="flex min-h-[400px] items-center justify-center">
-        <Loading size="lg" text="Loading technician profile..." />
+        <Loading size="lg" text="Loading profile..." />
       </div>
     );
   }
@@ -175,11 +178,11 @@ const TechnicianProfile: React.FC = () => {
       <div className="mx-auto max-w-2xl">
         <div className="glass-card rounded-lg p-6 text-center">
           <h3 className="text-lg font-semibold text-error">Error Loading Profile</h3>
-          <p className="mt-2 text-steel">{error || 'Technician not found'}</p>
+          <p className="mt-2 text-steel">{error || 'Profile not found'}</p>
           <Button
             variant="primary"
             className="mt-4 glass-button"
-            onClick={() => navigate('/find-technicians')}
+            onClick={() => navigate('/pros')}
           >
             Back to Search
           </Button>
@@ -221,6 +224,10 @@ const TechnicianProfile: React.FC = () => {
                 <h1 className="text-3xl font-bold text-bone">
                   {technician.firstName} {technician.lastName}
                 </h1>
+                <p className="mt-1 text-ink-muted">
+                  {providerLabel(technician.providerTitle)}
+                  {technician.businessName ? ` · ${technician.businessName}` : ''}
+                </p>
                 <div className="mt-2 flex items-center space-x-4">
                   <RatingLabel rating={technician.rating} />
                   {technician.completedJobs && (
@@ -263,9 +270,12 @@ const TechnicianProfile: React.FC = () => {
             variant="primary"
             size="lg"
             className="flex-1 glass-button"
-            onClick={() => navigate('/find-technicians')}
+            onClick={() => {
+              const category = technician.skills?.[0]?.category;
+              navigate(`/booking-flow?technician=${technician._id}${category ? `&category=${encodeURIComponent(category)}` : ''}`);
+            }}
           >
-            Book This Technician
+            Book {technician.firstName}
           </Button>
           <Button
             variant="outline"
@@ -276,7 +286,7 @@ const TechnicianProfile: React.FC = () => {
             title={
               hasActiveBooking
                 ? 'Send a message'
-                : 'You need an active booking to message this technician'
+                : 'Book first: messages open once you have a booking'
             }
           >
             <MessageCircle className="h-4 w-4" />
@@ -294,7 +304,7 @@ const TechnicianProfile: React.FC = () => {
             <div className="flex items-start space-x-2">
               <Shield className="h-4 w-4 mt-0.5 flex-shrink-0" />
               <p>
-                For your safety, you can only message technicians you've booked. Book this technician to start a conversation.
+                For your safety, messages open once you have a booking with {technician.firstName}.
               </p>
             </div>
           </div>

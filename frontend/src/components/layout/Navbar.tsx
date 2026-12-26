@@ -16,7 +16,8 @@ interface NavItem {
 
 const GUEST_LINKS: NavItem[] = [
   { to: '/how-it-works', label: 'How it works' },
-  { to: '/register?role=technician', label: 'For technicians' },
+  { to: '/pros', label: 'Find a pro' },
+  { to: '/register?role=technician', label: 'Offer your services' },
   { to: '/whatsapp-support', label: 'WhatsApp' },
   { to: '/faq', label: 'Help' },
 ];
@@ -27,7 +28,7 @@ function memberLinks(role?: string): NavItem[] {
     return [
       { to: '/support-dashboard', label: 'Support desk' },
       { to: '/payments-desk', label: 'Payments' },
-      { to: '/technician-desk', label: 'Technicians' },
+      { to: '/technician-desk', label: 'Providers' },
       { to: '/reports-desk', label: 'Reports' },
       { to: '/whatsapp-desk', label: 'WhatsApp' },
       { to: '/mail', label: 'Mail' },
@@ -38,10 +39,10 @@ function memberLinks(role?: string): NavItem[] {
   const links: NavItem[] = [{ to: role === 'admin' ? '/admin' : '/dashboard', label: role === 'admin' ? 'Admin' : 'Dashboard' }];
   if (role === 'customer' || role === 'corporate') {
     links.push({ to: '/booking-flow', label: 'Book' });
-    links.push({ to: '/find-technicians', label: 'Technicians' });
+    links.push({ to: '/pros', label: 'Find a pro' });
   }
   links.push({ to: '/bookings', label: 'Bookings' }, { to: '/messages', label: 'Messages' });
-  if (role === 'admin') links.push({ to: '/support-dashboard', label: 'Support desk' }, { to: '/payments-desk', label: 'Payments' }, { to: '/technician-desk', label: 'Technicians' }, { to: '/reports-desk', label: 'Reports' }, { to: '/whatsapp-desk', label: 'WhatsApp' }, { to: '/mail', label: 'Mail' });
+  if (role === 'admin') links.push({ to: '/support-dashboard', label: 'Support desk' }, { to: '/payments-desk', label: 'Payments' }, { to: '/technician-desk', label: 'Providers' }, { to: '/reports-desk', label: 'Reports' }, { to: '/whatsapp-desk', label: 'WhatsApp' }, { to: '/mail', label: 'Mail' });
   return links;
 }
 

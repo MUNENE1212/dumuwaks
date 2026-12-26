@@ -13,6 +13,7 @@ import Feed from '@/components/social/Feed';
 import Loading from '@/components/ui/Loading';
 import EmailVerificationBanner from '@/components/common/EmailVerificationBanner';
 import TechnicianChecklist from '@/components/profile/TechnicianChecklist';
+import ShareProfileCard from '@/components/profile/ShareProfileCard';
 import AdminDashboard from './AdminDashboard';
 import SupportDashboard from './SupportDashboard';
 
@@ -91,7 +92,7 @@ const Dashboard: React.FC = () => {
     ? [
         {
           icon: Search,
-          label: 'Find Technicians',
+          label: 'Find a pro',
           description: 'Search for skilled professionals',
           path: '/find-technicians',
           accent: 'circuit',
@@ -130,6 +131,11 @@ const Dashboard: React.FC = () => {
     <div className="pb-20 md:pb-0">
       <EmailVerificationBanner />
       {user?.role === 'technician' && <TechnicianChecklist />}
+      {user?.role === 'technician' && (
+        <div className="mb-6">
+          <ShareProfileCard userId={user._id} name={`${user.firstName} ${user.lastName}`} title={user.providerTitle} />
+        </div>
+      )}
       {/* Welcome Header */}
       <motion.div
         {...fadeUp}

@@ -7,14 +7,14 @@ const COLUMNS: { title: string; links: { label: string; to: string; external?: b
   {
     title: 'Customers',
     links: [
-      { label: 'Book a technician', to: '/booking-flow' },
+      { label: 'Book a service', to: '/booking-flow' },
       { label: 'How it works', to: '/how-it-works' },
       { label: 'Book on WhatsApp', to: '/whatsapp-support' },
       { label: 'Questions', to: '/faq' },
     ],
   },
   {
-    title: 'Technicians',
+    title: 'Offer your services',
     links: [
       { label: 'Join Dumuwaks', to: '/register?role=technician' },
       { label: 'Install the app', to: '/install-app' },

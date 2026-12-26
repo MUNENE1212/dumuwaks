@@ -1,22 +1,22 @@
 import React from 'react';
 import { PAY, PAYMENT_PROVIDER } from '@/config/payments';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Droplets, Zap, Hammer, BrickWall, Paintbrush, AirVent, Flame, Wrench, Check } from 'lucide-react';
+import { ArrowRight, Droplets, Zap, Camera, BookOpen, Palette, ChefHat, Smartphone, Wrench, Check } from 'lucide-react';
 import { BrandMark } from '@/components/brand/BrandMark';
 import { WhatsAppGlyph } from '@/components/common/WhatsAppButton';
 import ToolsBackdrop from '@/components/art/ToolsBackdrop';
 import { useCategories } from '@/hooks/useCategories';
 import { whatsappIntentLink, WA_PAGES } from '@/config/brand';
 
-/* The first eight, with icons; the rest of the live list follows them. */
+/* Eight across the range of work, with icons; the rest of the live list follows them. */
 const CATEGORIES = [
   { key: 'plumbing', label: 'Plumbing', sw: 'Fundi bomba', icon: Droplets },
   { key: 'electrical', label: 'Electrical', sw: 'Fundi umeme', icon: Zap },
-  { key: 'carpentry', label: 'Carpentry', sw: 'Seremala', icon: Hammer },
-  { key: 'masonry', label: 'Masonry', sw: 'Mwashi', icon: BrickWall },
-  { key: 'painting', label: 'Painting', sw: 'Fundi rangi', icon: Paintbrush },
-  { key: 'hvac', label: 'AC & fridges', sw: 'Friji na AC', icon: AirVent },
-  { key: 'welding', label: 'Welding', sw: 'Fundi wa kuchomelea', icon: Flame },
+  { key: 'photographers', label: 'Photographers', sw: 'Wapiga picha', icon: Camera },
+  { key: 'tutors', label: 'Tutors', sw: 'Walimu wa tuisheni', icon: BookOpen },
+  { key: 'makeup-artists', label: 'Makeup artists', sw: 'Wasanii wa urembo', icon: Palette },
+  { key: 'cooks-chefs', label: 'Cooks & chefs', sw: 'Wapishi', icon: ChefHat },
+  { key: 'phone-repair', label: 'Phone repair', sw: 'Fundi simu', icon: Smartphone },
   { key: 'other', label: 'Something else', sw: 'Kazi nyingine', icon: Wrench },
 ];
 
@@ -28,8 +28,8 @@ const STEPS = [
   },
   {
     n: '02',
-    title: 'Choose your technician',
-    body: 'See technicians near you with their ratings, finished jobs, price range and whether we have checked their ID, before you commit.',
+    title: 'Choose who does it',
+    body: 'See fundis and service providers near you with their ratings, finished jobs, price range and whether we have checked their ID, before you commit.',
   },
   {
     n: '03',
@@ -55,8 +55,8 @@ const FACTS = [
         { value: '14', unit: 'days', label: 'Auto-refund', note: 'If a paid job never starts, the money comes back to you.' },
       ]
     : [
-        { value: '100', unit: '%', label: 'If the technician cancels', note: 'You get back everything you have paid.' },
-        { value: '7.5', unit: '%', label: 'Our fee', note: 'Plus VAT, from the technician’s share. You pay the agreed price, nothing added.' },
+        { value: '100', unit: '%', label: 'If the provider cancels', note: 'You get back everything you have paid.' },
+        { value: '7.5', unit: '%', label: 'Our fee', note: 'Plus VAT, from the provider’s share. You pay the agreed price, nothing added.' },
       ]),
 ];
 
@@ -92,7 +92,7 @@ const Home: React.FC = () => {
       <Section className="border-b border-line bg-surface-000 py-14 sm:py-20 lg:py-24" backdrop={<ToolsBackdrop drift opacity={0.06} />}>
         <div className="grid items-center gap-12 lg:grid-cols-[1.15fr_1fr]">
           <div>
-            <p className="eyebrow">Repairs · Kenya</p>
+            <p className="eyebrow">Services · Kenya</p>
             <h1 className="mt-5 font-display text-[44px] font-extrabold leading-[46px] tracking-[-0.025em] text-ink sm:text-hero">
               Work that lasts.
               <span className="block text-ink-muted">Kazi ya kudumu.</span>
@@ -190,10 +190,10 @@ const Home: React.FC = () => {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="eyebrow">Start here</p>
-            <h2 className="mt-3 text-title">What needs fixing?</h2>
+            <h2 className="mt-3 text-title">What do you need done?</h2>
           </div>
-          <Link to="/find-technicians" className="text-body-sm font-medium text-lumen-ink hover:underline">
-            Browse all technicians →
+          <Link to="/pros" className="text-body-sm font-medium text-lumen-ink hover:underline">
+            Browse service providers →
           </Link>
         </div>
         <ul className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-4">
@@ -222,7 +222,7 @@ const Home: React.FC = () => {
             <ul className="mt-3 flex flex-wrap gap-2">
               {more.map((c) => (
                 <li key={c.value}>
-                  <Link to="/booking-flow" className="inline-flex min-h-[44px] items-center rounded-sm border border-line bg-surface-100 px-4 text-body-sm text-ink hover:border-line-strong hover:bg-surface-200">
+                  <Link to="/booking-flow" state={{ serviceCategory: c.value }} className="inline-flex min-h-[44px] items-center rounded-sm border border-line bg-surface-100 px-4 text-body-sm text-ink hover:border-line-strong hover:bg-surface-200">
                     {c.label}
                   </Link>
                 </li>
@@ -345,7 +345,7 @@ const Home: React.FC = () => {
       <Section className="py-16 sm:py-20">
         <div className="grid gap-10 lg:grid-cols-[1.2fr_1fr] lg:items-center">
           <div>
-            <p className="eyebrow">For technicians</p>
+            <p className="eyebrow">For fundis, pros and service providers</p>
             <h2 className="mt-3 text-title">Your skill. Your customers. Paid by M-Pesa.</h2>
             <p className="mt-4 max-w-lg text-body text-ink-muted">
               Get jobs near you, quote your own price, and get paid to M-Pesa as soon as the customer confirms. Job
@@ -367,7 +367,7 @@ const Home: React.FC = () => {
           </div>
           <div className="overflow-hidden rounded-md border border-line">
             <table className="w-full border-collapse text-left">
-              <caption className="sr-only">What a technician keeps</caption>
+              <caption className="sr-only">What a provider keeps</caption>
               <tbody className="font-mono text-spec">
                 {[
                   ['You keep', '91.3%', 'of every job, after the fee and its VAT'],

@@ -1,17 +1,16 @@
 /**
- * Who may appear on the public site: the technician directory and the
- * public technician count. ONE place, so the rule cannot differ between them.
+ * Who may appear on the public site: the provider directory and the public
+ * count. ONE place, so the rule cannot differ between them.
  *
- * DECISION PENDING (director): today this is "email verified", which means
- * NOBODY — the verification email has not been deliverable since at least
- * 2026-11-09 (SMTP 535), so 0 of 15 technicians qualify. Emen's plan is to
- * vet technicians itself (ID, reference, trade check, approval); when that
- * exists, this filter should name the vetting outcome, not the inbox.
- * Do not widen it to unverified technicians without that decision.
+ * Anyone offering a service may be listed (director, 2026-12-21: the platform
+ * is open to every kind of work). The bar is a working email address they
+ * proved, and an account in good standing. Mail is delivered again since
+ * 2026-12-21, so verifying is possible for everyone.
  */
 const publiclyListableTechnicianFilter = () => ({
   role: 'technician',
   isEmailVerified: true,
+  status: 'active',
   deletedAt: null,
 });
 
