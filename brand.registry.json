@@ -1,37 +1,54 @@
 {
   "_meta": {
-    "what": "Single machine-readable source of truth for Emen identity, brands, lines and product portfolio. Facts only — no copy, no keywords, no voice.",
-    "rule": "No file, skill, or generated content may assert a brand fact, product status, or domain that contradicts this registry. Other repos vendor a committed copy rather than importing across repo boundaries.",
+    "what": "Single machine-readable source of truth for Emen identity, its three lines, and its product portfolio. Facts only — no copy, no keywords, no voice.",
+    "rule": "No file, skill, or generated content may assert a brand fact, product status, or domain that contradicts this registry. Other repos vendor a committed copy rather than importing across repo boundaries. Line names are always \"Emen \" + the line word.",
+    "version": 3,
+    "updated": "2026-11-30",
+    "verified": "All status:'live' liveUrls fetched and title-checked on 2026-09-08. Enforced by scripts/verify-claims.mjs (npm run verify:claims). Identity/decision constants enforced by scripts/verify-brand-facts.mjs.",
+    "notHere": "Hours, warranty and turnaround are NOT identity facts and deliberately live in backend/src/services/brandFacts.js DECISIONS instead — they are business decisions the director settles and revises, not properties of what the company IS. They are enforced from there by verify-brand-facts.mjs. Do not re-merge them into this file. The NAP is the one partial exception and the split is deliberate: `nap.registered` is the Companies Registry seat (a legal fact) and `nap.operatingBase` is where the workshop and shopfront actually are (an operating fact, and the one every local-search surface must publish). They are different addresses, so they are different keys; see _notes.nap.",
     "vendoredFrom": "ementech/ementech-website/src/config/brand.registry.json",
-    "vendoredNote": "This is a VENDORED COPY, not an independent source. The master is the ementech-website file named above; this repo cannot import across the boundary, so it commits a copy and keeps it honest by hand. If you change a fact here, change it in the master too — a fact that differs between the two is drift that no build in either repo will catch.",
-    "version": 2,
-    "updated": "2026-10-15",
-    "verified": "Synced from master v2 on 2026-10-15. Live checks that day: dumuwaks.co.ke 200; dumuwaks.ementech.co.ke 301 -> it; ardalink.onrender.com 200; baitech.co.ke no DNS."
+    "vendoredNote": "This is a VENDORED COPY, not an independent source. The master is the ementech-website file named above; this repo cannot import across the boundary, so it commits a copy. Re-vendor from the master (never from another copy) and run scripts/verify-brand-registry.mjs.",
+    "vendoredAt": "2026-12-26 from ementech-website main @ 51025ef"
   },
   "_notes": {
-    "nap": "PROVISIONAL: Nairobi is what all three live sites' JSON-LD already publish (least public drift). Director to confirm against the registered address and Google Business Profile (decision D3, brand-trust-remediation-plan.md). If Athi River is the registered address, change it HERE only.",
-    "baitechEmail": "baitech@ementech.co.ke is taken from the storefront's SITE_CONFIG; mailbox existence not independently verified. info@baitech.co.ke is dead (baitech.co.ke has no DNS).",
-    "baitechDomain": "RETIRED, and no longer recoverable-and-optional: baitech.co.ke has no DNS. Baitech was absorbed into the Emen Shop line on 2026-09-20. Purge remaining Baitech links rather than buying the domain back.",
-    "masterBrand": "Restructured 2026-09-20: Emen is a master brand with three lines — Emen Lighting, Emen Tech, Emen Shop. A line is not a separate brand: one mark, one palette, one voice, one site. Products (DumuWaks, ArdaLink, SmartBiz, OnlineDuka) sit inside a line and never become a fourth line. Legal entity remains Emen Engineering Limited.",
-    "emenAfrica": "VERIFIED 2026-10-15: emen.africa resolves, serves a valid certificate and answers 200. It is the canonical brand address, and ementech.co.ke 301s onto emen.africa/tech.",
-    "ementechDomain": "ementech.co.ke is owned and keeps working: it 301s onto emen.africa, landing on /tech. Mailboxes stay @ementech.co.ke — the Postfix/Dovecot server is on that domain and moving mail is a separate job from moving the site.",
-    "baitech": "RETIRED 2026-09-20: Baitech is absorbed into the Emen Shop line. The storefront itself is live and unchanged at emen.onlineduka.shop; only the name is gone.",
+    "nap": "SETTLED 2026-10-22 (SEO strategy, batch 1). The registry now splits the NAP into `registered` (the Companies Registry seat) and `operatingBase` (where the workshop and the shopfront actually are), because one string was carrying two different facts and they are genuinely different addresses. `operatingBase` is Ruiru, Kiambu County — the decision the director took for the Google Business Profile and for every local-search surface. Ruiru is NOT in Nairobi County, and Google treats Kiambu County and Nairobi County as separate search centroids, so the JSON-LD must say Kiambu: publishing 'Nairobi' for a Ruiru workshop is a weaker local claim than publishing the town it is in. This replaces the PROVISIONAL note; do not re-merge the two into one `locality` key — `verify-brand-facts.mjs` reads the split and fails if registered and operatingBase are the same seat. The street line is deliberately absent: it is a fact only the director can supply, and an invented one in `sameAs` is worse than a missing one. Add it under `operatingBase.street` and it propagates everywhere.",
     "keroma": "Downgraded 2026-09-04: 502 and the unresolved 2026-08-02 security incident. Do not restore to make a portfolio claim true.",
     "kukuTracker": "Fixed + deployed 2026-09-04: product identity corrected (repo 2026/zebray/kuku-egg-tracker) and zebra.ementech.co.ke now serves title 'Kuku Egg Tracker'. Verified live; registry flipped to live same day.",
     "tomtin": "Downgraded 2026-09-04: hostname does not resolve; nginx server_name fix and DNS record not yet deployed.",
     "iphoneOnlineduka": "iphone.onlineduka.shop unreachable as of 2026-09-04.",
-    "dumuwaksDomain": "Moved 2026-09-26 from dumuwaks.ementech.co.ke to dumuwaks.co.ke. VERIFIED 2026-10-15: dumuwaks.co.ke answers 200 and the old host 301s onto it, so DNS and certbot are done. Mirrored into the master registry the same day — the master had been naming the redirecting host, and it did not."
+    "masterBrand": "Restructured 2026-09-20: Emen is a master brand with three lines — Emen Lighting, Emen Tech, Emen Shop. A line is not a separate brand: one mark, one palette, one voice, one site. Products (DumuWaks, SmartBiz, OnlineDuka) sit inside a line and never become a fourth line. Legal entity remains Emen Engineering Limited.",
+    "emenAfrica": "VERIFIED 2026-10-15: emen.africa resolves, serves a valid certificate and answers 200. It is the canonical brand address, and ementech.co.ke 301s onto emen.africa/tech. An earlier note here said DNS and hosting were unchecked, and a chatbot prompt built on that note instructed the public assistant never to name the domain customers are redirected to. Do not reintroduce an 'unverified' reading of this domain: a green claims run is not what proves it, but the direct check was done and it passed.",
+    "ementechDomain": "ementech.co.ke is owned and keeps working: it 301s onto emen.africa, landing on /tech. Mailboxes stay @ementech.co.ke — the Postfix/Dovecot server is on that domain and moving mail is a separate job from moving the site.",
+    "baitech": "RETIRED 2026-09-20: Baitech is absorbed into the Emen Shop line. The storefront itself is live and unchanged at emen.onlineduka.shop; only the name is gone. Purge remaining Baitech links rather than buying baitech.co.ke back.",
+    "social": "MIGRATED 2026-10-22 (SEO strategy, batch 1). The handles still read 'ementech' on Twitter/Facebook/Instagram — the pre-cutover name — while LinkedIn already reads the new brand. `sameAs` in the JSON-LD is built from these four values, so every one of them is a public claim about who we are, and a claim pointing at a handle the company no longer controls is a weak identity signal at best. Now: twitter/facebook/instagram on @emenafrica / emen.africa. VERIFY BEFORE DEPLOY: a handle that is not actually registered is worse than a stale one, because a stale one at least resolves. Confirm each of the three resolves, then update `_meta.updated`. If one is not registered yet, register it rather than pointing the site at a stranger's account. CHECKED 2026-11-14: @emenafrica does not exist on X ('User not found'), and the old @ementech is suspended. `twitter` is therefore null and is published nowhere — no sameAs entry, no twitter:site tag — until the handle is registered. Register it, then put the handle back here. UPDATED 2026-11-20 from the owner: Instagram is @emenafro (resolves as 'Emen Engineering'; @emen.africa returned no profile, and @emenafrica on Instagram is a separate 'Emen' account that is NOT ours), X is @emenafrica (now resolves). Facebook: CORRECTED 2026-11-25 by the owner — the Page is 'Emen' at facebook.com/emenafrica (this supersedes the 'EMEN Engineering' profile.php?id=61555318676207 recorded on 2026-11-20); facebook.com/emen.africa was never ours.",
+    "language": "Language reset 2026-09-21. \"Build for Africa to scale globally\" is the company tagline (it was already live on the letterhead). The promise is \"The kit, the system, the sign.\" — three nouns, one per line, no metaphor. The descriptor \"Equipped. Running. Seen.\" is the order an owner BUILDS in, not the order a stranger notices them in, because this site sells to the owner. Door order follows it: Shop, Tech, Lighting. \"Lighting your brand. Lighting your world.\" is now the Emen Lighting LINE promise, where both registers are literally true; it is not the company promise. \"Lighting a continent\" is retired — it had the same problem.",
+    "ardalinkRemoved": "REMOVED 2026-11-14: ArdaLink was a collaboration, not an Emen product, and the director is no longer involved. It is gone from the brands, the portfolio and all public copy. Do not restore it to make a portfolio or AI claim look stronger.",
+    "tomtinProducts": "Added 2026-11-30: ShopFlow, AquaFlow and LaundryTrack are TomTin split into one product per trade (repos in ementech-portfolio/). ShopFlow V1 is built but not deployed; AquaFlow and LaundryTrack are scaffolds. None carries a liveUrl until its host serves it and verify:claims passes."
   },
   "company": {
     "legalName": "Emen Engineering Limited",
-    "shortName": "Emen Engineering",
+    "shortName": "Emen",
     "registrationNumber": "PVT-EY137V3Z",
     "tagline": "Build for Africa to scale globally",
     "domain": "https://emen.africa",
     "nap": {
-      "locality": "Nairobi",
-      "region": "Nairobi",
-      "country": "KE",
+      "registered": {
+        "locality": "Nairobi",
+        "region": "Nairobi",
+        "country": "KE"
+      },
+      "operatingBase": {
+        "locality": "Ruiru",
+        "region": "Kiambu",
+        "country": "KE",
+        "street": "Exit 12, Thika Road, next to the Ruiru footbridge",
+        "directions": "Second shop after Deliverance Church Ruiru",
+        "geo": {
+          "lat": -1.1488788,
+          "lng": 36.96333
+        },
+        "mapUrl": "https://www.google.com/maps?q=-1.1488788,36.96333"
+      },
       "phone": "+254799954672"
     },
     "email": {
@@ -44,12 +61,14 @@
       "security": "security@ementech.co.ke"
     },
     "social": {
-      "linkedin": "company/ementech",
-      "twitter": "ementech_ke",
-      "facebook": "ementech.ke",
-      "instagram": "ementech.ke",
-      "github": "ementech"
-    }
+      "linkedin": "company/emeneng",
+      "twitter": "emenafrica",
+      "facebook": "emenafrica",
+      "instagram": "emenafro"
+    },
+    "legacyDomain": "https://ementech.co.ke",
+    "descriptor": "Equipped. Running. Seen.",
+    "promise": "The kit, the system, the sign."
   },
   "brands": {
     "ementech": {
@@ -78,6 +97,188 @@
       "line": "tech"
     }
   },
+  "portfolio": [
+    {
+      "slug": "smartbiz",
+      "name": "SmartBiz",
+      "category": "enterprise",
+      "tagline": "SME Business Management Platform",
+      "status": "live",
+      "liveUrl": "https://app.onlineduka.shop",
+      "aliases": [
+        "SmartBiz"
+      ],
+      "brand": "onlineduka",
+      "line": "tech"
+    },
+    {
+      "slug": "dumuwaks",
+      "name": "DumuWaks",
+      "category": "marketplace",
+      "tagline": "Maintenance & Repair Marketplace",
+      "status": "live",
+      "liveUrl": "https://dumuwaks.co.ke",
+      "githubUrl": "https://github.com/MUNENE1212/dumuwaks",
+      "aliases": [
+        "DumuWaks",
+        "Dumu Waks"
+      ],
+      "brand": "dumuwaks",
+      "line": "tech"
+    },
+    {
+      "slug": "emen-shop-storefront",
+      "name": "Emen Shop",
+      "category": "ecommerce",
+      "tagline": "Tech products, repairs and installs",
+      "status": "live",
+      "liveUrl": "https://emen.onlineduka.shop",
+      "aliases": [
+        "Emen Shop",
+        "Baitech",
+        "BaiTech"
+      ],
+      "brand": "shop",
+      "line": "shop"
+    },
+    {
+      "slug": "image-generator",
+      "name": "Image Generator",
+      "category": "ai",
+      "tagline": "Identity-Preserving AI Portraits",
+      "status": "beta",
+      "githubUrl": "https://github.com/MUNENE1212/image-generator",
+      "brand": "ementech",
+      "line": "tech"
+    },
+    {
+      "slug": "keroma",
+      "name": "KEROMA",
+      "category": "ai",
+      "tagline": "African Heritage Recipe AI",
+      "status": "development",
+      "githubUrl": "https://github.com/MUNENE1212/keroma",
+      "brand": "ementech",
+      "line": "tech"
+    },
+    {
+      "slug": "tomtin",
+      "name": "TomTin ERP",
+      "category": "enterprise",
+      "tagline": "Multi-Business POS for Kenya",
+      "status": "development",
+      "brand": "ementech",
+      "line": "tech"
+    },
+    {
+      "slug": "shopflow",
+      "name": "ShopFlow",
+      "category": "enterprise",
+      "tagline": "Retail & LPG Gas Till for Kenyan Shops",
+      "status": "coming-soon",
+      "brand": "ementech",
+      "line": "tech",
+      "aliases": [
+        "ShopFlow"
+      ]
+    },
+    {
+      "slug": "aquaflow",
+      "name": "AquaFlow",
+      "category": "enterprise",
+      "tagline": "Water Production & Sales for Packaging Plants",
+      "status": "development",
+      "brand": "ementech",
+      "line": "tech",
+      "aliases": [
+        "AquaFlow"
+      ]
+    },
+    {
+      "slug": "laundrytrack",
+      "name": "LaundryTrack",
+      "category": "enterprise",
+      "tagline": "Job Management for Laundry Businesses",
+      "status": "development",
+      "brand": "ementech",
+      "line": "tech",
+      "aliases": [
+        "LaundryTrack"
+      ]
+    },
+    {
+      "slug": "kuku-tracker",
+      "name": "Kuku Egg Tracker",
+      "category": "enterprise",
+      "tagline": "Poultry Production & Savings Group PWA",
+      "status": "live",
+      "githubUrl": "https://github.com/MUNENE1212/kuku-egg-tracker",
+      "brand": "ementech",
+      "liveUrl": "https://zebra.ementech.co.ke",
+      "line": "tech"
+    },
+    {
+      "slug": "transittag",
+      "name": "TransitTag",
+      "category": "iot",
+      "tagline": "IoT Fleet & Passenger Experience",
+      "status": "development",
+      "githubUrl": "https://github.com/MUNENE1212/transittag",
+      "brand": "ementech",
+      "line": "tech"
+    },
+    {
+      "slug": "access-control",
+      "name": "Access Control",
+      "category": "security",
+      "tagline": "Multi-Tenant Biometric Security",
+      "status": "coming-soon",
+      "brand": "ementech",
+      "line": "tech"
+    },
+    {
+      "slug": "emensense",
+      "name": "EmenSense",
+      "category": "iot",
+      "tagline": "Modular Intelligent Sensing Platform",
+      "status": "development",
+      "brand": "ementech",
+      "line": "tech"
+    },
+    {
+      "slug": "green-rent",
+      "name": "Green Rent",
+      "category": "enterprise",
+      "tagline": "Flexible Rental Management",
+      "status": "development",
+      "brand": "ementech",
+      "line": "tech"
+    },
+    {
+      "slug": "the-ambitious",
+      "name": "The Ambitious",
+      "category": "fintech",
+      "tagline": "Contribution-Based Investment for Informal Groups",
+      "status": "development",
+      "brand": "ementech",
+      "line": "tech",
+      "githubUrl": "https://github.com/MUNENE1212/the-ambitious",
+      "aliases": [
+        "The Ambitious",
+        "Young & Ambitious"
+      ],
+      "_note": "Emen's product outright; the Young & Ambitious Self Help Group is the first live instance and a reference customer, not the owner. The built app (Next.js + Firebase, ten collections, three years of imported ledgers, constitution as editable settings) is not deployed — port 3005 refuses connections as of 2026-10-18, last commit 2026-09-19. Contribution-based earnings distribution is designed and unbuilt: docs/THE-AMBITIOUS-DISTRIBUTION.md. Two gates before it takes real money — the permissive firestore.rules make the ledger world-readable and writable without login, and pooling member money with returns is a CMA question, not a technical one. Deliberately carries NO liveUrl: LIVE_PORTFOLIO only renders status 'live' with a URL, so this entry makes no public claim and verify:claims has nothing to check."
+    },
+    {
+      "slug": "safevoice",
+      "name": "SafeVoice",
+      "category": "social",
+      "tagline": "GBV Safety Platform (Hold to Record)",
+      "status": "development",
+      "brand": "ementech",
+      "line": "tech"
+    }
+  ],
   "lines": {
     "shop": {
       "name": "Emen Shop",
@@ -109,134 +310,55 @@
       "promote": false
     }
   },
-  "portfolio": [
-    {
-      "slug": "smartbiz",
-      "name": "SmartBiz",
-      "category": "enterprise",
-      "tagline": "SME Business Management Platform",
-      "status": "live",
-      "liveUrl": "https://app.onlineduka.shop",
-      "aliases": [
-        "SmartBiz"
-      ],
-      "brand": "onlineduka"
+  "studio": {
+    "_note": "Studio is a marketing offer for every line, never a fourth line (owner, 2026-12-16): no mark of its own, no line page. Unlike Emen Tech's bespoke work it has a price list. Prices in KES, excluding VAT (decided 2026-12-15). The backend's copy (backend/src/config/studio.js) and the page's (src/config/studio.ts) are checked against this by scripts/verify-brand-facts.mjs.",
+    "name": "Studio",
+    "what": "AI content made from your own photos: WhatsApp Statuses and short video clips, in English or Swahili",
+    "path": "/studio",
+    "currency": "KES",
+    "pricesInclude": "excl-vat",
+    "freeSample": {
+      "cta": "STUDIO SAMPLE",
+      "dailyCap": 10,
+      "decided": "2026-12-15"
     },
-    {
-      "slug": "dumuwaks",
-      "name": "DumuWaks",
-      "category": "marketplace",
-      "tagline": "Maintenance & Repair Marketplace",
-      "status": "live",
-      "liveUrl": "https://dumuwaks.co.ke",
-      "githubUrl": "https://github.com/MUNENE1212/dumuwaks",
-      "aliases": [
-        "DumuWaks",
-        "Dumu Waks"
-      ],
-      "brand": "dumuwaks"
-    },
-    {
-      "slug": "emenshop",
-      "name": "Emen Shop",
-      "category": "ecommerce",
-      "tagline": "Tech Products & Services Marketplace",
-      "status": "live",
-      "liveUrl": "https://emen.onlineduka.shop",
-      "aliases": [
-        "Emen Shop",
-        "Baitech",
-        "BaiTech"
-      ],
-      "brand": "shop",
-      "note": "Absorbed Baitech on 2026-09-20. The aliases are kept deliberately: the name is still what customers search for and what the storefront's social handles carry, but it is not a live brand."
-    },
-    {
-      "slug": "image-generator",
-      "name": "Image Generator",
-      "category": "ai",
-      "tagline": "Identity-Preserving AI Portraits",
-      "status": "beta",
-      "githubUrl": "https://github.com/MUNENE1212/image-generator",
-      "brand": "ementech"
-    },
-    {
-      "slug": "keroma",
-      "name": "KEROMA",
-      "category": "ai",
-      "tagline": "African Heritage Recipe AI",
-      "status": "development",
-      "githubUrl": "https://github.com/MUNENE1212/keroma",
-      "brand": "ementech"
-    },
-    {
-      "slug": "tomtin",
-      "name": "TomTin ERP",
-      "category": "enterprise",
-      "tagline": "Multi-Business POS for Kenya",
-      "status": "development",
-      "brand": "ementech"
-    },
-    {
-      "slug": "kuku-tracker",
-      "name": "Kuku Egg Tracker",
-      "category": "enterprise",
-      "tagline": "Poultry Production & Savings Group PWA",
-      "status": "live",
-      "githubUrl": "https://github.com/MUNENE1212/kuku-egg-tracker",
-      "brand": "ementech",
-      "liveUrl": "https://zebra.ementech.co.ke"
-    },
-    {
-      "slug": "transittag",
-      "name": "TransitTag",
-      "category": "iot",
-      "tagline": "IoT Fleet & Passenger Experience",
-      "status": "development",
-      "githubUrl": "https://github.com/MUNENE1212/transittag",
-      "brand": "ementech"
-    },
-    {
-      "slug": "ardalink",
-      "name": "ArdaLink",
-      "category": "iot",
-      "tagline": "Pasture Intelligence for Pastoralists",
-      "status": "live",
-      "liveUrl": "https://ardalink.onrender.com",
-      "githubUrl": "https://github.com/MUNENE1212/ardalink-engine",
-      "brand": "ardalink"
-    },
-    {
-      "slug": "access-control",
-      "name": "Access Control",
-      "category": "security",
-      "tagline": "Multi-Tenant Biometric Security",
-      "status": "coming-soon",
-      "brand": "ementech"
-    },
-    {
-      "slug": "emensense",
-      "name": "EmenSense",
-      "category": "iot",
-      "tagline": "Modular Intelligent Sensing Platform",
-      "status": "development",
-      "brand": "ementech"
-    },
-    {
-      "slug": "green-rent",
-      "name": "Green Rent",
-      "category": "enterprise",
-      "tagline": "Flexible Rental Management",
-      "status": "development",
-      "brand": "ementech"
-    },
-    {
-      "slug": "safevoice",
-      "name": "SafeVoice",
-      "category": "social",
-      "tagline": "GBV Safety Platform (Hold to Record)",
-      "status": "development",
-      "brand": "ementech"
-    }
-  ]
+    "packages": [
+      {
+        "id": "status-starter",
+        "name": "Status Starter",
+        "audience": "business",
+        "priceKES": 4999,
+        "per": "month"
+      },
+      {
+        "id": "growth",
+        "name": "Growth",
+        "audience": "business",
+        "priceKES": 14999,
+        "per": "month"
+      },
+      {
+        "id": "engine",
+        "name": "Engine",
+        "audience": "business",
+        "priceKES": 34999,
+        "per": "month",
+        "setupKES": 15000
+      },
+      {
+        "id": "creator-pack",
+        "name": "Creator Pack",
+        "audience": "individual",
+        "priceKES": 2999,
+        "per": "one-off"
+      },
+      {
+        "id": "personal-brand",
+        "name": "Personal Brand",
+        "audience": "individual",
+        "priceKES": 7999,
+        "per": "month"
+      }
+    ]
+  }
 }
