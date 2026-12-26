@@ -74,18 +74,18 @@ const row = (u) => ({
 /** Customers and providers matching q (name, email or phone), newest first. */
 async function search({ q, role, status, page = 1 }) {
   const query = { role: { $in: PUBLIC_ROLES } };
-  if (role && PUBLIC_ROLES.includes(role)) query.role = role;
+  if (typeof role === 'string' && PUBLIC_ROLES.includes(role)) query.role = { $eq: role };
   if (status === 'deleted') query.deletedAt = { $ne: null };
-  else if (['active', 'suspended', 'banned'].includes(status)) {
-    query.status = status;
+  else if (typeof status === 'string' && ['active', 'suspended', 'banned'].includes(status)) {
+    query.status = { $eq: status };
     query.deletedAt = null;
   }
   const text = typeof q === 'string' ? q.trim().slice(0, 100) : '';
   if (text) {
     const or = [];
     const phones = phoneVariants(text);
-    if (phones.length) or.push({ phoneNumber: { $in: phones } });
-    if (text.includes('@')) or.push({ email: text.toLowerCase() });
+    if (phones.length) or.push({ phoneNumber: { $in: phones.map(String) } });
+    if (text.includes('@')) or.push({ email: { $eq: String(text).toLowerCase() } });
     const words = text.split(/\s+/).filter(Boolean).slice(0, 3);
     const nameMatch = words.map((w) => ({ $or: [{ firstName: { $regex: textPattern(w), $options: 'i' } }, { lastName: { $regex: textPattern(w), $options: 'i' } }, { businessName: { $regex: textPattern(w), $options: 'i' } }] }));
     or.push(nameMatch.length === 1 ? nameMatch[0] : { $and: nameMatch });
