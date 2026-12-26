@@ -14,7 +14,7 @@ async function withLock(name, ttlMs, fn) {
     const doc = await JobLock.findOneAndUpdate(
       { name, $or: [{ lockedUntil: { $lt: now } }, { lockedUntil: { $exists: false } }] },
       { $set: { owner, lockedUntil: new Date(now.getTime() + ttlMs) } },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
     acquired = doc?.owner === owner;
   } catch (error) {

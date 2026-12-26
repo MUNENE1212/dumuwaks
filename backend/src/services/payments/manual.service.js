@@ -189,7 +189,7 @@ async function submit(bookingId, customerId, rawCode) {
     const open = now.rows.find((r) => r.openKey && IN.includes(r.purpose) && id(r.person) === id(customerId));
     if (!open) throw new ManualPaymentError(409, 'NOTHING_DUE', 'Nothing is due on this booking now.');
     try {
-      const saved = await ManualPayment.findOneAndUpdate({ _id: open._id, status: { $in: ['due', 'submitted'] } }, { $set: { code, status: 'submitted', submittedAt: new Date() } }, { new: true }).lean();
+      const saved = await ManualPayment.findOneAndUpdate({ _id: open._id, status: { $in: ['due', 'submitted'] } }, { $set: { code, status: 'submitted', submittedAt: new Date() } }, { returnDocument: 'after' }).lean();
       return { row: saved, booking: now.booking };
     } catch (e) {
       if (e.code === 11000) throw new ManualPaymentError(409, 'CODE_USED', 'That M-Pesa code has already been used. Check it, or message us.');
@@ -230,7 +230,7 @@ async function confirm(paymentId, { code, amount, acceptDifference }, staffId) {
       const by = kes(Math.abs(amount - open.amountDue));
       throw new ManualPaymentError(409, 'AMOUNT_DIFFERS', amount < open.amountDue ? `That is ${by} less than was due. We will ask the customer for the rest.` : `That is ${by} more than was due. It counts towards the balance, or is refunded.`);
     }
-    const saved = await ManualPayment.findOneAndUpdate(match, { $set: { status: 'confirmed', amount, decidedBy: staffId, decidedAt: new Date() }, $unset: { openKey: 1 } }, { new: true }).lean();
+    const saved = await ManualPayment.findOneAndUpdate(match, { $set: { status: 'confirmed', amount, decidedBy: staffId, decidedAt: new Date() }, $unset: { openKey: 1 } }, { returnDocument: 'after' }).lean();
     return { row: saved, booking: (await settle(bookingId)).booking };
   });
   await audit(staffId, 'confirm', row.person, { payment: id(row), amount, due: row.amountDue });
@@ -251,7 +251,7 @@ async function reject(paymentId, { code, reason }, staffId) {
     const saved = await ManualPayment.findOneAndUpdate(
       { _id: paymentId, status: 'submitted', code: checked },
       { $set: { status: 'due' }, $unset: { code: 1, submittedAt: 1 }, $push: { refusals: { code: checked, reason, by: staffId, at: new Date() } } },
-      { new: true }
+      { returnDocument: 'after' }
     ).lean();
     if (!saved) throw new ManualPaymentError(409, 'CHANGED', 'This payment was already decided, or the code changed. Reload the list.');
     return { row: saved, booking: (await settle(bookingId)).booking };
@@ -293,7 +293,7 @@ async function recordSent(paymentId, { code, amount }, adminId) {
       const saved = await ManualPayment.findOneAndUpdate(
         { _id: open._id, status: 'due' },
         { $set: { status: 'confirmed', code: sentCode, amount, decidedBy: adminId, decidedAt: new Date(), sentTo: `${to.method} …${String(to.number).slice(-4)}` }, $unset: { openKey: 1 } },
-        { new: true }
+        { returnDocument: 'after' }
       ).lean();
       return { row: saved, booking: (await settle(bookingId)).booking };
     } catch (e) {

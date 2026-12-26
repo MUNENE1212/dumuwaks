@@ -332,7 +332,7 @@ exports.uploadProfilePicture = async (req, res) => {
     const user = await User.findByIdAndUpdate(
       req.user.id,
       { profilePicture: result.url },
-      { new: true }
+      { returnDocument: 'after' }
     ).select('-password -twoFactorAuth');
 
     res.status(200).json({

@@ -122,7 +122,7 @@ exports.adminUpdate = async (req, res) => {
     for (const f of ['displayName', 'description', 'isActive', 'sortOrder', 'showOnHomepage']) if (req.body[f] !== undefined) set[f] = req.body[f];
     if (!Object.keys(set).length) return res.status(400).json({ success: false, message: 'Nothing to change.' });
     if (set.isActive !== undefined) set.reviewedAt = new Date();
-    const c = await ServiceCategory.findOneAndUpdate({ _id: req.params.id, deletedAt: null }, { $set: set }, { new: true, runValidators: true }).lean();
+    const c = await ServiceCategory.findOneAndUpdate({ _id: req.params.id, deletedAt: null }, { $set: set }, { returnDocument: 'after', runValidators: true }).lean();
     if (!c) return res.status(404).json({ success: false, message: 'No such category.' });
     categories.clearCache();
     await AdminAudit.create({ actor: req.user._id, action: 'category.update', detail: { slug: c.slug, ...set, reviewedAt: undefined }, ip: req.ip });

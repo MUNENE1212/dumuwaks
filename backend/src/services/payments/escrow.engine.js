@@ -86,7 +86,7 @@ async function loadIntaSendEscrow(escrowId) {
 function transition(escrowId, from, to, set = {}, history) {
   const update = { $set: { status: to, ...set } };
   if (history) update.$push = { history: { ...history, fromStatus: Array.isArray(from) ? undefined : from, toStatus: to, timestamp: new Date() } };
-  return Escrow.findOneAndUpdate({ _id: escrowId, status: { $in: [].concat(from) } }, update, { new: true });
+  return Escrow.findOneAndUpdate({ _id: escrowId, status: { $in: [].concat(from) } }, update, { returnDocument: 'after' });
 }
 
 async function technicianDestination(technicianId) {
@@ -216,7 +216,7 @@ async function startCollection({ escrowId, phone, userId, topupId }) {
         collections: { kind: topup ? 'topup' : 'initial', topupIndex: topup ? escrow.topups.indexOf(topup) : undefined, apiRef, phone: number, amount, state: 'REQUESTING' },
       },
     },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!updated) throw new EscrowError('A payment request is already on your phone.', 409);
   const collection = updated.collections[updated.collections.length - 1];
@@ -299,7 +299,7 @@ async function confirmCollection(invoiceId) {
         'collections.$.confirmedAt': new Date(),
       },
     },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!claimed) return { state: 'COMPLETE' };
 
@@ -544,7 +544,7 @@ async function decideTopup(escrowId, topupId, { customerId, approve }) {
   const res = await Escrow.findOneAndUpdate(
     { _id: escrowId, topups: { $elemMatch: { _id: topupId, status: 'proposed' } } },
     { $set: { 'topups.$.status': approve ? 'approved' : 'rejected', 'topups.$.decidedAt': new Date() } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!res) throw new EscrowError('This extra cost was already decided');
   await notify(escrow.technician, {

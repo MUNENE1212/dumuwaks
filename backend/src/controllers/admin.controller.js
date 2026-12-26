@@ -457,7 +457,7 @@ exports.updateUserStatus = async (req, res) => {
         status,
         ...(reason && { statusReason: reason }),
       },
-      { new: true, select: '-password' }
+      { returnDocument: 'after', select: '-password' }
     );
 
     if (!user) {
@@ -615,7 +615,7 @@ exports.updateUser = async (req, res) => {
     const user = await User.findByIdAndUpdate(
       userId,
       { $set: updates },
-      { new: true, runValidators: true, select: '-password -refreshTokens' }
+      { returnDocument: 'after', runValidators: true, select: '-password -refreshTokens' }
     );
 
     if (!user) {
@@ -656,7 +656,7 @@ exports.deleteUser = async (req, res) => {
         deleteReason: reason || 'Deleted by admin',
         status: 'deactivated',
       },
-      { new: true, select: '-password' }
+      { returnDocument: 'after', select: '-password' }
     );
 
     if (!user) {
@@ -695,7 +695,7 @@ exports.restoreUser = async (req, res) => {
         $unset: { deletedAt: '', deleteReason: '' },
         status: 'active',
       },
-      { new: true, select: '-password' }
+      { returnDocument: 'after', select: '-password' }
     );
 
     if (!user) {

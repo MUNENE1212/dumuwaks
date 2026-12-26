@@ -86,7 +86,7 @@ async function processPayout(payoutId) {
   payout = await Payout.findOneAndUpdate(
     { _id: payoutId, status: 'queued' },
     { $set: { status: 'initiated', initiatedAt: new Date() }, $inc: { attempts: 1 } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!payout) return Payout.findById(payoutId); // another worker claimed it
 
@@ -131,7 +131,7 @@ async function markSucceeded(payout, { providerRef, charge }) {
   const updated = await Payout.findOneAndUpdate(
     { _id: payout._id, status: { $ne: 'succeeded' } },
     { $set: { status: 'succeeded', providerRef, charge: charge || 0, completedAt: new Date() } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!updated) return; // already recorded
 
@@ -153,7 +153,7 @@ async function markFailed(payout, reason) {
   const updated = await Payout.findOneAndUpdate(
     { _id: payout._id, status: { $in: ['initiated', 'processing'] } },
     { $set: { status: 'failed', failureReason: reason, completedAt: new Date() } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (updated) await toReview(updated, `Payout failed: ${reason}`);
 }
@@ -186,7 +186,7 @@ async function approve(payoutId, adminId) {
   const payout = await Payout.findOneAndUpdate(
     { _id: payoutId, status: { $in: ['needs_review', 'failed'] } },
     { $set: { status: 'queued', approvedBy: adminId, approvedAt: new Date(), reviewReason: null } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!payout) throw new Error('Payout is not waiting for review');
   return processPayout(payout._id);
