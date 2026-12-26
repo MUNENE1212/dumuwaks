@@ -176,8 +176,7 @@ describe('User Controller', () => {
       await getUser(req, res);
 
       expect(res.statusCode).toBe(200);
-      expect(res._jsonData.user._doc?.stats).toBeDefined();
-      expect(res._jsonData.user._doc.stats).toHaveProperty('completedBookings');
+      expect(res._jsonData.user.stats).toHaveProperty('completedBookings');
     });
   });
 

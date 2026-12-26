@@ -7,34 +7,68 @@ const Post = require('../models/Post');
 const mediaService = require('../services/media.service');
 
 /**
- * @desc    Get all users (with filters)
+ * What anyone may see of a person: the public card. Email, phone number,
+ * settings, account state and a customer's whereabouts are not on it. A
+ * customer reaches a technician through the booking, which releases contact
+ * details by its own rules.
+ */
+const PUBLIC_FIELDS = [
+  'firstName', 'lastName', 'profilePicture', 'bio', 'role', 'rating', 'skills', 'businessName',
+  'yearsOfExperience', 'hourlyRate', 'serviceRadius', 'availability', 'workGalleryImages', 'portfolio',
+  'followersCount', 'followingCount', 'postsCount', 'isOnline', 'createdAt',
+  'kyc.verified', 'kyc.verifiedAt', 'location', 'status', 'deletedAt'
+].join(' ');
+const STAFF_ROLES = ['admin', 'support'];
+const isStaffViewer = (viewer) => Boolean(viewer) && STAFF_ROLES.includes(viewer.role);
+/** The person themselves and staff see the whole record the model lets out. */
+const seesAll = (viewer, id) => isStaffViewer(viewer) || (Boolean(viewer) && String(viewer._id) === String(id));
+
+/** The public card as JSON. Only a technician's working area is public. */
+function publicCard(doc) {
+  const out = doc.toJSON();
+  delete out.status;
+  delete out.deletedAt;
+  if (out.role !== 'technician') {
+    out.location = out.location ? { city: out.location.city, county: out.location.county } : undefined;
+  }
+  return out;
+}
+
+const SORTS = new Set(['createdAt', '-createdAt', 'rating.average', '-rating.average']);
+const intIn = (v, min, max, dflt) => {
+  const n = parseInt(v, 10);
+  return Number.isFinite(n) ? Math.min(Math.max(n, min), max) : dflt;
+};
+const str = (v) => (typeof v === 'string' ? v : undefined);
+
+/**
+ * @desc    List people
  * @route   GET /api/v1/users
- * @access  Public (filtered) / Admin (full)
+ * @access  Public: active technicians, public card only. Staff: everyone, whole record.
  */
 exports.getUsers = async (req, res) => {
   try {
-    const {
-      role,
-      status,
-      search,
-      skills,
-      minRating,
-      lat,
-      lng,
-      radius = 10, // km
-      page = 1,
-      limit = 20,
-      sort = '-createdAt'
-    } = req.query;
+    const staff = isStaffViewer(req.user);
+    const role = str(req.query.role);
+    const status = str(req.query.status);
+    const search = str(req.query.search);
+    const skills = str(req.query.skills);
+    const { minRating, lat, lng } = req.query;
+    const radius = Number(req.query.radius) > 0 ? Math.min(Number(req.query.radius), 200) : 10; // km
+    const page = intIn(req.query.page, 1, 1000, 1);
+    const limit = intIn(req.query.limit, 1, staff ? 100 : 50, 20);
+    const sort = SORTS.has(req.query.sort) ? req.query.sort : '-createdAt';
 
     const query = {};
 
-    // Filters
-    if (role) query.role = role;
-    if (status && req.user?.role === 'admin') {
-      query.status = status;
+    if (staff) {
+      if (role) query.role = role;
+      query.status = status || 'active';
     } else {
-      query.status = 'active'; // Public can only see active users
+      // The public directory is of people offering work, and only active ones
+      query.role = 'technician';
+      query.status = 'active';
+      query.deletedAt = null;
     }
 
     if (minRating) {
@@ -42,13 +76,13 @@ exports.getUsers = async (req, res) => {
     }
 
     if (skills) {
-      const skillsArray = skills.split(',').map(s => s.trim());
+      const skillsArray = skills.split(',').map(s => s.trim()).slice(0, 20);
       query['skills.name'] = { $in: skillsArray };
     }
 
     // Text search
     if (search) {
-      query.$text = { $search: search };
+      query.$text = { $search: search.slice(0, 100) };
     }
 
     // Geospatial search
@@ -59,29 +93,28 @@ exports.getUsers = async (req, res) => {
             type: 'Point',
             coordinates: [parseFloat(lng), parseFloat(lat)]
           },
-          $maxDistance: parseFloat(radius) * 1000 // Convert km to meters
+          $maxDistance: radius * 1000 // Convert km to meters
         }
       };
     }
 
-    // Pagination
-    const skip = (parseInt(page) - 1) * parseInt(limit);
+    const skip = (page - 1) * limit;
 
-    const users = await User.find(query)
-      .select('-password -twoFactorAuth -loginHistory')
+    const found = await User.find(query)
+      .select(staff ? '-password -twoFactorAuth -loginHistory' : PUBLIC_FIELDS)
       .sort(sort)
       .skip(skip)
-      .limit(parseInt(limit));
+      .limit(limit);
 
     const total = await User.countDocuments(query);
 
     res.status(200).json({
       success: true,
-      count: users.length,
+      count: found.length,
       total,
-      page: parseInt(page),
-      pages: Math.ceil(total / parseInt(limit)),
-      users
+      page,
+      pages: Math.ceil(total / limit),
+      users: staff ? found : found.map(publicCard)
     });
   } catch (error) {
     console.error('Get users error:', error);
@@ -157,10 +190,12 @@ exports.getNearbyTechnicians = async (req, res) => {
  */
 exports.getUser = async (req, res) => {
   try {
+    const full = seesAll(req.user, req.params.id);
     const user = await User.findById(req.params.id)
-      .select('-password -twoFactorAuth -loginHistory');
+      .select(full ? '-password -twoFactorAuth -loginHistory' : PUBLIC_FIELDS);
 
-    if (!user) {
+    // A suspended, banned or deleted account has no public page
+    if (!user || (!full && (user.status !== 'active' || user.deletedAt))) {
       return res.status(404).json({
         success: false,
         message: 'User not found'
@@ -192,9 +227,13 @@ exports.getUser = async (req, res) => {
       };
     }
 
+    const stats = user._doc.stats;
+    const out = full ? user : publicCard(user);
+    if (!full && stats) out.stats = stats;
+
     res.status(200).json({
       success: true,
-      user
+      user: out
     });
   } catch (error) {
     console.error('Get user error:', error);

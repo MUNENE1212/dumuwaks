@@ -26,7 +26,7 @@ const router = express.Router();
 router.get('/', optionalAuth, getUsers);
 router.get('/nearby-technicians', getNearbyTechnicians);
 router.get('/search/mentions', protect, searchUsersForMentions);
-router.get('/:id', getUser);
+router.get('/:id', optionalAuth, getUser);
 router.get('/:id/followers', getFollowers);
 router.get('/:id/following', getFollowing);
 router.get('/:id/portfolio', getPortfolio);
