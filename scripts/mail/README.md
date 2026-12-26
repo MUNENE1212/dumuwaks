@@ -126,9 +126,13 @@ docker run --rm -v "$PWD/..":/m:ro dw-mailctl-test bash /m/test/sudo_path_mailbo
 
 As root. Nothing restarts Postfix or Dovecot, and no settings file changes.
 
+Releases on the box hold only `backend/` and `frontend/`, so copy the two
+files from the merged commit (`git show <sha>:scripts/mail/dw-mailbox`) to
+the box and compare `sha256sum` with your copy first.
+
 ```bash
 set -euo pipefail
-cd /var/www/dumuwaks/current/scripts/mail     # the release that has the helper
+cd /tmp                                        # where you copied the two files
 install -o root -g root -m 0755 dw-mailbox /usr/local/sbin/.dw-mailbox.new
 install -o root -g root -m 0440 sudoers.d-dw-mailbox /etc/sudoers.d/.dw-mailbox.new
 visudo -cf /etc/sudoers.d/.dw-mailbox.new
@@ -137,7 +141,11 @@ mv /usr/local/sbin/.dw-mailbox.new /usr/local/sbin/dw-mailbox
 mv /etc/sudoers.d/.dw-mailbox.new /etc/sudoers.d/dw-mailbox
 visudo -c
 sudo -u appuser sudo -n /usr/local/sbin/dw-mailbox folders support
+rm -f /tmp/dw-mailbox /tmp/sudoers.d-dw-mailbox
 ```
+
+Installed 26 Dec 2026 (sha256 `afd1fc51…02169d`, release 38b51e1); a test
+reply from support@ arrived signed `d=dumuwaks.co.ke` with its copy in Sent.
 
 Then send one reply from the dashboard to a mailbox you own and check its
 `DKIM-Signature: ... d=dumuwaks.co.ke` header.
