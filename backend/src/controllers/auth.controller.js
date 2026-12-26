@@ -95,7 +95,7 @@ exports.register = async (req, res) => {
     // Joined from a provider's invite link: remember who, if they are a provider in good standing
     let referredBy;
     if (src === 'invite' && typeof ref === 'string' && /^[a-f0-9]{24}$/.test(ref)) {
-      const inviter = await User.findOne({ _id: ref, role: 'technician', status: 'active', deletedAt: null }).select('_id').lean();
+      const inviter = await User.findOne({ _id: { $eq: String(ref) }, role: 'technician', status: 'active', deletedAt: null }).select('_id').lean();
       referredBy = inviter?._id;
     }
 
