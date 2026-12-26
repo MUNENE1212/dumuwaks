@@ -218,11 +218,13 @@ router.get('/technicians', async (req, res) => {
     const doneBy = Object.fromEntries(done.map((d) => [String(d._id), d.n]));
 
     // Add real-time availability status
-    technicians = technicians.map(({ kyc, ...tech }) => ({
+    // Town and county only: a provider's map point and street can be their home
+    technicians = technicians.map(({ kyc, location: loc, lastLogin, ...tech }) => ({
       ...tech,
+      location: loc ? { city: loc.city, county: loc.county } : undefined,
       verification: { isVerified: Boolean(kyc && kyc.verified), verifiedAt: (kyc && kyc.verifiedAt) || null },
-      isAvailableNow: tech.isOnline && tech.lastLogin >= thirtyMinutesAgo,
-      lastActive: tech.lastLogin,
+      isAvailableNow: Boolean(tech.isOnline && lastLogin >= thirtyMinutesAgo),
+      activeToday: Boolean(tech.isOnline || (lastLogin && lastLogin >= new Date(new Date(now).setHours(0, 0, 0, 0)))),
       publicStats: {
         jobsCompleted: doneBy[String(tech._id)] || 0,
         reviews: tech.rating?.count || 0,
@@ -236,18 +238,12 @@ router.get('/technicians', async (req, res) => {
       filteredTechnicians = technicians.filter(t => t.isAvailableNow);
     } else if (availability === 'available-today') {
       // Technicians who are online OR have been active today
-      const today = new Date(now.setHours(0, 0, 0, 0));
-      filteredTechnicians = technicians.filter(t =>
-        t.isAvailableNow || (t.lastLogin && t.lastLogin >= today)
-      );
+      filteredTechnicians = technicians.filter(t => t.isAvailableNow || t.activeToday);
     }
 
     // Calculate availability counts
     const availableNow = technicians.filter(t => t.isAvailableNow).length;
-    const availableToday = technicians.filter(t => {
-      const todayStart = new Date(now.setHours(0, 0, 0, 0));
-      return t.isAvailableNow || (t.lastLogin && t.lastLogin >= todayStart);
-    }).length;
+    const availableToday = technicians.filter(t => t.isAvailableNow || t.activeToday).length;
 
     res.json({
       success: true,

@@ -54,6 +54,9 @@ it('shows public fields only', async () => {
     expect(t[k]).toBeUndefined();
   }
   expect(t.verification).toEqual({ isVerified: false, verifiedAt: null });
+  expect(t.location).toEqual({ city: 'Kisumu', county: 'Kisumu' }); // no map point, no street
+  expect(t.lastLogin).toBeUndefined();
+  expect(t.lastActive).toBeUndefined();
 });
 
 it('filters by kind of work and by town or county', async () => {
