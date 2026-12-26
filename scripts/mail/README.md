@@ -84,3 +84,63 @@ postfix check && doveconf -n >/dev/null && echo "after: ok"
 The site then shows "Mailbox control is not installed on the mail server yet"
 and nothing else changes. To undo a change made through it, copy the files
 back from `/var/backups/dw-mailctl/<UTC>/` and `postmap` the maps.
+
+---
+
+# dw-mailbox: the inbox in the staff dashboard
+
+**Mail → Inbox** lets support and admin read and answer the @dumuwaks.co.ke
+mailboxes on their own login. A second root helper,
+`/usr/local/sbin/dw-mailbox`, does it; it is separate from `dw-mailctl` so
+reading mail never waits on a settings change.
+
+| File | Installed as |
+|---|---|
+| `dw-mailbox` | `/usr/local/sbin/dw-mailbox` root:root 0755 |
+| `sudoers.d-dw-mailbox` | `/etc/sudoers.d/dw-mailbox` root:root 0440 |
+
+| Verb | Effect |
+|---|---|
+| `folders`, `list`, `read`, `attachment` | Read only (`doveadm fetch` does not mark mail read). |
+| `flag <seen/unseen/flagged/unflagged>` | Sets one flag. |
+| `move <INBOX/Archives/Junk/Trash>` | Moves one message. It has no delete or expunge. |
+| `send` | Builds the message itself from JSON on stdin (From is always the mailbox; one-line subject; plain addresses; at most 20), hands it to `/usr/sbin/sendmail -f <mailbox>` (the DKIM milter signs it), and saves a copy to Sent. Refused for `noreply`. |
+
+It opens only addresses listed in `virtual_mailboxes` for this domain, never
+an alias or ementech.co.ke. HTML mail is turned into text by the helper, so
+no mail markup reaches the dashboard; attachments are downloads only. Who may
+open which mailbox is decided by the backend (`services/mail/inbox.js`):
+admin every mailbox, support `support@` plus their own when their login
+is @dumuwaks.co.ke. Sends, moves and tickets go to `AdminAudit` (mailbox and
+counts, never addresses or text); flag, move and send go to syslog as
+`dw-mailbox`.
+
+Tests (same image as above):
+
+```
+docker run --rm -v "$PWD/..":/m:ro -w /m/test dw-mailctl-test python3 -m unittest -v test_dw_mailbox
+docker run --rm -v "$PWD/..":/m:ro dw-mailctl-test bash /m/test/sudo_path_mailbox_test.sh
+```
+
+## Install on the box
+
+As root. Nothing restarts Postfix or Dovecot, and no settings file changes.
+
+```bash
+set -euo pipefail
+cd /var/www/dumuwaks/current/scripts/mail     # the release that has the helper
+install -o root -g root -m 0755 dw-mailbox /usr/local/sbin/.dw-mailbox.new
+install -o root -g root -m 0440 sudoers.d-dw-mailbox /etc/sudoers.d/.dw-mailbox.new
+visudo -cf /etc/sudoers.d/.dw-mailbox.new
+/usr/local/sbin/.dw-mailbox.new folders support                 # read-only
+mv /usr/local/sbin/.dw-mailbox.new /usr/local/sbin/dw-mailbox
+mv /etc/sudoers.d/.dw-mailbox.new /etc/sudoers.d/dw-mailbox
+visudo -c
+sudo -u appuser sudo -n /usr/local/sbin/dw-mailbox folders support
+```
+
+Then send one reply from the dashboard to a mailbox you own and check its
+`DKIM-Signature: ... d=dumuwaks.co.ke` header.
+
+**Roll back:** `rm /etc/sudoers.d/dw-mailbox /usr/local/sbin/dw-mailbox`.
+The Inbox tab then says it is not installed; mail itself is untouched.

@@ -44,11 +44,12 @@ const SupportTicketSchema = new Schema({
   },
 
   // User Information
-  // A WhatsApp caller may have no account: then contactPhone says who to call back
+  // A WhatsApp caller or an emailer may have no account: then contactPhone or
+  // contactEmail says how to answer
   customer: {
     type: Schema.Types.ObjectId,
     ref: 'User',
-    required: function () { return this.source !== 'whatsapp'; }
+    required: function () { return this.source !== 'whatsapp' && this.source !== 'email'; }
   },
   customerDetails: {
     firstName: String,
@@ -56,6 +57,7 @@ const SupportTicketSchema = new Schema({
     phoneNumber: String,
   },
   contactPhone: { type: String, trim: true, maxlength: 20 },
+  contactEmail: { type: String, trim: true, lowercase: true, maxlength: 254 },
   // Sent by the WhatsApp assistant: the same problem sent twice makes one ticket
   idempotencyKey: { type: String, trim: true, maxlength: 100 },
   assignedTo: {
