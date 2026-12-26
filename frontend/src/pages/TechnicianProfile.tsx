@@ -46,8 +46,8 @@ interface Technician {
     yearsOfExperience: number;
   }>;
   location?: {
-    coordinates: [number, number];
-    address: string;
+    city?: string;
+    county?: string;
   };
   availability?: {
     status: string;
@@ -375,10 +375,10 @@ const TechnicianProfile: React.FC = () => {
               Location
             </h2>
             <div className="space-y-3">
-              {technician.location?.address ? (
+              {technician.location?.city || technician.location?.county ? (
                 <div className="flex items-center space-x-3 text-steel">
                   <MapPin className="h-4 w-4 text-steel" />
-                  <span>{technician.location.address}</span>
+                  <span>{[technician.location.city, technician.location.county].filter(Boolean).join(', ')}</span>
                 </div>
               ) : (
                 <p className="text-steel">Location not specified</p>

@@ -59,6 +59,13 @@ describe('one profile', () => {
     expect(leaks(res.body.user)).toEqual([]);
   });
 
+  it("a provider's exact address and position are not public either", async () => {
+    const res = await request(app).get(`/api/v1/users/${tech._id}`);
+    expect(res.body.user.location).toEqual({ city: 'Nairobi', county: 'Nairobi' });
+    const list = await request(app).get('/api/v1/users');
+    expect(JSON.stringify(list.body)).not.toMatch(/coordinates|Ngong Road/);
+  });
+
   it("a customer's exact address and position are not public", async () => {
     const res = await request(app).get(`/api/v1/users/${customer._id}`);
     expect(res.status).toBe(200);

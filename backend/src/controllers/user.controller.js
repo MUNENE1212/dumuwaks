@@ -29,9 +29,8 @@ function publicCard(doc) {
   const out = doc.toJSON();
   delete out.status;
   delete out.deletedAt;
-  if (out.role !== 'technician') {
-    out.location = out.location ? { city: out.location.city, county: out.location.county } : undefined;
-  }
+  // Town and county only, for everyone: a map point or street can be a home.
+  out.location = out.location ? { city: out.location.city, county: out.location.county } : undefined;
   return out;
 }
 
