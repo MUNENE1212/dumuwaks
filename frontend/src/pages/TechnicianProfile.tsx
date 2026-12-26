@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import RatingLabel from '@/components/common/RatingLabel';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useNavigate } from 'react-router-dom';
 import {
   MapPin,
   Star,
@@ -8,8 +8,6 @@ import {
   Briefcase,
   Clock,
   CheckCircle,
-  Phone,
-  Mail,
   Calendar,
   DollarSign,
   ArrowLeft,
@@ -380,15 +378,13 @@ const TechnicianProfile: React.FC = () => {
               {hasActiveBooking ? (
                 <>
                   <div className="pt-3 border-t border-line">
-                    <p className="text-xs text-steel mb-2">Contact information (visible due to active booking):</p>
-                    <div className="flex items-center space-x-3 text-steel mb-2">
-                      <Phone className="h-4 w-4 text-steel" />
-                      <span>{technician.phoneNumber}</span>
-                    </div>
-                    <div className="flex items-center space-x-3 text-steel">
-                      <Mail className="h-4 w-4 text-steel" />
-                      <span>{technician.email}</span>
-                    </div>
+                    <p className="text-sm text-steel">
+                      Phone number and email are on{' '}
+                      <Link to="/bookings" className="text-lumen-ink underline underline-offset-2">
+                        your booking
+                      </Link>
+                      .
+                    </p>
                   </div>
                 </>
               ) : (
