@@ -326,13 +326,13 @@ const AdminDashboard: React.FC = () => {
             <CardContent>
               <div className="space-y-2">
                 <button
-                  onClick={() => navigate('/admin/users')}
+                  onClick={() => navigate('/people')}
                   className="w-full px-3 py-2 text-sm bg-purple-600 text-on-lumen rounded-lg hover:bg-purple-700 transition-colors"
                 >
                   View All Users
                 </button>
                 <button
-                  onClick={() => navigate('/admin/users?role=technician')}
+                  onClick={() => navigate('/people?role=technician')}
                   className="w-full px-3 py-2 text-sm bg-surface-200 text-ink rounded-lg hover:bg-surface-300 transition-colors"
                 >
                   Manage Technicians

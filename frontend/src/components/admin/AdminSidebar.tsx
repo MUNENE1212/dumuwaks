@@ -189,10 +189,10 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
           path: '/admin/staff',
         },
         {
-          id: 'users',
-          label: 'Users',
+          id: 'people',
+          label: 'People',
           icon: Icons.Users,
-          path: '/admin/users',
+          path: '/people',
         },
         {
           id: 'outreach',

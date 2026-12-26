@@ -76,9 +76,6 @@ export async function pauseOutreach(id: string): Promise<void> {
 export async function cancelOutreach(id: string): Promise<void> {
   await axios.post(`${BASE}/${id}/cancel`);
 }
-export async function emailPerson(userId: string, subject: string, message: string): Promise<string> {
-  return (await axios.post(`${BASE}/direct/${userId}`, { subject, message })).data.message;
-}
 
 export interface TrafficDay {
   day: string;

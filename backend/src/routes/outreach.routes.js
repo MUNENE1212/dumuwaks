@@ -10,6 +10,7 @@ const outreach = require('../services/email/outreach');
 const sender = require('../services/email/campaignSender');
 const runner = require('../services/outreachRunner');
 const templates = require('../services/email/templates');
+const { sendDirect, DirectEmailRefused } = require('../services/email/direct');
 const { totpOk } = require('../controllers/auth.controller');
 
 /**
@@ -242,28 +243,7 @@ router.post(
   async (req, res) => {
     const entry = { target: req.params.id };
     try {
-      const user = await User.findById(req.params.id).select('firstName email role status deletedAt').lean();
-      if (!user || user.deletedAt) return res.status(404).json({ success: false, message: 'No such person.' });
-      if (!user.email) return res.status(400).json({ success: false, message: 'This person has no email address.' });
-      const paras = outreach.paragraphs(req.body.message);
-      const why = 'A member of the DumuWaks team wrote this to you about your account. Reply to this email to answer.';
-      const msg = {
-        subject: req.body.subject,
-        html: templates.layout({
-          preheader: paras[0].slice(0, 120),
-          heading: req.body.subject,
-          bodyHtml: paras.map((p) => templates.p(templates.esc(p))).join('\n'),
-          why,
-        }),
-        text: [...paras.flatMap((p) => [p, '']), templates.textFooter(why)].join('\n'),
-      };
-      const replyTo = require('../config/brand').supportEmail();
-      await require('../services/email.service').sendEmail({
-        to: user.email,
-        replyTo,
-        ...msg,
-        meta: { kind: 'direct', user: user._id, by: req.user._id },
-      });
+      const user = await sendDirect({ userId: req.params.id, subject: req.body.subject, message: req.body.message, by: req.user._id });
       audit(req, 'email.direct', { ...entry, detail: { subject: req.body.subject.slice(0, 120) } });
       res.json({ success: true, message: `Sent to ${user.firstName || 'them'}.` });
     } catch (e) {
@@ -271,6 +251,7 @@ router.post(
         audit(req, 'email.direct', { ...entry, result: 'failed', code: e.mailState });
         return res.status(502).json({ success: false, message: `The mail server did not take it (${e.mailState}).` });
       }
+      if (e instanceof DirectEmailRefused) return res.status(e.status).json({ success: false, message: e.message });
       fail(res, e);
     }
   }
