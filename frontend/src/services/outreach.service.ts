@@ -16,6 +16,12 @@ export interface OutreachInput {
     idCheckedOnly?: boolean;
     joinedAfter?: string;
     joinedBefore?: string;
+    /** Providers offering any of these kinds of work */
+    categories?: string[];
+    /** Town or county, any of these */
+    places?: string[];
+    /** Providers still missing any of these steps */
+    missing?: ('email' | 'work' | 'area' | 'id' | 'payout')[];
   };
   subject: string;
   heading: string;

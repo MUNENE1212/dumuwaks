@@ -106,6 +106,8 @@ export interface RegisterData {
   providerTitle?: string;
   /** Which link brought them; the server keeps only the ones it knows. */
   src?: string;
+  /** With src=invite: the provider who shared the link. */
+  ref?: string;
 }
 
 export interface AuthResponse {

@@ -64,6 +64,7 @@ exports.register = async (req, res) => {
       location,
       marketingOptIn,
       src,
+      ref,
       contactChannels,
       providerTitle
     } = req.body;
@@ -91,6 +92,13 @@ exports.register = async (req, res) => {
       return res.status(409).json(alreadyRegistered());
     }
 
+    // Joined from a provider's invite link: remember who, if they are a provider in good standing
+    let referredBy;
+    if (src === 'invite' && typeof ref === 'string' && /^[a-f0-9]{24}$/.test(ref)) {
+      const inviter = await User.findOne({ _id: ref, role: 'technician', status: 'active', deletedAt: null }).select('_id').lean();
+      referredBy = inviter?._id;
+    }
+
     // Create user
     const user = await User.create({
       firstName,
@@ -104,7 +112,8 @@ exports.register = async (req, res) => {
         coordinates: location.coordinates,
         address: location.address
       } : undefined,
-      signupSource: SIGNUP_SOURCES.includes(src) ? src : undefined, // anything else is dropped
+      signupSource: SIGNUP_SOURCES.includes(src) && src !== 'staff' ? src : undefined, // anything else is dropped
+      ...(referredBy ? { referredBy } : {}),
       ...consentForNewUser(marketingOptIn, 'register'),
       ...(channels ? { contactChannels: { ...channels, updatedAt: new Date(), updatedVia: 'register' } } : {}),
       ...(title ? { providerTitle: title } : {})

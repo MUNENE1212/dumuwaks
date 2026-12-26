@@ -17,7 +17,7 @@ const MAX_FAILURES_IN_A_ROW = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const RESERVED_DOMAIN = /@(?:.*\.)?(?:example\.[a-z.]+|[^@]*\.(?:example|test|invalid|localhost))$/i;
-const FIELDS = 'firstName email role status deletedAt isEmailVerified notificationPreferences.email.marketing emailMarketingConsent contactChannels.email createdAt kyc.verified';
+const FIELDS = 'firstName email role status deletedAt isEmailVerified notificationPreferences.email.marketing emailMarketingConsent contactChannels.email createdAt kyc.verified skills.category location.city location.county location.coordinates payoutDestination.method';
 
 class CampaignRefused extends Error {
   constructor(reason) {

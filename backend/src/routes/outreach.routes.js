@@ -48,6 +48,12 @@ const fields = (optional) => {
     body('audience.idCheckedOnly').optional().isBoolean(),
     body('audience.joinedAfter').optional({ values: 'falsy' }).isISO8601(),
     body('audience.joinedBefore').optional({ values: 'falsy' }).isISO8601(),
+    body('audience.categories').optional().isArray({ max: 30 }),
+    body('audience.categories.*').optional().isString().trim().isLength({ min: 1, max: 60 }),
+    body('audience.places').optional().isArray({ max: 10 }),
+    body('audience.places.*').optional().isString().trim().isLength({ min: 1, max: 60 }),
+    body('audience.missing').optional().isArray({ max: 5 }),
+    body('audience.missing.*').optional().isIn(['email', 'work', 'area', 'id', 'payout']),
     o(body('subject').isString().trim().isLength({ min: 1, max: 120 })),
     o(body('heading').isString().trim().isLength({ min: 1, max: 120 })),
     o(body('body').isString().isLength({ min: 1, max: 5000 })),
@@ -65,6 +71,9 @@ const pick = (b) => {
       idCheckedOnly: Boolean(b.audience.idCheckedOnly),
       joinedAfter: b.audience.joinedAfter || undefined,
       joinedBefore: b.audience.joinedBefore || undefined,
+      categories: b.audience.categories?.length ? b.audience.categories : undefined,
+      places: b.audience.places?.length ? b.audience.places : undefined,
+      missing: b.audience.missing?.length ? b.audience.missing : undefined,
     };
   }
   if (b.button !== undefined) out.button = { label: b.button?.label || undefined, href: b.button?.href || undefined };

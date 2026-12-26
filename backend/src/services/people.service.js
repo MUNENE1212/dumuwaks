@@ -111,6 +111,10 @@ async function loadPerson(id) {
 async function view(id) {
   const u = await loadPerson(id);
   const phones = phoneVariants(u.phoneNumber);
+  const [inviter, invited] = await Promise.all([
+    u.referredBy ? User.findById(u.referredBy).select('firstName lastName').lean() : null,
+    u.role === 'technician' ? User.countDocuments({ referredBy: u._id }) : 0,
+  ]);
   const [bookings, tickets, whatsapp, emails, notes, audits] = await Promise.all([
     Booking.find({ $or: [{ customer: u._id }, { technician: u._id }] })
       .select('bookingNumber status serviceCategory customer technician schedule.date pricing.totalAmount createdAt')
@@ -137,6 +141,8 @@ async function view(id) {
       newsByEmail: u.notificationPreferences?.email?.marketing === true,
       phoneVerified: Boolean(u.isPhoneVerified),
       statusReason: u.statusReason || null,
+      invitedBy: inviter ? { _id: inviter._id, name: `${inviter.firstName} ${inviter.lastName}`.trim() } : null,
+      invited,
     },
     bookings: bookings.map((b) => ({
       _id: b._id,
@@ -310,6 +316,7 @@ async function create(body, { actor, ip }) {
     role,
     status: 'active',
     isEmailVerified: false,
+    signupSource: 'staff',
     ...(title ? { providerTitle: title } : {}),
     ...(channels ? { contactChannels: { ...channels, updatedAt: new Date(), updatedVia: 'staff' } } : {}),
     ...(city || county ? { location: { type: 'Point', coordinates: [0, 0], city, county } } : {}),

@@ -12,6 +12,7 @@ import { CHANNELS, PROVIDER_TITLES, TITLE_MAX, providerLabel, type ContactChanne
 import { WhatsAppGlyph } from '@/components/common/WhatsAppButton';
 
 /** One customer or provider, for support and admin: details, history, notes, email. */
+const SOURCE: Record<string, string> = { emen: 'EmenTech', status: 'WhatsApp Status', wa: 'WhatsApp chat', invite: 'a provider’s invite', staff: 'an account staff made' };
 const when = (d?: string | null) => (d ? format(new Date(d), 'd MMM yyyy, HH:mm') : '—');
 const waNumber = (phone: string) => {
   const d = phone.replace(/\D/g, '');
@@ -297,7 +298,16 @@ const PersonPage: React.FC = () => {
       <p className="mt-2 text-caption text-ink-muted">
         Reach them by: {CHANNELS.filter(({ key }) => p.contactChannels[key]).map(({ label }) => label).join(', ')}
         {' · '}news by email {p.newsByEmail ? 'on' : 'off'} · email {p.emailVerified ? 'confirmed' : 'not confirmed'} · ID {p.idChecked ? 'checked' : 'not checked'}
-        {p.source ? ` · joined from ${p.source}` : ''}
+        {p.source ? ` · joined from ${SOURCE[p.source] || p.source}` : ''}
+        {p.invitedBy && (
+          <>
+            {' · invited by '}
+            <Link to={`/people/${p.invitedBy._id}`} className="underline">
+              {p.invitedBy.name}
+            </Link>
+          </>
+        )}
+        {p.invited > 0 && ` · invited ${p.invited} ${p.invited === 1 ? 'person' : 'people'}`}
       </p>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.2fr_1fr]">

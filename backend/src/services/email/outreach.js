@@ -44,7 +44,33 @@ function audienceReason(doc, user) {
   const joined = user.createdAt ? new Date(user.createdAt).getTime() : 0;
   if (a.joinedAfter && joined < new Date(a.joinedAfter).getTime()) return 'not_in_audience';
   if (a.joinedBefore && joined >= new Date(a.joinedBefore).getTime()) return 'not_in_audience';
+  if (a.categories?.length) {
+    const offers = new Set((user.skills || []).map((s) => s.category));
+    if (user.role !== 'technician' || !a.categories.some((c) => offers.has(c))) return 'not_in_audience';
+  }
+  if (a.places?.length) {
+    const here = [user.location?.city, user.location?.county].filter(Boolean).map((v) => v.trim().toLowerCase());
+    if (!a.places.some((p) => here.includes(p.trim().toLowerCase()))) return 'not_in_audience';
+  }
+  if (a.missing?.length) {
+    if (user.role !== 'technician') return 'not_in_audience';
+    const left = stepsLeft(user);
+    if (!a.missing.some((m) => left.includes(m))) return 'not_in_audience';
+  }
   return null;
+}
+
+/** What a provider has not done yet (same steps as the launch list). */
+function stepsLeft(u) {
+  const coords = u.location?.coordinates;
+  const done = {
+    email: Boolean(u.isEmailVerified),
+    work: Boolean(u.skills?.length),
+    area: Boolean(coords?.length === 2 && coords.some((n) => n !== 0)),
+    id: Boolean(u.kyc?.verified),
+    payout: Boolean(u.payoutDestination?.method),
+  };
+  return Object.keys(done).filter((k) => !done[k]);
 }
 
 /** Why this outreach cannot be sent as written, or null. */
@@ -83,4 +109,4 @@ async function load(id) {
   return Outreach.findById(id);
 }
 
-module.exports = { build, problem, campaignId, ownLink, paragraphs, load, ID_PREFIX, WHY };
+module.exports = { build, problem, campaignId, ownLink, paragraphs, load, audienceReason, stepsLeft, ID_PREFIX, WHY };

@@ -79,7 +79,7 @@ const Register: React.FC = () => {
   const onSubmit = async (data: RegisterFormData) => {
     const { confirmPassword, titleChoice: choice, ownTitle, ...userData } = data;
     const providerTitle = userData.role === 'technician' ? (choice === 'own' ? (ownTitle || '').trim() : choice) : undefined;
-    const result = await dispatch(registerUser({ ...userData, providerTitle, src: searchParams.get('src') || undefined }));
+    const result = await dispatch(registerUser({ ...userData, providerTitle, src: searchParams.get('src') || undefined, ref: searchParams.get('ref') || undefined }));
     if (registerUser.fulfilled.match(result)) {
       navigate(userData.role === 'technician' ? '/join' : takeReturn() || '/dashboard');
     }

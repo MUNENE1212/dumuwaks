@@ -11,7 +11,7 @@ import {
 /** Staff: check IDs, and call technicians who are not ready yet. */
 const MISSING: Record<StepKey, string> = { email: 'Email', work: 'Work', area: 'Area', id: 'ID', payout: 'Payout number' };
 const SIDE = { front: 'Front', back: 'Back', selfie: 'Face' };
-const SOURCE: Record<string, string> = { emen: 'EmenTech', status: 'WhatsApp Status', wa: 'WhatsApp chat' };
+const SOURCE: Record<string, string> = { emen: 'EmenTech', status: 'WhatsApp Status', wa: 'WhatsApp chat', invite: 'a provider’s invite', staff: 'staff' };
 const TABS = [['pending', 'IDs to check'], ['list', 'Launch list'], ['decided', 'Decided']] as const;
 type Tab = (typeof TABS)[number][0];
 

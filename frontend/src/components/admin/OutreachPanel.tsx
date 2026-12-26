@@ -9,6 +9,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import clsx from 'clsx';
 import { RefreshCw } from 'lucide-react';
+import { useCategories } from '@/hooks/useCategories';
 import {
   cancelOutreach,
   createOutreach,
@@ -27,10 +28,18 @@ import {
 } from '@/services/outreach.service';
 import { getErrorMessage } from '@/lib/errorUtils';
 
+const STEPS = [
+  { value: 'email', label: 'Confirm their email' },
+  { value: 'work', label: 'Add their work' },
+  { value: 'area', label: 'Set their area' },
+  { value: 'id', label: 'Get their ID checked' },
+  { value: 'payout', label: 'Add a payout number' },
+] as const;
+
 const box = 'h-11 w-full rounded-sm border border-line-strong bg-surface-300 px-3 text-body-sm text-ink';
 const ROLES: { value: OutreachRole; label: string }[] = [
   { value: 'customer', label: 'Customers' },
-  { value: 'technician', label: 'Technicians' },
+  { value: 'technician', label: 'Service providers' },
   { value: 'corporate', label: 'Business accounts' },
 ];
 const SKIP: Record<string, string> = {
@@ -97,6 +106,8 @@ const Editor: React.FC<{ initial: Outreach | null; onSaved: (o: Outreach) => voi
   const [saving, setSaving] = useState(false);
   const set = (patch: Partial<OutreachInput>) => setV((x) => ({ ...x, ...patch }));
   const aud = (patch: Partial<OutreachInput['audience']>) => setV((x) => ({ ...x, audience: { ...x.audience, ...patch } }));
+  const { options: categories } = useCategories();
+  const [placesText, setPlacesText] = useState((initial?.audience.places || []).join(', '));
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -162,9 +173,58 @@ const Editor: React.FC<{ initial: Outreach | null; onSaved: (o: Outreach) => voi
           </label>
           <label className="flex items-center gap-2 text-body-sm text-ink">
             <input type="checkbox" checked={Boolean(v.audience.idCheckedOnly)} onChange={(e) => aud({ idCheckedOnly: e.target.checked })} />
-            Technicians whose ID we checked only
+            Providers whose ID we checked only
           </label>
         </div>
+        <fieldset className="grid gap-1">
+          <legend className="text-caption font-medium text-ink-muted">Providers offering (optional: any of these)</legend>
+          <div className="flex flex-wrap gap-2">
+            {categories.map((c) => {
+              const on = (v.audience.categories || []).includes(c.value);
+              return (
+                <button
+                  key={c.value}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => aud({ categories: on ? (v.audience.categories || []).filter((x) => x !== c.value) : [...(v.audience.categories || []), c.value] })}
+                  className={clsx('min-h-9 rounded-sm border px-2.5 text-caption', on ? 'border-lumen bg-surface-300 text-ink' : 'border-line-strong text-ink-muted')}
+                >
+                  {c.label}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+        <Field label="Town or county (optional, comma between several)">
+          <input
+            className={box}
+            value={placesText}
+            onChange={(e) => {
+              setPlacesText(e.target.value);
+              aud({ places: e.target.value.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 10) });
+            }}
+            placeholder="Kisumu, Nakuru"
+            maxLength={400}
+          />
+        </Field>
+        <fieldset className="grid gap-1">
+          <legend className="text-caption font-medium text-ink-muted">Providers who still need to (optional: any of these)</legend>
+          <div className="flex flex-wrap gap-4">
+            {STEPS.map((s) => {
+              const on = (v.audience.missing || []).includes(s.value);
+              return (
+                <label key={s.value} className="flex items-center gap-2 text-body-sm text-ink">
+                  <input
+                    type="checkbox"
+                    checked={on}
+                    onChange={() => aud({ missing: on ? (v.audience.missing || []).filter((x) => x !== s.value) : [...(v.audience.missing || []), s.value] })}
+                  />
+                  {s.label}
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="Joined on or after (optional)">
             <input type="date" className={box} value={v.audience.joinedAfter || ''} onChange={(e) => aud({ joinedAfter: e.target.value || undefined })} />
@@ -398,7 +458,7 @@ const OutreachPanel: React.FC = () => {
           <p className="eyebrow">Users</p>
           <h1 className="mt-2 text-title">Outreach by email</h1>
           <p className="mt-1 max-w-2xl text-body-sm text-ink-muted">
-            Write to your customers and technicians. To write to one person, open them under Users. WhatsApp only answers people
+            Write to your customers and service providers. To write to one person, open them under People. WhatsApp only answers people
             who write to 0799, so it is not used for outreach.
           </p>
         </div>
