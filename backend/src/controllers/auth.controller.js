@@ -6,6 +6,7 @@ const speakeasy = require('speakeasy');
 const QRCode = require('qrcode');
 const { sendVerificationEmail } = require('../services/email.service');
 const { consentForNewUser } = require('../services/email/consent');
+const { readChannels, readTitle, ContactPrefsError } = require('../services/contactPrefs');
 const redis = require('../config/redis');
 const { encrypt, decrypt, isEncrypted } = require('../utils/encryption');
 
@@ -62,8 +63,21 @@ exports.register = async (req, res) => {
       role,
       location,
       marketingOptIn,
-      src
+      src,
+      contactChannels,
+      providerTitle
     } = req.body;
+
+    // Read before anything is written, so a bad choice changes nothing
+    let channels;
+    let title;
+    try {
+      channels = contactChannels === undefined ? undefined : readChannels(contactChannels);
+      title = role === 'technician' && providerTitle !== undefined ? readTitle(providerTitle) : undefined;
+    } catch (e) {
+      if (e instanceof ContactPrefsError) return res.status(400).json({ success: false, code: e.code, message: e.message });
+      throw e;
+    }
 
     // Check if user already exists
     const existingUser = await User.findOne({
@@ -91,7 +105,9 @@ exports.register = async (req, res) => {
         address: location.address
       } : undefined,
       signupSource: SIGNUP_SOURCES.includes(src) ? src : undefined, // anything else is dropped
-      ...consentForNewUser(marketingOptIn, 'register')
+      ...consentForNewUser(marketingOptIn, 'register'),
+      ...(channels ? { contactChannels: { ...channels, updatedAt: new Date(), updatedVia: 'register' } } : {}),
+      ...(title ? { providerTitle: title } : {})
     });
 
     // Generate verification token using model helper

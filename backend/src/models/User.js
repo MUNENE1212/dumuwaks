@@ -547,6 +547,21 @@ const UserSchema = new Schema({
     }
   },
 
+  // How this person wants to be reached about their work and account
+  // (services/contactPrefs.js). Unset = not chosen yet = on.
+  contactChannels: {
+    email: Boolean,
+    whatsapp: Boolean,
+    sms: Boolean,
+    call: Boolean,
+    updatedAt: Date,
+    updatedVia: { type: String, enum: ['register', 'settings', 'staff'] }
+  },
+
+  // What a provider wants to be called: technician, fundi, service provider,
+  // pro, or their own word. Public, on their profile.
+  providerTitle: { type: String, trim: true, maxlength: 40 },
+
   // When and where marketing email was agreed to or refused. Written only by
   // services/email/consent.js, together with notificationPreferences.email.marketing.
   emailMarketingConsent: {

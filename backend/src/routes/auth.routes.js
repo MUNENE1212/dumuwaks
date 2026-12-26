@@ -59,6 +59,8 @@ router.post(
       .isIn(['customer', 'technician', 'corporate'])
       .withMessage('Invalid role'),
     body('marketingOptIn').optional().isBoolean({ strict: true }).withMessage('marketingOptIn must be true or false'),
+    body('contactChannels').optional().isObject().withMessage('Choose how we may reach you'),
+    body('providerTitle').optional({ values: 'null' }).isString().isLength({ max: 60 }).withMessage('What you are called must be text'),
     validate
   ],
   register

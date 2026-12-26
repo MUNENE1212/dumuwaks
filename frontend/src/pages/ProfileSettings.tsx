@@ -35,6 +35,8 @@ import { geocodeAddress, getCurrentCoordinates } from '@/services/geocoding.serv
 import toast from 'react-hot-toast';
 import WhatsAppUpdatesCard from '@/components/profile/WhatsAppUpdatesCard';
 import EmailNewsCard from '@/components/profile/EmailNewsCard';
+import ContactChannelsCard from '@/components/profile/ContactChannelsCard';
+import ProviderTitleCard from '@/components/profile/ProviderTitleCard';
 import PayoutDetailsCard from '@/components/profile/PayoutDetailsCard';
 
 interface Skill {
@@ -662,6 +664,10 @@ const ProfileSettings: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {user.role === 'technician' && <ProviderTitleCard userId={user._id} current={user.providerTitle} />}
+
+        <ContactChannelsCard isProvider={user.role === 'technician'} />
 
         <WhatsAppUpdatesCard phoneNumber={user.phoneNumber} />
 

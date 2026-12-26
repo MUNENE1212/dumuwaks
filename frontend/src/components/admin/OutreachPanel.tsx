@@ -41,6 +41,7 @@ const SKIP: Record<string, string> = {
   other_role: 'not in the chosen groups',
   not_in_audience: 'outside the filters',
   not_opted_in: 'did not ask for news',
+  email_off: 'chose not to get email',
   address_not_proven: 'email address not confirmed',
   already_sent: 'already sent',
   already_claimed: 'being sent now',

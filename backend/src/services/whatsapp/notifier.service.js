@@ -54,6 +54,8 @@ function linkFor(notification) {
 function shouldSend(notification, user) {
   const bucket = BUCKET[notification.type];
   if (!bucket) return false;
+  // WhatsApp is off as a way to reach them at all (services/contactPrefs.js)
+  if (user?.contactChannels?.whatsapp === false) return false;
   const pref = user?.notificationPreferences?.whatsapp?.[bucket];
   return pref === undefined ? DEFAULTS[bucket] : Boolean(pref);
 }
@@ -74,7 +76,7 @@ async function deliver(notification) {
   if (!config.lineConfigured() || !notification || !BUCKET[notification.type]) return { sent: false, reason: 'skipped' };
 
   try {
-    const user = await User.findById(notification.recipient).select('phoneNumber notificationPreferences').lean();
+    const user = await User.findById(notification.recipient).select('phoneNumber notificationPreferences contactChannels.whatsapp').lean();
     const number = toWhatsAppNumber(user?.phoneNumber, config.defaultCountryCode);
     if (!number) return { sent: false, reason: 'no-phone' };
     if (!shouldSend(notification, user)) return { sent: false, reason: 'preference' };

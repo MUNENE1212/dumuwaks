@@ -5,6 +5,7 @@ const Booking = require('../models/Booking');
 const Review = require('../models/Review');
 const Post = require('../models/Post');
 const mediaService = require('../services/media.service');
+const { readTitle, ContactPrefsError } = require('../services/contactPrefs');
 
 /**
  * What anyone may see of a person: the public card. Email, phone number,
@@ -13,7 +14,7 @@ const mediaService = require('../services/media.service');
  * details by its own rules.
  */
 const PUBLIC_FIELDS = [
-  'firstName', 'lastName', 'profilePicture', 'bio', 'role', 'rating', 'skills', 'businessName',
+  'firstName', 'lastName', 'providerTitle', 'profilePicture', 'bio', 'role', 'rating', 'skills', 'businessName',
   'yearsOfExperience', 'hourlyRate', 'serviceRadius', 'availability', 'workGalleryImages', 'portfolio',
   'followersCount', 'followingCount', 'postsCount', 'isOnline', 'createdAt',
   'kyc.verified', 'kyc.verifiedAt', 'location', 'status', 'deletedAt'
@@ -299,6 +300,17 @@ exports.updateUser = async (req, res) => {
         user[field] = req.body[field];
       }
     });
+
+    // What a provider is called: technician, fundi, service provider, pro, or their own word
+    if (req.body.providerTitle !== undefined && user.role === 'technician') {
+      try {
+        const title = readTitle(req.body.providerTitle);
+        user.providerTitle = title || undefined;
+      } catch (e) {
+        if (e instanceof ContactPrefsError) return res.status(400).json({ success: false, code: e.code, message: e.message });
+        throw e;
+      }
+    }
 
     // Handle location update (nested object)
     if (req.body.location) {

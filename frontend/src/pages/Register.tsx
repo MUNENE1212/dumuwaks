@@ -15,6 +15,7 @@ import ToolsBackdrop from '@/components/art/ToolsBackdrop';
 import { passwordSchema } from '@/lib/passwordRules';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
 import { whatsappIntentLink, WA_PAGES } from '@/config/brand';
+import { ALL_CHANNELS, CHANNELS, PROVIDER_TITLES, TITLE_MAX, providerLabel } from '@/lib/providerWords';
 
 const registerSchema = z.object({
   firstName: z.string().min(2, 'First name must be at least 2 characters'),
@@ -29,9 +30,19 @@ const registerSchema = z.object({
   confirmPassword: z.string(),
   role: z.enum(['customer', 'technician']),
   marketingOptIn: z.boolean(),
+  contactChannels: z.object({ email: z.boolean(), whatsapp: z.boolean(), sms: z.boolean(), call: z.boolean() }),
+  /** A preset word, or 'own' with ownTitle typed in */
+  titleChoice: z.string(),
+  ownTitle: z.string().max(TITLE_MAX, `Up to ${TITLE_MAX} characters`).optional(),
 }).refine((data) => data.password === data.confirmPassword, {
   message: "Passwords don't match",
   path: ['confirmPassword'],
+}).refine((data) => Object.values(data.contactChannels).some(Boolean), {
+  message: 'Keep at least one way to reach you',
+  path: ['contactChannels'],
+}).refine((data) => data.role !== 'technician' || data.titleChoice !== 'own' || (data.ownTitle || '').trim().length >= 2, {
+  message: 'Type the word you want, or pick one above',
+  path: ['ownTitle'],
 });
 
 type RegisterFormData = z.infer<typeof registerSchema>;
@@ -54,15 +65,21 @@ const Register: React.FC = () => {
       role: searchParams.get('role') === 'technician' ? 'technician' : 'customer',
       // Consent must be a choice: never pre-ticked.
       marketingOptIn: false,
+      // How they are reached about their work: their pick, any or all
+      contactChannels: { ...ALL_CHANNELS },
+      titleChoice: 'service provider',
+      ownTitle: '',
     },
   });
 
   const role = watch('role');
+  const titleChoice = watch('titleChoice');
   const password = watch('password') || '';
 
   const onSubmit = async (data: RegisterFormData) => {
-    const { confirmPassword, ...userData } = data;
-    const result = await dispatch(registerUser({ ...userData, src: searchParams.get('src') || undefined }));
+    const { confirmPassword, titleChoice: choice, ownTitle, ...userData } = data;
+    const providerTitle = userData.role === 'technician' ? (choice === 'own' ? (ownTitle || '').trim() : choice) : undefined;
+    const result = await dispatch(registerUser({ ...userData, providerTitle, src: searchParams.get('src') || undefined }));
     if (registerUser.fulfilled.match(result)) {
       navigate(userData.role === 'technician' ? '/join' : takeReturn() || '/dashboard');
     }
@@ -116,8 +133,8 @@ const Register: React.FC = () => {
               <legend className="mb-2 block text-sm font-medium text-ink">I want to…</legend>
               <div className="grid grid-cols-2 gap-3">
                 {([
-                  { value: 'customer', title: 'Hire a fundi', hint: 'Get a job done', Icon: Home },
-                  { value: 'technician', title: 'Find work', hint: 'I am a technician', Icon: Wrench },
+                  { value: 'customer', title: 'Hire someone', hint: 'A fundi, pro or any service', Icon: Home },
+                  { value: 'technician', title: 'Offer my services', hint: 'Any skill or trade', Icon: Wrench },
                 ] as const).map(({ value, title, hint, Icon }) => (
                   <label
                     key={value}
@@ -134,6 +151,36 @@ const Register: React.FC = () => {
               </div>
               {errors.role && <p className="mt-1 text-sm text-fault-ink">{errors.role.message}</p>}
             </fieldset>
+
+            {role === 'technician' && (
+              <fieldset>
+                <legend className="mb-2 block text-sm font-medium text-ink">What should customers call you?</legend>
+                <div className="flex flex-wrap gap-2">
+                  {[...PROVIDER_TITLES, 'own'].map((t) => (
+                    <label
+                      key={t}
+                      className={`flex min-h-11 cursor-pointer items-center rounded-sm border px-3 text-sm focus-within:ring-2 focus-within:ring-lumen ${
+                        titleChoice === t ? 'border-lumen bg-surface-300 text-ink' : 'border-line-strong text-ink-muted hover:border-ink-muted'
+                      }`}
+                    >
+                      <input type="radio" value={t} {...register('titleChoice')} className="sr-only" />
+                      {t === 'own' ? 'My own word' : providerLabel(t)}
+                    </label>
+                  ))}
+                </div>
+                {titleChoice === 'own' && (
+                  <div className="mt-3">
+                  <Input
+                    label="Your word"
+                    placeholder="Photographer, tutor, DJ…"
+                    maxLength={TITLE_MAX}
+                    error={errors.ownTitle?.message}
+                    {...register('ownTitle')}
+                  />
+                  </div>
+                )}
+              </fieldset>
+            )}
 
             <div className="grid grid-cols-2 gap-4">
               <Input
@@ -191,6 +238,27 @@ const Register: React.FC = () => {
               {...register('confirmPassword')}
             />
 
+            <fieldset>
+              <legend className="mb-1 block text-sm font-medium text-ink">
+                {role === 'technician' ? 'How may we and your customers reach you about work?' : 'How may we reach you?'}
+              </legend>
+              <p className="mb-2 text-xs text-ink-muted">Pick any or all. You can change this in settings.</p>
+              <div className="grid grid-cols-2 gap-2">
+                {CHANNELS.map(({ key, label }) => (
+                  <label key={key} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-ink">
+                    <input
+                      type="checkbox"
+                      aria-label={`Reach me by ${label}`}
+                      {...register(`contactChannels.${key}` as const)}
+                      className="h-5 w-5 shrink-0 accent-lumen focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lumen"
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+              {errors.contactChannels && <p className="mt-1 text-sm text-fault-ink">{errors.contactChannels.message}</p>}
+            </fieldset>
+
             <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm text-ink">
               <input
                 type="checkbox"
@@ -198,7 +266,8 @@ const Register: React.FC = () => {
                 className="mt-0.5 h-5 w-5 shrink-0 accent-lumen focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lumen"
               />
               <span>
-                Email me news and offers from DumuWaks. <span className="text-ink-muted">You can stop them at any time.</span>
+                Send me news about new work and offers from DumuWaks.{' '}
+                <span className="text-ink-muted">By email for now. You can stop them at any time.</span>
               </span>
             </label>
 
@@ -220,7 +289,7 @@ const Register: React.FC = () => {
               className="w-full"
               isLoading={isLoading}
             >
-              {role === 'technician' ? 'Create my technician account' : 'Create my account'}
+              Create my account
             </Button>
 
             <div className="text-center text-sm text-ink-muted">

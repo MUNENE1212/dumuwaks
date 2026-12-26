@@ -63,6 +63,13 @@ describe('Register — an account that already exists', () => {
 describe('Register — news by email', () => {
   it('starts unticked: consent is never assumed', () => {
     renderRegister(authState());
-    expect(screen.getByRole('checkbox', { name: /email me news and offers/i })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /send me news about new work and offers/i })).not.toBeChecked();
+  });
+
+  it('asks how to reach them: any or all, all ticked until they choose', () => {
+    renderRegister(authState());
+    for (const ch of ['WhatsApp', 'Phone call', 'SMS', 'Email']) {
+      expect(screen.getByRole('checkbox', { name: `Reach me by ${ch}` })).toBeChecked();
+    }
   });
 });
