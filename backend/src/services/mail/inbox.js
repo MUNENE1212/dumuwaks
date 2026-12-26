@@ -150,7 +150,7 @@ async function list(user, local, f, page = 1) {
 /** Who wrote: their account here, if their address has one. */
 async function personFor(address) {
   if (!address) return null;
-  const u = await User.findOne({ email: String(address).toLowerCase(), deletedAt: null })
+  const u = await User.findOne({ email: { $eq: String(address).toLowerCase() }, deletedAt: null })
     .select('firstName lastName role status')
     .lean();
   if (!u || ['support', 'admin', 'employee'].includes(u.role)) return u ? { _id: u._id, name: `${u.firstName} ${u.lastName}`.trim(), role: u.role, staff: true } : null;
