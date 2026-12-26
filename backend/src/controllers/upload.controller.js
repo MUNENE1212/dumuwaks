@@ -66,7 +66,7 @@ exports.uploadProfilePicture = async (req, res) => {
     const user = await User.findByIdAndUpdate(
       req.user.id,
       { profilePicture: uploadResult.url },
-      { new: true, select: '-password' }
+      { returnDocument: 'after', select: '-password' }
     );
 
     res.status(200).json({

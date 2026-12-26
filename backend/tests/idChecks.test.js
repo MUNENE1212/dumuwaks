@@ -157,7 +157,7 @@ describe('deleting the photos', () => {
     await send();
     const now = Date.now();
     expect(await purge(new Date(now + 90 * day))).toBe(0); // still waiting for a decision
-    const check = await IdCheck.findOneAndUpdate({}, { status: 'approved', decidedBy: support._id, decidedAt: new Date(now) }, { new: true });
+    const check = await IdCheck.findOneAndUpdate({}, { status: 'approved', decidedBy: support._id, decidedAt: new Date(now) }, { returnDocument: 'after' });
     expect(await purge(new Date(now + 29 * day))).toBe(0);
     expect(onDisk()).toHaveLength(3);
     expect(await purge(new Date(now + 31 * day))).toBe(1);

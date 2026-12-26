@@ -89,7 +89,7 @@ async function decide(id, { approve, reason }, staffId) {
   const check = await IdCheck.findOneAndUpdate(
     { _id: id, status: 'pending' },
     { $set: { status: approve ? 'approved' : 'rejected', decidedBy: staffId, decidedAt: new Date(), ...(reason && { reason }) } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!check) throw new IdCheckError(409, 'DECIDED', 'Someone has already decided this one.');
   if (approve) {

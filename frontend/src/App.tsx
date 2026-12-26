@@ -51,7 +51,6 @@ const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
 const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 const AdminDashboardNew = lazy(() => import('./pages/admin/Dashboard'));
-const UserManagement = lazy(() => import('./pages/UserManagement'));
 const SystemSettings = lazy(() => import('./pages/SystemSettings'));
 const SupportDashboard = lazy(() => import('./pages/SupportDashboard'));
 const WhatsAppDesk = lazy(() => import('./pages/WhatsAppDesk'));
@@ -163,7 +162,6 @@ const App: React.FC = () => {
                 /admin/reports called endpoints that do not exist (GAPS P6). */}
             <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
               <Route path="admin/*" element={<FeatureErrorBoundary name="Admin"><AdminDashboardNew /></FeatureErrorBoundary>} />
-              <Route path="admin/users" element={<UserManagement />} />
               <Route path="admin/settings" element={<SystemSettings />} />
             </Route>
 
