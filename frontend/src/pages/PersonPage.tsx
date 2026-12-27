@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { format } from 'date-fns';
 import { ArrowLeft, Mail, Phone } from 'lucide-react';
 import { useAppSelector } from '@/store/hooks';
+import WriteHelper from '@/components/mail/WriteHelper';
 import { addPersonNote, emailPersonFromDesk, getPerson, updatePerson, type PersonEdit, type PersonView } from '@/services/people.service';
 import mailService from '@/services/mail.service';
 import { setTechnicianVerification, updateUserStatus } from '@/services/admin.service';
@@ -155,7 +156,7 @@ const EditDetails: React.FC<{ v: PersonView; onSaved: () => void }> = ({ v, onSa
   );
 };
 
-const EmailThem: React.FC<{ id: string; name: string }> = ({ id, name }) => {
+const EmailThem: React.FC<{ id: string; name: string; role?: string; providerTitle?: string }> = ({ id, name, role, providerTitle }) => {
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -182,6 +183,17 @@ const EmailThem: React.FC<{ id: string; name: string }> = ({ id, name }) => {
         Message to {name}
         <textarea required maxLength={5000} rows={5} value={message} onChange={(e) => setMessage(e.target.value)} className="input mt-1.5 w-full" />
       </label>
+      <WriteHelper
+        subject={subject}
+        body={message}
+        audience={role === 'technician' ? 'provider' : role === 'customer' || role === 'corporate' ? 'customer' : 'other'}
+        recipientName={name}
+        providerTitle={providerTitle || undefined}
+        onApply={(v) => {
+          setSubject(v.subject.slice(0, 120));
+          setMessage(v.body.slice(0, 5000));
+        }}
+      />
       <p className="text-caption text-ink-muted">Sent from DumuWaks; their reply comes to support@.</p>
       <button type="submit" disabled={busy || !subject.trim() || !message.trim()} className="btn btn-primary h-11">
         {busy ? 'Sending…' : 'Send email'}
@@ -354,7 +366,7 @@ const PersonPage: React.FC = () => {
             </Section>
           )}
           <Section title="Email them">
-            <EmailThem id={p._id} name={p.firstName} />
+            <EmailThem id={p._id} name={p.firstName} role={p.role} providerTitle={p.providerTitle} />
           </Section>
         </div>
 

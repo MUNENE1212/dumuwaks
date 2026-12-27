@@ -9,6 +9,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import clsx from 'clsx';
 import { RefreshCw } from 'lucide-react';
+import WriteHelper from '@/components/mail/WriteHelper';
 import { useCategories } from '@/hooks/useCategories';
 import {
   cancelOutreach,
@@ -252,6 +253,14 @@ const Editor: React.FC<{ initial: Outreach | null; onSaved: (o: Outreach) => voi
           required
         />
       </Field>
+      <WriteHelper
+        subject={v.subject}
+        body={v.body}
+        placeholders
+        recipientName="{first name}"
+        audience={v.audience.roles.length === 1 ? (v.audience.roles[0] === 'technician' ? 'provider' : 'customer') : undefined}
+        onApply={(w) => set({ subject: w.subject.slice(0, 120), body: w.body.slice(0, 5000) })}
+      />
       <div className="grid gap-4 md:grid-cols-2">
         <Field label="Button text (optional)">
           <input className={box} value={v.button?.label || ''} onChange={(e) => set({ button: { ...v.button, label: e.target.value } })} maxLength={40} />

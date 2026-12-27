@@ -18,6 +18,7 @@ import {
   type MessagePage,
   type Outgoing,
 } from '@/services/inbox.service';
+import WriteHelper from './WriteHelper';
 
 /**
  * The @dumuwaks.co.ke mailboxes, in the dashboard on the staff member's own
@@ -52,11 +53,16 @@ const quote = (m: Message) =>
 const Compose: React.FC<{
   local: string;
   address: string;
+  /** Every mailbox this person may send from; a reply stays in its own. */
+  boxes?: MailboxSummary[];
   reply?: { message: Message; folder: Folder };
   onDone: () => void;
   onCancel: () => void;
-}> = ({ local, address, reply, onDone, onCancel }) => {
+}> = ({ local: shownLocal, address: shownAddress, boxes = [], reply, onDone, onCancel }) => {
   const m = reply?.message;
+  const senders = boxes.filter((b) => !b.problem);
+  const [local, setLocal] = useState(shownLocal);
+  const address = senders.find((b) => b.local === local)?.address || shownAddress;
   const [to, setTo] = useState(m ? (m.replyTo[0]?.email || m.from.email) : '');
   const [cc, setCc] = useState('');
   const [subject, setSubject] = useState(m ? (/^re:/i.test(m.subject) ? m.subject : `Re: ${m.subject}`) : '');
@@ -86,9 +92,22 @@ const Compose: React.FC<{
 
   return (
     <form onSubmit={send} className="space-y-3" aria-label={m ? 'Reply' : 'New email'}>
-      <p className="text-caption text-ink-muted">
-        From <span className="font-mono text-ink">{address}</span>
-      </p>
+      {!m && senders.length > 1 ? (
+        <label className="block text-body-sm text-ink">
+          From
+          <select value={local} onChange={(e) => setLocal(e.target.value)} className="input mt-1.5 h-11 w-full font-mono">
+            {senders.map((b) => (
+              <option key={b.local} value={b.local}>
+                {b.address}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <p className="text-caption text-ink-muted">
+          From <span className="font-mono text-ink">{address}</span>
+        </p>
+      )}
       <label className="block text-body-sm text-ink">
         To
         <input value={to} onChange={(e) => setTo(e.target.value)} required className="input mt-1.5 h-11 w-full" placeholder="name@example.com" autoComplete="off" />
@@ -105,6 +124,15 @@ const Compose: React.FC<{
         Message
         <textarea value={text} onChange={(e) => setText(e.target.value)} required rows={12} maxLength={50000} className="input mt-1.5 w-full font-sans" />
       </label>
+      <WriteHelper
+        subject={subject}
+        body={text}
+        recipientName={m ? (m.from.name || '').split(' ')[0] || undefined : undefined}
+        onApply={(v) => {
+          setSubject(v.subject.slice(0, 200));
+          setText(v.body);
+        }}
+      />
       {problem && (
         <p role="alert" className="text-body-sm text-fault-ink">
           {problem}
@@ -365,6 +393,7 @@ const Inbox: React.FC<{ onCount?: (n: number) => void }> = ({ onCount }) => {
           <Compose
             local={box.local}
             address={box.address}
+            boxes={boxes}
             reply={view.reply ? { message: view.reply, folder } : undefined}
             onDone={() => {
               setView({ kind: 'list' });
