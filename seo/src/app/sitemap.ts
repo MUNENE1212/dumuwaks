@@ -1,5 +1,6 @@
 import { MetadataRoute } from 'next';
 import { SITE_URL, SERVICES } from '@/lib/constants';
+import { getPublicTechnicians } from '@/lib/api';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticPages = [
@@ -43,24 +44,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.8,
   }));
 
-  // Fetch technician IDs for dynamic pages
-  let technicianPages: MetadataRoute.Sitemap = [];
-  try {
-    const res = await fetch(
-      `${process.env.API_URL || 'https://dumuwaks.co.ke'}/api/public/technicians?limit=100`,
-      { next: { revalidate: 3600 } }
-    );
-    if (res.ok) {
-      const data = await res.json();
-      technicianPages = (data?.data || []).map((tech: { _id: string }) => ({
-        url: `${SITE_URL}/technicians/${tech._id}`,
-        lastModified: new Date(),
-        changeFrequency: 'weekly' as const,
-        priority: 0.6,
-      }));
+  // Every provider the public directory lists, 50 a page
+  const technicianPages: MetadataRoute.Sitemap = [];
+  for (let page = 1; page <= 40; page += 1) {
+    const res = await getPublicTechnicians({ limit: 50, page });
+    if (!res) break;
+    for (const tech of res.technicians) {
+      technicianPages.push({ url: `${SITE_URL}/technicians/${tech._id}`, changeFrequency: 'weekly', priority: 0.6 });
     }
-  } catch {
-    // Continue without technician pages
+    if (page >= res.pages) break;
   }
 
   return [...staticPages, ...servicePages, ...technicianPages];

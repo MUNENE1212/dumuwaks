@@ -4,8 +4,9 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { SITE_NAME, SITE_URL, SERVICES, APP_URL, COUNTIES } from '@/lib/constants';
 
+/** Next 15+: params arrive as a promise. */
 interface Props {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }
 
 function getService(slug: string) {
@@ -16,8 +17,8 @@ export function generateStaticParams() {
   return SERVICES.map((s) => ({ slug: s.slug }));
 }
 
-export function generateMetadata({ params }: Props): Metadata {
-  const service = getService(params.slug);
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const service = getService((await params).slug);
   if (!service) return {};
 
   const title = `${service.name} Services in Kenya - Book a ${service.name} Technician`;
@@ -43,8 +44,8 @@ export function generateMetadata({ params }: Props): Metadata {
   };
 }
 
-export default function ServicePage({ params }: Props) {
-  const service = getService(params.slug);
+export default async function ServicePage({ params }: Props) {
+  const service = getService((await params).slug);
   if (!service) return notFound();
 
   const breadcrumbJsonLd = {

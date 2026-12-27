@@ -22,7 +22,7 @@ npm test             # vitest run
 npx vitest run <path>  # single test
 ```
 
-### SEO (`cd seo`) — Next.js 14, not deployed
+### SEO (`cd seo`) — Next.js 16 + React 19, not deployed
 ```
 npm run dev          # port 3000
 npm run build && npm start
@@ -84,7 +84,7 @@ router.post('/path', protect, authorize('customer'), [body('field').notEmpty(), 
 
 ### SEO
 
-Not deployed (checked 25 Dec 2026): nginx serves the React SPA to everyone, bots included; `robots.txt` and the sitemap come from the SPA's `public/`. The app here (SSR pages, JSON-LD) is on Next 14.2.35, whose open advisories need Next 16 + React 19 — upgrade it before deploying it. Port 3000 on the VPS belongs to another site.
+Not deployed (checked 25 Dec 2026): nginx serves the React SPA to everyone, bots included; `robots.txt` and the sitemap come from the SPA's `public/`. The app here (SSR pages, JSON-LD) is on Next 16 + React 19 (upgraded 27 Dec 2026) and reads the real `/api/v1/public/*` and `/api/v1/users/:id` (public card). It reads `../brand.registry.json`, so `turbopack.root` is the repo root. Deploying it needs nginx to send bots to it (a shared-server change: ask first). Port 3000 on the VPS belongs to another site.
 
 ## Conventions
 

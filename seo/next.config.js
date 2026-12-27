@@ -1,6 +1,15 @@
+const path = require('path');
+
+// The brand registry lives at the repo root (../brand.registry.json): the
+// build must be allowed to read one level up, and the standalone output must
+// trace from there.
+const repoRoot = path.join(__dirname, '..');
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'standalone',
+  turbopack: { root: repoRoot },
+  outputFileTracingRoot: repoRoot,
   images: {
     remotePatterns: [
       {

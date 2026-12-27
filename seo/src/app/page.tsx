@@ -42,7 +42,7 @@ export default async function HomePage() {
   ]);
 
   const stats = statsRes?.data;
-  const reviews = reviewsRes?.data;
+  const reviews = reviewsRes;
 
   // Homepage JSON-LD
   const homeJsonLd = {
@@ -236,13 +236,13 @@ export default async function HomePage() {
               {reviews.map((review) => (
                 <div key={review._id} className="glass-card" style={{ padding: 24 }}>
                   <div className="stars" style={{ marginBottom: 8 }}>
-                    {'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}
+                    {'★'.repeat(Math.round(review.rating))}{'☆'.repeat(5 - Math.round(review.rating))}
                   </div>
                   <p style={{ fontSize: 14, color: '#E0E0E0', marginBottom: 12, lineHeight: 1.7 }}>
-                    &ldquo;{review.comment}&rdquo;
+                    &ldquo;{review.text}&rdquo;
                   </p>
                   <p style={{ fontSize: 13, color: '#9BA4B0' }}>
-                    — {review.reviewer?.firstName} {review.reviewer?.lastName?.charAt(0)}.
+                    — {review.customer?.firstName}{review.customer?.location?.city ? `, ${review.customer.location.city}` : ''}
                   </p>
                 </div>
               ))}
