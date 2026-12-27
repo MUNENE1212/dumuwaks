@@ -116,6 +116,41 @@ route, arrived, completed, counter-offers, completion requests) and payments
 WhatsApp updates**. Failures never break the booking flow; they are recorded in
 `Notification.deliveryStatus.whatsapp`.
 
+## Campaigns (Outreach → Sent by WhatsApp)
+
+Staff write a WhatsApp campaign in **Outreach** like an email, choose "Sent by
+WhatsApp", and hand it to the 0799 line. DumuWaks chooses the group (providers,
+customers, kind of work, place, steps still to do) and removes anyone who:
+
+- switched WhatsApp off in their contact channels (`whatsapp_off`),
+- has no usable Kenyan number, is staff, inactive, or is our own 0799 number,
+- shares a number with someone already listed.
+
+Only the number, first name, role (provider or customer) and whether the person
+*explicitly* chose WhatsApp go to the line (`services/outreach/lineCampaigns.js`).
+The line then applies its own rules and is the only one that sends
+(ementech `services/productCampaigns.js`, `campaignRunner.js`):
+
+- a person is reached only if they **chose WhatsApp** or **wrote to 0799 in the
+  last 90 days**, never after STOP (sticky);
+- the line can only deliver to people who have a chat with it (WhatsApp Web
+  limits), so opted-in people who never wrote are left out as `no_chat_yet`.
+  Settings and sign-up show "say hi to us on WhatsApp" when WhatsApp is chosen
+  (link reference `DW-HI-…`);
+- service notices only, `*DumuWaks*` on top, "Reply STOP…" at the end, links
+  only to dumuwaks.co.ke, at most 1000 characters, `{first name}` only;
+- 08:00–20:00 Kenyan time, 30–90 s apart, hourly and daily caps, at most one
+  campaign message a person in 14 days, pauses itself when deliveries stop.
+
+Starting needs the staff member's authenticator code. Pausing here pauses the
+line. A WhatsApp campaign cannot be restarted once handed over (write a new
+one). The runner copies the line's counts every minute; "sent" on the line
+becomes "Sent" here.
+
+Settings: `EMEN_LINE_CAMPAIGN_TOKEN` (scope `campaigns:send`, acts for the
+director) and optionally `EMEN_LINE_CAMPAIGNS_URL`. While the token is empty the
+screen says "not connected" and nothing is sent.
+
 ## Safety limits
 
 - One send queue per process, ≥1.2 s apart (`WHATSAPP_SEND_INTERVAL_MS`).

@@ -4,9 +4,10 @@ import { WA_INTENTS, WA_PAGES, whatsappIntentLink, whatsappMessage } from './bra
 /**
  * The reference grammar is shared with the Emen line's assistant (ementech
  * backend/src/services/lineRefs.js). If this pattern changes, change it there
- * too, or DumuWaks taps fall back to the Emen menu.
+ * too, or DumuWaks taps fall back to the Emen menu. HI arrives on the line with
+ * ementech PR #162; until then the words "DumuWaks:" still route the chat.
  */
-const LINE_REF = new RegExp(`\\bDW-(${['BOOK', 'STATUS', 'HELP', 'JOIN', 'PAY', 'LOGIN'].join('|')})(?:-([A-Z0-9]{1,12}))?\\b`);
+const LINE_REF = new RegExp(`\\bDW-(${['BOOK', 'STATUS', 'HELP', 'JOIN', 'PAY', 'LOGIN', 'HI'].join('|')})(?:-([A-Z0-9]{1,12}))?\\b`);
 
 describe('WhatsApp links carry context, not keywords', () => {
   it('every intent on every page: readable DumuWaks words, then a reference the line reads', () => {

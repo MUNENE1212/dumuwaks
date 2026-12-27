@@ -15,6 +15,7 @@ import ToolsBackdrop from '@/components/art/ToolsBackdrop';
 import { passwordSchema } from '@/lib/passwordRules';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
 import { whatsappIntentLink, WA_PAGES } from '@/config/brand';
+import { WhatsAppHello } from '@/components/profile/ContactChannelsCard';
 import { ALL_CHANNELS, CHANNELS, PROVIDER_TITLES, TITLE_MAX, providerLabel } from '@/lib/providerWords';
 
 const registerSchema = z.object({
@@ -257,6 +258,7 @@ const Register: React.FC = () => {
                 ))}
               </div>
               {errors.contactChannels && <p className="mt-1 text-sm text-fault-ink">{errors.contactChannels.message}</p>}
+              {watch('contactChannels.whatsapp') && <WhatsAppHello page={WA_PAGES.register} />}
             </fieldset>
 
             <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm text-ink">

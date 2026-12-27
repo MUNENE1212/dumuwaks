@@ -1,7 +1,15 @@
 const mongoose = require('mongoose');
 
 /**
- * An email an admin writes in the dashboard and sends to a group of people.
+ * A message an admin writes in the dashboard and sends to a group of people,
+ * by email, WhatsApp or SMS (`channel`).
+ *
+ * WhatsApp goes out on the 0799 line, through its own campaign engine and
+ * rules (services/outreach/lineCampaigns.js); `line` mirrors its progress.
+ * SMS goes through the provider in services/sms/provider.js and stays off
+ * until one is set up (services/outreach/smsCampaign.js). Both are service
+ * messages only. The rest of this note is about email.
+ *
  * It is sent by services/email/campaignSender.js, the same code as the
  * built-in campaigns, so it keeps to the same rules: marketing only to people
  * who opted in with a proven address, one mail per person, 40 a day, 20 s
@@ -16,11 +24,16 @@ const mongoose = require('mongoose');
  */
 const ROLES = ['customer', 'technician', 'corporate'];
 const STATUSES = ['draft', 'sending', 'paused', 'done', 'cancelled'];
+const CHANNELS = ['email', 'whatsapp', 'sms'];
+const isEmail = function isEmail() {
+  return !this.channel || this.channel === 'email';
+};
 
 const OutreachSchema = new mongoose.Schema(
   {
     title: { type: String, required: true, trim: true, maxlength: 80 },
     kind: { type: String, enum: ['service', 'marketing'], required: true },
+    channel: { type: String, enum: CHANNELS, default: 'email', index: true },
     audience: {
       roles: { type: [{ type: String, enum: ROLES }], validate: (v) => v.length > 0 },
       emailVerifiedOnly: { type: Boolean, default: false },
@@ -34,8 +47,8 @@ const OutreachSchema = new mongoose.Schema(
       // Providers only: still missing any of these steps (services/launch.service.js)
       missing: { type: [{ type: String, enum: ['email', 'work', 'area', 'id', 'payout'] }], default: undefined },
     },
-    subject: { type: String, required: true, trim: true, maxlength: 120 },
-    heading: { type: String, required: true, trim: true, maxlength: 120 },
+    subject: { type: String, required: isEmail, trim: true, maxlength: 120 },
+    heading: { type: String, required: isEmail, trim: true, maxlength: 120 },
     body: { type: String, required: true, maxlength: 5000 }, // plain text; blank lines split paragraphs
     button: {
       label: { type: String, trim: true, maxlength: 40 },
@@ -47,11 +60,22 @@ const OutreachSchema = new mongoose.Schema(
     startedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     startedAt: Date,
     finishedAt: Date,
+    // WhatsApp: the line's campaign, as it last reported (counts only, no names)
+    line: {
+      key: String,
+      status: String,
+      counts: { sent: Number, skipped: Number, failed: Number },
+      leftOut: mongoose.Schema.Types.Mixed,
+      skipped: mongoose.Schema.Types.Mixed,
+      pausedReason: String,
+      checkedAt: Date,
+    },
   },
   { timestamps: true }
 );
 
 OutreachSchema.statics.ROLES = ROLES;
 OutreachSchema.statics.STATUSES = STATUSES;
+OutreachSchema.statics.CHANNELS = CHANNELS;
 
 module.exports = mongoose.models.Outreach || mongoose.model('Outreach', OutreachSchema);

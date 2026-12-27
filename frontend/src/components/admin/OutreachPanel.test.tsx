@@ -61,12 +61,12 @@ describe('OutreachPanel', () => {
     await waitFor(() => expect(svc.startOutreach).toHaveBeenCalledWith('o1', '123456'));
   });
 
-  it('opens an empty editor for a new email', async () => {
+  it('opens an empty editor for a new message', async () => {
     svc.listOutreach.mockResolvedValue({ items: [], rules });
     render(<OutreachPanel />);
     await screen.findByText(/Nothing written yet/);
-    fireEvent.click(screen.getByRole('button', { name: 'New email' }));
-    expect(screen.getByText('New email', { selector: 'h2' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'New message' }));
+    expect(screen.getByText('New message', { selector: 'h2' })).toBeInTheDocument();
     expect(screen.getByLabelText('Button link (optional)')).toBeInTheDocument();
   });
 
@@ -75,19 +75,72 @@ describe('OutreachPanel', () => {
     svc.createOutreach.mockResolvedValue({ ...draft, _id: 'o2' });
     render(<OutreachPanel />);
     await screen.findByText(/Nothing written yet/);
-    fireEvent.click(screen.getByRole('button', { name: 'New email' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New message' }));
     fireEvent.click(screen.getByRole('button', { name: 'Plumbing' }));
     fireEvent.change(screen.getByPlaceholderText('Kisumu, Nakuru'), { target: { value: 'Kisumu, Nakuru' } });
     fireEvent.click(screen.getByLabelText('Add a payout number'));
     fireEvent.change(screen.getByLabelText('Name (only you see it)'), { target: { value: 'Payout reminder' } });
     fireEvent.change(screen.getByLabelText('Subject line'), { target: { value: 'Add your payout number' } });
     fireEvent.change(screen.getByLabelText('Heading inside the email'), { target: { value: 'One step left' } });
-    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Hi {first name}' } });
+    fireEvent.change(screen.getByLabelText(/^Message \(/), { target: { value: 'Hi {first name}' } });
     fireEvent.submit(screen.getByLabelText('Subject line').closest('form')!);
     await waitFor(() =>
       expect(svc.createOutreach).toHaveBeenCalledWith(
         expect.objectContaining({ audience: expect.objectContaining({ categories: ['plumbing'], places: ['Kisumu', 'Nakuru'], missing: ['payout'] }) })
       )
     );
+  });
+
+  it('WhatsApp: no subject or button, service only, and saved with its channel', async () => {
+    svc.listOutreach.mockResolvedValue({ items: [], rules });
+    svc.createOutreach.mockResolvedValue({ ...draft, _id: 'o3', channel: 'whatsapp' });
+    render(<OutreachPanel />);
+    await screen.findByText(/Nothing written yet/);
+    fireEvent.click(screen.getByRole('button', { name: 'New message' }));
+    fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'marketing' } });
+    fireEvent.change(screen.getByLabelText('Sent by'), { target: { value: 'whatsapp' } });
+    expect(screen.queryByLabelText('Subject line')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Button link (optional)')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Kind')).toBeDisabled();
+    expect(screen.getByLabelText('Kind')).toHaveValue('service');
+    expect(screen.getByText(/never after STOP/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Name (only you see it)'), { target: { value: 'Finish your profile' } });
+    fireEvent.change(screen.getByLabelText(/^Message \(/), { target: { value: 'Hi {first name}, finish your profile' } });
+    expect(screen.getByLabelText(/^Message \(36 of 1000\)/)).toBeInTheDocument();
+    fireEvent.submit(screen.getByLabelText('Sent by').closest('form')!);
+    await waitFor(() =>
+      expect(svc.createOutreach).toHaveBeenCalledWith(expect.objectContaining({ channel: 'whatsapp', kind: 'service', subject: '', heading: '' }))
+    );
+  });
+
+  it('WhatsApp: shows what 0799 would do and the exact text; no test send', async () => {
+    const wa = { ...draft, kind: 'service', channel: 'whatsapp', title: 'Finish your profile', subject: '', heading: '', progress: { sent: 0 } };
+    svc.listOutreach.mockResolvedValue({ items: [wa], rules });
+    svc.planOutreach.mockResolvedValue({
+      report: { total: 15, toSend: { technician: 15 }, skipped: { whatsapp_off: 2 } },
+      problem: null,
+      preview: { text: '*DumuWaks*\nHi Amina, finish your profile\n\nReply STOP to stop these messages.' },
+      line: { total: 15, eligible: 3, excluded: [{ reason: 'cold', count: 12, why: 'They have not written to us recently and never opted in.' }] },
+    });
+    render(<OutreachPanel />);
+    fireEvent.click(await screen.findByText('Finish your profile'));
+    await waitFor(() => expect(screen.getByText('3')).toBeInTheDocument());
+    expect(screen.getByText(/of 15 people with a usable number may get it from 0799 now/)).toBeInTheDocument();
+    expect(screen.getByText('They have not written to us recently and never opted in.')).toBeInTheDocument();
+    expect(screen.getByText('chose not to get WhatsApp')).toBeInTheDocument();
+    expect(screen.getByText(/Reply STOP to stop these messages/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Send me a test' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hand to 0799 for up to 3 people' })).toBeDisabled();
+  });
+
+  it('says when a channel is not connected, and offers no send', async () => {
+    const sms = { ...draft, kind: 'service', channel: 'sms', title: 'SMS note', channelDown: 'SMS is not connected yet: choose a provider (SMS_PROVIDER) and add its settings' };
+    svc.listOutreach.mockResolvedValue({ items: [sms], rules });
+    svc.planOutreach.mockResolvedValue({ report: { total: 5, toSend: {}, skipped: {} }, problem: null, preview: { text: 'DumuWaks: Hi' } });
+    render(<OutreachPanel />);
+    fireEvent.click(await screen.findByText('SMS note'));
+    expect(await screen.findByText(/SMS is not connected yet/)).toBeInTheDocument();
+    await waitFor(() => expect(svc.planOutreach).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: /by SMS/ })).not.toBeInTheDocument();
   });
 });
