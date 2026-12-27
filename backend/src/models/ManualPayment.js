@@ -23,6 +23,9 @@ const ManualPaymentSchema = new mongoose.Schema(
     decidedBy: person,
     decidedAt: Date,
     sentTo: String, // out: method and last digits
+    /** in: how it was confirmed: a code checked by staff, or a Daraja STK prompt Safaricom confirmed. */
+    via: { type: String, enum: ['code', 'stk'] },
+    stk: { type: mongoose.Schema.Types.ObjectId, ref: 'StkRequest' },
     refusals: [{ _id: false, code: String, reason: String, by: person, at: Date }],
     /** Set while open, so a booking has at most one open row per purpose. */
     openKey: String,

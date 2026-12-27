@@ -77,22 +77,84 @@ confirm that holding a customer's deposit is allowed for our business type.
   on that day's M-Pesa statement with the same amount. It also shows what was
   received and not yet sent on.
 
-### Phase C: Daraja (a separate PR, later — plan only)
+### Daraja STK push (built, switched off)
 
-Start only when the director has our own shortcode with Daraja access **and**
-10 jobs have been paid by hand.
+The customer taps **Send the M-Pesa prompt**, enters their PIN on the phone,
+and the payment confirms itself. It is an extra way to pay into the same flow
+above: the same `ManualPayment` rows, the same ledger, the same daily close.
+Typing a code stays available beside it.
 
-- **STK push** for deposit and balance on our own shortcode. The confirmed
-  callback, checked again with a transaction status query, does exactly what
-  staff do by hand (`confirm` with the amount Safaricom reports). Manual code
-  entry stays as the fallback. Keep the same `ManualPayment` rows and ledger,
-  so it stays one history.
-- **New credentials.** The old ones are treated as leaked (server compromise
-  found 2026-12-19). Callback URLs on `https://dumuwaks.co.ke` with a secret;
-  the ngrok addresses in `mpesa.service.js` go.
-- **Payouts (B2C)** need separate Safaricom approval. They stay manual until then.
-- **Cards:** compare Paystack if customers ask. Direct Stripe is out for a
-  Kenyan company today.
+Code: `config/daraja.js` (switch and checks), `services/payments/daraja.client.js`
+(OAuth, push, query), `services/payments/stk.service.js` (the rules),
+`models/StkRequest.js`, `routes/daraja.routes.js` (callback),
+`jobs/stk.jobs.js` (every minute). Tests: `backend/tests/darajaStk.test.js`.
+
+```
+Customer ─tap─▶ POST /manual-payments/bookings/:id/stk
+                 │ StkRequest saved as "sending" (one live per payment)
+                 ▼
+             Daraja STK push ──▶ PIN prompt on the phone
+                 │
+   Safaricom ─callback─▶ POST /payments/daraja/stk/<secret>   (only a trigger)
+                 │                     │
+                 ▼                     ▼
+        every minute: STK query  ◀── the ONLY answer acted on
+                 │
+   paid + receipt + same amount ──▶ manual.confirmFromStk: row confirmed
+                 │                   with the receipt as its code, via "stk";
+                 │                   ledger, booking, notices as for staff
+   failed (cancelled, PIN, funds) ─▶ nothing moved; the customer is told why
+   anything else ──────────────────▶ REVIEW: staff alert, Payments desk
+```
+
+**What goes to review** (money may have moved; a person looks at the
+statement): the push got no answer (never re-sent); no answer from Safaricom
+in 15 minutes; paid but no receipt in 10 minutes; a different amount; paid
+but the payment changed meanwhile (cancelled, another code typed); a receipt
+already used; "failed" with a receipt. Staff settle it the usual way, then
+close it with a note (audited).
+
+**Switched on only when all of these hold** (otherwise it stays off, the
+reason is logged at start, and nothing else changes; a wrong setting never
+stops the server):
+
+- `DARAJA_STK_ENABLED=true` and manual M-Pesa on (`MANUAL_MPESA_ENABLED`).
+- Every setting below present.
+- Sandbox keys are refused on the live site, live keys anywhere else.
+- STK pays the **same number** customers are shown (`MPESA_PAY_NUMBER`).
+- The callback secret is 32+ characters.
+
+```
+DARAJA_STK_ENABLED=false
+DARAJA_ENV=production              # sandbox for a test server only
+DARAJA_CONSUMER_KEY=               # NEW app on our own shortcode, never the old keys
+DARAJA_CONSUMER_SECRET=
+DARAJA_PASSKEY=                    # Lipa na M-Pesa Online passkey from Safaricom
+DARAJA_SHORTCODE=                  # paybill number; for a till, the store number
+DARAJA_TILL=                       # till only: the till number (= MPESA_PAY_NUMBER)
+DARAJA_CALLBACK_SECRET=            # openssl rand -hex 24
+# DARAJA_CALLBACK_BASE=https://dumuwaks.co.ke
+# DARAJA_STK_PER_10_MIN=5
+```
+
+**Going live, in order:**
+
+1. The director gets our own Till or Paybill, and Lipa na M-Pesa Online
+   (STK) on it from Safaricom. The manual flow runs on it first.
+2. A new Daraja app on that shortcode (the old credentials are treated as
+   leaked: server compromise found 2026-12-19).
+3. On a test server: `DARAJA_ENV=sandbox`, shortcode 174379, pay KES 1 from a
+   staff phone, check each outcome: paid, cancelled, wrong PIN, no answer.
+4. On the live site: set the settings, `pm2 reload dumuwaks-backend
+   --update-env`, check the log says `Daraja STK: on (production, …)`, pay
+   KES 10 to a staff booking, see it confirmed and on the daily close.
+5. Payouts (B2C) need separate Safaricom approval and stay manual.
+
+The legacy integration (`config/mpesa.js`, `MPESA_*`, `/payments/mpesa/*`) is
+for records from before; nothing new uses it.
+
+**Cards:** compare Paystack if customers ask. Direct Stripe is out for a
+Kenyan company today.
 
 ---
 

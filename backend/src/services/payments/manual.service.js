@@ -99,7 +99,7 @@ async function settle(bookingId) {
   for (const r of rows.filter((x) => x.status === 'confirmed')) {
     await insertOnce(ManualLedgerEntry, {
       booking: b._id, payment: r._id, kind: r.purpose, direction: IN.includes(r.purpose) ? 'in' : 'out',
-      amount: r.amount, code: r.code, by: r.decidedBy, at: r.decidedAt, idempotencyKey: `manual:${r._id}`,
+      amount: r.amount, code: r.code, by: r.decidedBy || r.person, via: r.via, at: r.decidedAt, idempotencyKey: `manual:${r._id}`,
     });
   }
 
@@ -230,7 +230,7 @@ async function confirm(paymentId, { code, amount, acceptDifference }, staffId) {
       const by = kes(Math.abs(amount - open.amountDue));
       throw new ManualPaymentError(409, 'AMOUNT_DIFFERS', amount < open.amountDue ? `That is ${by} less than was due. We will ask the customer for the rest.` : `That is ${by} more than was due. It counts towards the balance, or is refunded.`);
     }
-    const saved = await ManualPayment.findOneAndUpdate(match, { $set: { status: 'confirmed', amount, decidedBy: staffId, decidedAt: new Date() }, $unset: { openKey: 1 } }, { returnDocument: 'after' }).lean();
+    const saved = await ManualPayment.findOneAndUpdate(match, { $set: { status: 'confirmed', amount, via: 'code', decidedBy: staffId, decidedAt: new Date() }, $unset: { openKey: 1 } }, { returnDocument: 'after' }).lean();
     return { row: saved, booking: (await settle(bookingId)).booking };
   });
   await audit(staffId, 'confirm', row.person, { payment: id(row), amount, due: row.amountDue });
@@ -239,6 +239,57 @@ async function confirm(paymentId, { code, amount, acceptDifference }, staffId) {
     await tell(booking.technician, booking, 'payment_received', 'Deposit paid', `The customer paid the deposit for booking ${booking.bookingNumber}. You can travel.`);
   }
   return row;
+}
+
+/**
+ * Safaricom confirmed an STK prompt for this payment (stk.service, after its
+ * status query said paid). Does what staff do by hand, with the receipt as the
+ * code and the amount we asked for. Never throws on a mismatch: returns
+ * { review } so the money is looked at by a person instead.
+ */
+async function confirmFromStk(paymentId, { receipt, amount, stkId }) {
+  const code = cleanCode(receipt);
+  if (!CODE.test(code)) return { review: 'receipt_unreadable' };
+  const found = await ManualPayment.findOne({ _id: paymentId, purpose: { $in: IN } }).select('booking').lean();
+  if (!found) return { review: 'payment_missing' };
+  const out = await locked(found.booking, async () => {
+    const open = await ManualPayment.findById(paymentId).lean();
+    // Open as asked, or the customer also typed this very receipt
+    const usable = open && open.amountDue === amount && (open.status === 'due' || (open.status === 'submitted' && open.code === code));
+    if (!usable) return { review: open?.status === 'confirmed' ? 'already_confirmed' : 'payment_changed' };
+    let saved;
+    try {
+      saved = await ManualPayment.findOneAndUpdate(
+        { _id: paymentId, status: open.status },
+        { $set: { status: 'confirmed', code, amount, via: 'stk', stk: stkId, submittedAt: open.submittedAt || new Date(), decidedAt: new Date() }, $unset: { openKey: 1 } },
+        { returnDocument: 'after' }
+      ).lean();
+    } catch (e) {
+      if (e.code === 11000) return { review: 'receipt_used' };
+      throw e;
+    }
+    if (!saved) return { review: 'payment_changed' };
+    return { row: saved, booking: (await settle(found.booking)).booking };
+  });
+  if (out.review) return out;
+  const { row, booking } = out;
+  await audit(undefined, 'stk_confirm', row.person, { payment: id(row), amount, stk: id(stkId) });
+  await tell(row.person, booking, 'payment_received', 'Payment received', `We received ${kes(amount)} for booking ${booking.bookingNumber}. M-Pesa code ${code}.`);
+  if (row.purpose === 'deposit' && booking.payment?.status === 'processing' && booking.technician) {
+    await tell(booking.technician, booking, 'payment_received', 'Deposit paid', `The customer paid the deposit for booking ${booking.bookingNumber}. You can travel.`);
+  }
+  return { row };
+}
+
+/** Under the booking's lock: the open deposit or balance this customer can pay now, or why not. */
+async function payable(bookingId, customerId) {
+  return locked(bookingId, async () => {
+    const now = await settle(bookingId);
+    const open = now.rows.find((r) => r.openKey && IN.includes(r.purpose) && id(r.person) === id(customerId));
+    if (!open) throw new ManualPaymentError(409, 'NOTHING_DUE', 'Nothing is due on this booking now.');
+    if (open.status === 'submitted') throw new ManualPaymentError(409, 'CHECKING', 'You gave us an M-Pesa code for this. We are checking it.');
+    return { row: open, booking: now.booking };
+  });
 }
 
 async function reject(paymentId, { code, reason }, staffId) {
@@ -392,7 +443,7 @@ async function daily(date) {
     ManualLedgerEntry.aggregate([{ $match: { at: { $lt: to } } }, { $group: { _id: '$direction', total: { $sum: '$amount' } } }]),
     ManualPayment.aggregate([{ $match: { status: 'due', purpose: { $in: OUT } } }, { $group: { _id: '$purpose', total: { $sum: '$amountDue' }, count: { $sum: 1 } } }]),
   ]);
-  const line = (e) => ({ _id: e._id, kind: e.kind, amount: e.amount, code: e.code, at: e.at, booking: e.booking?.bookingNumber, by: e.by ? `${e.by.firstName} ${e.by.lastName}` : null });
+  const line = (e) => ({ _id: e._id, kind: e.kind, amount: e.amount, code: e.code, at: e.at, via: e.via, booking: e.booking?.bookingNumber, by: e.via === 'stk' ? 'M-Pesa prompt' : e.by ? `${e.by.firstName} ${e.by.lastName}` : null });
   const total = (d) => before.find((x) => x._id === d)?.total || 0;
   const add = (list) => list.reduce((t, e) => t + e.amount, 0);
   const moneyIn = entries.filter((e) => e.direction === 'in').map(line);
@@ -406,4 +457,4 @@ async function daily(date) {
   };
 }
 
-module.exports = { PROVIDER, ManualPaymentError, onBookingChanged, depositPaid, submit, confirm, reject, recordSent, resolve, view, queue, daily };
+module.exports = { PROVIDER, ManualPaymentError, onBookingChanged, depositPaid, submit, confirm, confirmFromStk, payable, reject, recordSent, resolve, view, queue, daily };

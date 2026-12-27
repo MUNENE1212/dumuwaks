@@ -1,14 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Clock, Copy } from 'lucide-react';
+import { Clock, Copy, Smartphone } from 'lucide-react';
 import { useAppSelector } from '@/store/hooks';
 import { whatsappIntentLink, WA_PAGES } from '@/config/brand';
 import { mailError as apiError } from '@/services/mail.service';
-import { getManualPay, kes, PURPOSE, reportProblem, sendCode, type ManualPayView } from '@/services/manualPayments.service';
+import { getManualPay, kes, PURPOSE, reportProblem, sendCode, sendPrompt, type ManualPayView } from '@/services/manualPayments.service';
 
 /**
- * Paying for one booking by hand: what is due, where to send it, and the
- * M-Pesa code. A code is only a claim until our staff find it on the statement.
+ * Paying for one booking: what is due, where to send it, and the M-Pesa code.
+ * A code is only a claim until our staff find it on the statement. When Daraja
+ * STK is switched on, the customer can instead get the M-Pesa PIN prompt on
+ * their phone; Safaricom's answer confirms it.
  */
 const box = 'h-12 w-full rounded-sm border border-line-strong bg-surface-300 px-3 text-ink';
 const CAN_REPORT = ['en_route', 'arrived', 'in_progress', 'paused', 'completed', 'verified', 'payment_pending', 'paid'];
@@ -42,6 +44,8 @@ const ManualPayPanel: React.FC<{ bookingId: string; onChange?: () => void }> = (
   const [reporting, setReporting] = useState(false);
   const [report, setReport] = useState('');
   const [busy, setBusy] = useState(false);
+  const [phone, setPhone] = useState('');
+  const [waiting, setWaiting] = useState(false);
   const customer = role === 'customer' || role === 'corporate';
 
   const load = useCallback(() => {
@@ -49,6 +53,25 @@ const ManualPayPanel: React.FC<{ bookingId: string; onChange?: () => void }> = (
     getManualPay(bookingId).then(setView, () => setFailed(true));
   }, [bookingId]);
   useEffect(load, [load]);
+
+  // After a prompt: look every 5 seconds, for up to 3 minutes, until Safaricom has answered
+  useEffect(() => {
+    if (!waiting) return undefined;
+    const started = Date.now();
+    const t = setInterval(async () => {
+      try {
+        const v = await getManualPay(bookingId);
+        setView(v);
+        if (v.stk?.last?.status !== 'sent' || Date.now() - started > 3 * 60 * 1000) {
+          setWaiting(false);
+          if (v.stk?.last?.status === 'paid') onChange?.();
+        }
+      } catch {
+        /* the next look may work */
+      }
+    }, 5000);
+    return () => clearInterval(t);
+  }, [waiting, bookingId, onChange]);
 
   if (failed) {
     return (
@@ -73,6 +96,19 @@ const ManualPayPanel: React.FC<{ bookingId: string; onChange?: () => void }> = (
       setEditing(false);
     } catch (err) {
       setProblem(apiError(err, 'That did not send. Your money is safe: try the code again.').message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const prompt = async () => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      toast.success(await sendPrompt(bookingId, phone.trim() || undefined));
+      setWaiting(true);
+      load();
+    } catch (err) {
+      setProblem(apiError(err, 'That did not send. Pay to the number below and enter the code instead.').message);
     } finally {
       setBusy(false);
     }
@@ -139,10 +175,33 @@ const ManualPayPanel: React.FC<{ bookingId: string; onChange?: () => void }> = (
               <h3 className="font-medium text-ink">
                 {due.purpose === 'deposit' ? 'Pay the deposit to confirm your booking' : 'Pay the balance'}
               </h3>
-              <p className="mt-1 text-body-sm text-ink-muted">
-                In M-Pesa choose Lipa na M-Pesa, then {payTo.type === 'till' ? 'Buy Goods and Services' : 'Pay Bill'}.
-              </p>
             </div>
+            {view.stk?.available && !due.checking && (
+              <div className="grid gap-3 rounded-sm border border-line p-3">
+                {waiting || view.stk.last?.status === 'sent' ? (
+                  <p role="status" className="flex gap-2 text-body-sm text-ink">
+                    <Smartphone className="mt-0.5 h-5 w-5 shrink-0 text-lumen-ink" aria-hidden="true" />
+                    Check your phone and enter your M-Pesa PIN to pay {kes(due.amount)}. This page updates by itself.
+                  </p>
+                ) : (
+                  <>
+                    {view.stk.last?.status === 'failed' && view.stk.last.why && (
+                      <p role="status" className="text-body-sm text-ink">{view.stk.last.why} You can try again.</p>
+                    )}
+                    <label className="grid gap-1">
+                      <span className="text-body-sm font-medium text-ink">Safaricom number to pay from (leave empty for your account number)</span>
+                      <input className={`${box} font-mono`} value={phone} inputMode="tel" autoComplete="tel" maxLength={20} placeholder="07XX XXX XXX" onChange={(e) => setPhone(e.target.value)} />
+                    </label>
+                    <button type="button" className="btn btn-primary btn-lg w-full" disabled={busy} onClick={prompt}>
+                      {busy ? 'Sending…' : `Send the M-Pesa prompt for ${kes(due.amount)}`}
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+            <p className="text-body-sm text-ink-muted">
+              {view.stk?.available ? 'Or pay it yourself: in' : 'In'} M-Pesa choose Lipa na M-Pesa, then {payTo.type === 'till' ? 'Buy Goods and Services' : 'Pay Bill'}.
+            </p>
             <dl className="divide-y divide-line rounded-sm border border-line">
               <CopyRow label={payTo.type === 'till' ? 'Till number' : 'Business number'} value={payTo.number} copy={payTo.number} />
               {payTo.type === 'paybill' && <CopyRow label="Account number" value={view.bookingNumber} copy={view.bookingNumber} />}

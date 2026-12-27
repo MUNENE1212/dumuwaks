@@ -11,6 +11,7 @@ const ManualLedgerEntrySchema = new mongoose.Schema({
   direction: { type: String, enum: ['in', 'out'], required: true },
   amount: { type: Number, required: true, min: 0 },
   code: { type: String, required: true },
+  via: { type: String, enum: ['code', 'stk'] }, // in: typed code checked by staff, or an STK prompt Safaricom confirmed
   by: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   idempotencyKey: { type: String, required: true, unique: true },
   at: { type: Date, required: true, index: true },

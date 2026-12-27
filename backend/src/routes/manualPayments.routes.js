@@ -6,6 +6,7 @@ const { validate } = require('../middleware/validation');
 const Booking = require('../models/Booking');
 const { getBookingRole } = require('../utils/bookingHelpers');
 const manual = require('../services/payments/manual.service');
+const stk = require('../services/payments/stk.service');
 
 /** M-Pesa by hand. Customers give a code; support or admin confirms it; only an admin sends money. */
 const router = express.Router();
@@ -49,6 +50,12 @@ const mongoId = param('id').isMongoId();
  *   get: { summary: "What is paid, due and owed on a booking (its customer, technician, staff)", tags: [Manual M-Pesa], responses: { 200: { description: OK } } }
  * /api/v1/manual-payments/bookings/{id}/code:
  *   post: { summary: "Customer gives the M-Pesa code of what they paid. A claim until staff confirm it.", tags: [Manual M-Pesa], responses: { 200: { description: Saved }, 409: { description: Code used or nothing due } } }
+ * /api/v1/manual-payments/bookings/{id}/stk:
+ *   post: { summary: "Customer asks for the M-Pesa PIN prompt for what is due (Daraja STK; off unless switched on)", tags: [Manual M-Pesa], responses: { 200: { description: Sent }, 409: { description: Nothing due or a prompt is live }, 503: { description: Off } } }
+ * /api/v1/manual-payments/stk-review:
+ *   get: { summary: "STK prompts that need a person (support, admin)", tags: [Manual M-Pesa], responses: { 200: { description: OK } } }
+ * /api/v1/manual-payments/stk/{id}/close:
+ *   post: { summary: "Close a reviewed STK prompt with a note (support, admin)", tags: [Manual M-Pesa], responses: { 200: { description: Closed } } }
  * /api/v1/manual-payments/queue:
  *   get: { summary: "To confirm, to send, and disputes (support, admin)", tags: [Manual M-Pesa], responses: { 200: { description: OK } } }
  * /api/v1/manual-payments/daily:
@@ -62,7 +69,20 @@ const mongoId = param('id').isMongoId();
  * /api/v1/manual-payments/bookings/{id}/resolve:
  *   post: { summary: "End a dispute by choosing the refund (admin)", tags: [Manual M-Pesa], responses: { 200: { description: Saved } } }
  */
-router.get('/bookings/:id', [mongoId, validate], run(async (req) => ({ data: await manual.view(req.params.id, await roleOn(req)) })));
+router.get('/bookings/:id', [mongoId, validate], run(async (req) => {
+  const role = await roleOn(req);
+  return { data: { ...(await manual.view(req.params.id, role)), stk: await stk.forBooking(req.params.id, role) } };
+}));
+// Daraja STK: the PIN prompt on the customer's phone. Off unless config/daraja.js says on.
+const prompts = rateLimit({
+  windowMs: 10 * 60 * 1000, max: 10, keyGenerator: (req) => `stk-${req.user._id}`, standardHeaders: true, legacyHeaders: false,
+  message: { success: false, code: 'TOO_MANY', message: 'Too many payment requests. Wait 10 minutes, or pay to the number shown and enter the code.' },
+});
+router.post('/bookings/:id/stk', prompts, [mongoId, body('phone').optional().isString().isLength({ max: 20 }), validate], run(async (req) => {
+  if ((await roleOn(req)) !== 'customer') throw new manual.ManualPaymentError(403, 'CUSTOMER_ONLY', 'Only the customer pays for a booking.');
+  await stk.push(req.params.id, req.user, req.body.phone);
+  return { message: 'Check your phone and enter your M-Pesa PIN.', data: await stk.forBooking(req.params.id, 'customer') };
+}));
 router.post('/bookings/:id/code', submits, [mongoId, code, validate], run(async (req) => {
   if ((await roleOn(req)) !== 'customer') throw new manual.ManualPaymentError(403, 'CUSTOMER_ONLY', 'Only the customer pays for a booking.');
   await manual.submit(req.params.id, req.user._id, req.body.code);
@@ -70,6 +90,11 @@ router.post('/bookings/:id/code', submits, [mongoId, code, validate], run(async 
 }));
 
 router.get('/queue', staff, run(async () => ({ data: await manual.queue() })));
+router.get('/stk-review', staff, run(async () => ({ data: await stk.reviewList() })));
+router.post('/stk/:id/close', staff, [mongoId, body('note').isString().trim().isLength({ min: 5, max: 300 }).withMessage('Say what you found on the statement and what you did'), validate], run(async (req) => {
+  await stk.close(req.params.id, req.body.note, req.user._id);
+  return { message: 'Closed.' };
+}));
 router.get('/daily', staff, [query('date').matches(/^\d{4}-\d{2}-\d{2}$/).isISO8601({ strict: true }).withMessage('Choose a day'), validate], run(async (req) => ({ data: await manual.daily(req.query.date) })));
 router.post('/:id/confirm', staff, [mongoId, code, amount('amount').custom((v) => v > 0), body('acceptDifference').optional().isBoolean({ strict: true }), validate], run(async (req) => {
   await manual.confirm(req.params.id, req.body, req.user._id);

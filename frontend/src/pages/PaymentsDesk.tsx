@@ -5,8 +5,8 @@ import { useAppSelector } from '@/store/hooks';
 import socketService from '@/services/socket';
 import { mailError as apiError } from '@/services/mail.service';
 import {
-  confirmPayment, getDaily, getQueue, kes, PURPOSE, recordSent, rejectPayment, resolveDispute,
-  type ConfirmRow, type Daily, type Queue, type SendRow,
+  closeStk, confirmPayment, getDaily, getQueue, getStkReview, kes, PURPOSE, recordSent, rejectPayment, resolveDispute,
+  type ConfirmRow, type Daily, type Queue, type SendRow, type StkReviewRow,
 } from '@/services/manualPayments.service';
 
 /** Staff: match M-Pesa codes with the statement, send what is owed, close the day. */
@@ -256,12 +256,53 @@ const DailyClose: React.FC = () => {
   );
 };
 
+/** An M-Pesa prompt whose money could not be tied to a payment by itself. Staff check the statement. */
+const StkToCheck: React.FC<{ row: StkReviewRow; reload: () => void }> = ({ row, reload }) => {
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const close = async () => {
+    setBusy(true);
+    try {
+      await closeStk(row._id, note.trim());
+      toast.success('Closed');
+      reload();
+    } catch (e) {
+      toast.error(apiError(e, 'That did not save.').message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <li className="grid gap-3 p-4">
+      <div>
+        <p className="font-medium text-ink">
+          {PURPOSE[row.purpose]} <span className="font-mono">{kes(row.amount)}</span> by M-Pesa prompt
+        </p>
+        <p className="text-body-sm text-ink-muted">
+          <Link className="text-lumen-ink underline underline-offset-2" to={`/bookings/${row.booking._id}`}>{row.booking.number}</Link> · {row.person} · phone ending{' '}
+          <span className="font-mono">{row.phoneEnd}</span> · {time(row.at)}
+          {row.receipt && <> · code <span className="font-mono text-ink">{row.receipt}</span></>}
+        </p>
+        <p className="mt-1 text-body-sm text-ink">{row.reason}</p>
+      </div>
+      <Field label="What you found on the statement, and what you did">
+        <input className={box} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
+      </Field>
+      <button type="button" className="btn btn-outline btn-sm justify-self-start" disabled={busy || note.trim().length < 5} onClick={close}>
+        Close it
+      </button>
+    </li>
+  );
+};
+
 const PaymentsDesk: React.FC = () => {
   const admin = useAppSelector((s) => s.auth.user?.role) === 'admin';
   const [tab, setTab] = useState<Tab>('confirm');
   const [queue, setQueue] = useState<Queue | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [prompts, setPrompts] = useState<StkReviewRow[]>([]);
   const load = useCallback(() => {
+    getStkReview().then(setPrompts, () => setPrompts([]));
     getQueue().then(
       (q) => {
         setQueue(q);
@@ -274,9 +315,11 @@ const PaymentsDesk: React.FC = () => {
     load();
     const every = setInterval(load, 60_000);
     socketService.on('payment:submitted', load);
+    socketService.on('payment:stk_review', load);
     return () => {
       clearInterval(every);
       socketService.off('payment:submitted', load);
+      socketService.off('payment:stk_review', load);
     };
   }, [load]);
 
@@ -288,7 +331,7 @@ const PaymentsDesk: React.FC = () => {
       <h1 className="font-display text-2xl font-semibold text-ink">Payments</h1>
       <div className="flex gap-1 overflow-x-auto border-b border-line">
         {TABS.map(([key, name]) => {
-          const n = key !== 'daily' && queue ? queue[key].length : 0;
+          const n = (key !== 'daily' && queue ? queue[key].length : 0) + (key === 'confirm' ? prompts.length : 0);
           return (
             <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)} className={`min-h-[44px] shrink-0 border-b-2 px-3 text-body-sm font-medium ${tab === key ? 'border-lumen text-ink' : 'border-transparent text-ink-muted hover:text-ink'}`}>
               {name}
@@ -307,6 +350,13 @@ const PaymentsDesk: React.FC = () => {
       )}
       {!queue && !error && <p className="py-10 text-center text-body-sm text-ink-muted">Loading…</p>}
       {tab === 'daily' && <DailyClose />}
+      {tab === 'confirm' && prompts.length > 0 && (
+        <section aria-label="M-Pesa prompts to check" className="grid gap-2">
+          <h2 className="font-medium text-ink">M-Pesa prompts to check</h2>
+          <p className="text-body-sm text-ink-muted">Money may have moved, but it could not be matched to a payment by itself. Find it on the statement, settle it the usual way, then close it here.</p>
+          {list(prompts.map((r) => <StkToCheck key={r._id} row={r} reload={load} />), '')}
+        </section>
+      )}
       {queue && tab === 'confirm' && list(queue.confirm.map((r) => <ToConfirm key={`${r._id}${r.code}`} row={r} reload={load} />), 'Nothing to confirm.')}
       {queue && tab === 'send' && list(queue.send.map((r) => <ToSend key={r._id} row={r} admin={admin} reload={load} />), 'Nothing is owed.')}
       {queue && tab === 'disputes' && list(queue.disputes.map((r) => <Problem key={r._id} row={r} admin={admin} reload={load} />), 'No open problems.')}
