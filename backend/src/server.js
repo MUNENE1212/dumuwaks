@@ -46,6 +46,7 @@ const dbReady = connectDB().then(() => {
   createIndexes();
   // Escrow jobs: STK/payout polling, auto-release/refund, daily reconciliation
   if (process.env.NODE_ENV !== 'test') require('./jobs/payments.jobs').start();
+  if (process.env.NODE_ENV !== 'test') require('./jobs/stk.jobs').start();
   // ID photos are deleted 30 days after the decision
   if (process.env.NODE_ENV !== 'test') require('./jobs/idFiles.job').start();
 });
@@ -233,6 +234,8 @@ app.use('/api/v1/profile/completeness', require('./routes/profileCompleteness.ro
 app.use('/api/v1/escrow', require('./routes/escrow.routes'));
 app.use('/api/v1/payment-plans', require('./routes/paymentPlan.routes'));
 app.use('/api/v1/whatsapp', require('./routes/whatsapp.routes'));
+// Daraja STK callback (public, secret path; off unless config/daraja.js says on). Before /payments: that router signs people in.
+app.use('/api/v1/payments/daraja', require('./routes/daraja.routes'));
 app.use('/api/v1/payments', require('./routes/payments.routes'));
 app.use('/api/v1/mail/inbox', require('./routes/inbox.routes'));
 app.use('/api/v1/mail/write', require('./routes/writer.routes'));

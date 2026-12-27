@@ -9,6 +9,7 @@ vi.mock('@/services/manualPayments.service', async (orig) => ({
   ...(await orig<typeof import('@/services/manualPayments.service')>()),
   getManualPay: vi.fn(),
   sendCode: vi.fn(),
+  sendPrompt: vi.fn(),
 }));
 
 const base: api.ManualPayView = {
@@ -51,5 +52,31 @@ describe('ManualPayPanel', () => {
     renderWithProviders(<ManualPayPanel bookingId="b1" />, as('technician'));
     expect(await screen.findByText(/Do not travel yet/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'I have paid' })).not.toBeInTheDocument();
+  });
+
+  it('STK off: no prompt button, the till details as before', async () => {
+    vi.mocked(api.getManualPay).mockResolvedValue({ ...base, stk: { available: false } });
+    renderWithProviders(<ManualPayPanel bookingId="b1" />, as('customer'));
+    expect(await screen.findByText('123456')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Send the M-Pesa prompt/ })).not.toBeInTheDocument();
+  });
+
+  it('STK on: sends the prompt to the number given, then says to check the phone', async () => {
+    vi.mocked(api.getManualPay).mockResolvedValueOnce({ ...base, stk: { available: true } })
+      .mockResolvedValue({ ...base, stk: { available: true, last: { status: 'sent', purpose: 'deposit', amount: 500, at: '2027-01-11T07:00:00Z' } } });
+    vi.mocked(api.sendPrompt).mockResolvedValue('Check your phone and enter your M-Pesa PIN.');
+    renderWithProviders(<ManualPayPanel bookingId="b1" />, as('customer'));
+    await userEvent.type(await screen.findByLabelText(/Safaricom number to pay from/), '0712 345 678');
+    await userEvent.click(screen.getByRole('button', { name: 'Send the M-Pesa prompt for KES 500' }));
+    expect(api.sendPrompt).toHaveBeenCalledWith('b1', '0712 345 678');
+    expect(await screen.findByText(/Check your phone and enter your M-Pesa PIN to pay KES 500/)).toBeInTheDocument();
+    expect(screen.getByText('123456')).toBeInTheDocument(); // paying by hand stays possible
+  });
+
+  it('a failed prompt says why and offers another', async () => {
+    vi.mocked(api.getManualPay).mockResolvedValue({ ...base, stk: { available: true, last: { status: 'failed', purpose: 'deposit', amount: 500, at: '2027-01-11T07:00:00Z', why: 'You cancelled the M-Pesa request.' } } });
+    renderWithProviders(<ManualPayPanel bookingId="b1" />, as('customer'));
+    expect(await screen.findByText(/You cancelled the M-Pesa request. You can try again./)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send the M-Pesa prompt for KES 500' })).toBeEnabled();
   });
 });
