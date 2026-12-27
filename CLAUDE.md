@@ -60,6 +60,8 @@ router.post('/path', protect, authorize('customer'), [body('field').notEmpty(), 
 
 **Staff tools** (support and admin, one login): `/people` (people desk: find, edit, note, email, make accounts for customers and providers; `services/people.service.js`, every change in `AdminAudit` with field names only), `/mail` Inbox (the @dumuwaks.co.ke mailboxes through the root helper `dw-mailbox`, `scripts/mail/README.md`; admin all, support support@ + own). Providers choose what they are called (`providerTitle`: technician, fundi, service provider, pro, or their own); everyone chooses contact channels (`contactChannels`). Public cards carry town and county only.
 
+**Backups** (`docs/BACKUPS.md`): nightly `mongodump | age` on baitech-vps (`/usr/local/sbin/dw-db-backup`, 14 daily + 8 weekly in `/var/backups/dumuwaks-db`), weekly copy pulled to the director's PC; the private key is on the PC only. The Atlas database is named `ementech` for historical reasons.
+
 **Reports** (`docs/REPORTS.md`): misconduct reports; suspend/ban in one Mongo transaction with `AdminAudit` (tests need a replica set); never reveal the reporter to the person reported.
 
 **WhatsApp** (`services/whatsapp/`, `docs/WHATSAPP.md`): Evolution API gateway; inbound bot → `WhatsAppRequest` desk inbox; `notification.service` mirrors booking/payment notifications to WhatsApp. The assistant in the ementech backend uses `/api/v1/bot/*` (`X-Bot-Key`, read-only except filing a problem as a support ticket); booking links `/booking-flow?category=&technician=&area=&src=wa` fill the form, never submit it.
