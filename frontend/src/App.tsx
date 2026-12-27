@@ -16,6 +16,7 @@ import ToBookingFlow from './components/booking/ToBookingFlow';
 import { useSocket } from './hooks/useSocket';
 import { ThemeProvider } from './contexts/ThemeContext';
 import ScrollToTop from './components/common/ScrollToTop';
+import UpdateBanner from './components/common/UpdateBanner';
 import { TrafficCounter } from './lib/traffic';
 
 // Opened pages only: the first visit is often a phone on 3G
@@ -75,6 +76,7 @@ const App: React.FC = () => {
       <ThemeProvider>
         <BrowserRouter>
           <ScrollToTop />
+          <UpdateBanner />
           <TrafficCounter role={user?.role} />
 
           {/* PWA Components */}
