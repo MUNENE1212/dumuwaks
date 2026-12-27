@@ -29,57 +29,56 @@ export async function getPublicStats() {
         averageRating: number;
         totalReviews: number;
       };
-    }>('/api/public/stats');
+    }>('/api/v1/public/stats');
   } catch {
     return null;
   }
+}
+
+/** Reviews from completed bookings: first name and town only. */
+export interface PublicReview {
+  _id: string;
+  rating: number;
+  text: string;
+  customer: { firstName: string; location?: { city?: string } };
+  booking?: { serviceCategory?: string };
+  createdAt: string;
 }
 
 export async function getPublicReviews(limit = 6) {
   try {
-    return await fetchAPI<{
-      success: boolean;
-      data: Array<{
-        _id: string;
-        rating: number;
-        comment: string;
-        reviewer: { firstName: string; lastName: string };
-        createdAt: string;
-      }>;
-    }>(`/api/public/reviews?limit=${limit}&minRating=4`);
+    const res = await fetchAPI<{ success: boolean; data: { reviews: PublicReview[] } }>(`/api/v1/public/reviews?limit=${limit}&minRating=4`);
+    return res.data?.reviews || [];
   } catch {
     return null;
   }
 }
 
-export async function getPublicTechnicians(params?: {
-  serviceCategory?: string;
-  location?: string;
-  limit?: number;
-}) {
+/** A provider as the public directory shows them: town and county only. */
+export interface PublicProvider {
+  _id: string;
+  firstName: string;
+  lastName: string;
+  providerTitle?: string;
+  businessName?: string;
+  profilePicture?: string;
+  bio?: string;
+  skills?: { name?: string; category?: string }[];
+  location?: { city?: string; county?: string };
+  verification?: { isVerified: boolean };
+  isAvailableNow?: boolean;
+  publicStats?: { jobsCompleted: number; reviews: number; averageRating: number };
+}
+
+export async function getPublicTechnicians(params?: { serviceCategory?: string; location?: string; limit?: number; page?: number }) {
   try {
     const searchParams = new URLSearchParams();
     if (params?.serviceCategory) searchParams.set('serviceCategory', params.serviceCategory);
     if (params?.location) searchParams.set('location', params.location);
     if (params?.limit) searchParams.set('limit', params.limit.toString());
-
-    return await fetchAPI<{
-      success: boolean;
-      data: Array<{
-        _id: string;
-        firstName: string;
-        lastName: string;
-        profilePicture?: string;
-        serviceCategories: string[];
-        location?: { city: string; county: string };
-        availabilityStatus: string;
-        publicStats: {
-          jobsCompleted: number;
-          averageRating: number;
-          totalReviews: number;
-        };
-      }>;
-    }>(`/api/public/technicians?${searchParams.toString()}`);
+    if (params?.page) searchParams.set('page', params.page.toString());
+    const res = await fetchAPI<{ success: boolean; data: { technicians: PublicProvider[]; pages: number } }>(`/api/v1/public/technicians?${searchParams.toString()}`);
+    return res.data;
   } catch {
     return null;
   }

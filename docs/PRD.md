@@ -178,7 +178,7 @@ Priority levels (low/normal/high/urgent), grouping, expiry, delivery tracking pe
 ```
 frontend/          React 18 + TypeScript + Vite + Redux Toolkit + Tailwind
 backend/           Express.js (CommonJS) + MongoDB Atlas + Redis
-seo/               Next.js 14 (SSR for bots, SPA for users)
+seo/               Next.js 16 (SSR for bots, SPA for users)
 ```
 
 **Backend layers:** Route → Middleware → Controller → Service → Model
