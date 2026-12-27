@@ -54,7 +54,7 @@ export function whatsappLink(message = 'Hi DumuWaks'): string {
  * of WA_INTENTS, PAGE 1-12 capitals or digits. Never put a name, a phone
  * number or anything private in `detail`: the text sits in the URL.
  */
-export const WA_INTENTS = ['BOOK', 'STATUS', 'HELP', 'JOIN', 'PAY', 'LOGIN'] as const;
+export const WA_INTENTS = ['BOOK', 'STATUS', 'HELP', 'JOIN', 'PAY', 'LOGIN', 'HI'] as const;
 export type WaIntent = (typeof WA_INTENTS)[number];
 
 const WA_WORDS: Record<WaIntent, string> = {
@@ -64,6 +64,8 @@ const WA_WORDS: Record<WaIntent, string> = {
   JOIN: 'DumuWaks: I am a fundi and I want to join',
   PAY: 'DumuWaks: I need help with a payment',
   LOGIN: 'DumuWaks: I cannot get into my account',
+  // 0799 can only message people who have written to it first: this opens that chat
+  HI: 'DumuWaks: Hi, you can reach me here on WhatsApp',
 };
 
 /** Where on the site a link is. Short, so the reference stays short. */
@@ -79,6 +81,7 @@ export const WA_PAGES = {
   verify: 'VERIFY',
   register: 'REG',
   careers: 'CAREERS',
+  settings: 'SETTINGS',
 } as const;
 export type WaPage = (typeof WA_PAGES)[keyof typeof WA_PAGES];
 

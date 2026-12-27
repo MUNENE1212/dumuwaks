@@ -58,3 +58,20 @@ node src/scripts/send-campaign.js --apply --campaign account-works --limit 5
 3. The director receives the proof and the headers show `spf=pass`, `dkim=pass`, `dmarc=pass`.
    The DKIM signature should also cover `List-Unsubscribe` and `List-Unsubscribe-Post`.
 4. The director approves in writing. Then `--limit 5`, check for bounces, then the rest.
+
+## WhatsApp and SMS
+
+The same Outreach screen writes WhatsApp and SMS campaigns ("Sent by"). Both
+are service notices only; offers go by email to people who asked for them.
+
+- **WhatsApp**: handed to the 0799 line, which sends under its own rules. See
+  `docs/WHATSAPP.md`, "Campaigns".
+- **SMS**: behind a provider interface (`services/sms/provider.js`; Africa's
+  Talking is wired). Off until `SMS_PROVIDER` and `SMS_OPT_OUT_TEXT` are set.
+  Sent 08:00–18:00 Kenyan time, 10 a minute, at most `SMS_DAILY_CAP` a day
+  (default 100), each text "DumuWaks: …" plus the opt-out text, at most 300
+  characters. Uses the same claim ledger as email, so nobody gets it twice, and
+  pauses after three failures in a row. People who switched SMS off are left out.
+  Adding another provider: one entry in `PROVIDERS` with `configured()` and
+  `send(to, text)`.
+
