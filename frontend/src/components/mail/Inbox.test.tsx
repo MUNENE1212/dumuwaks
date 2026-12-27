@@ -75,3 +75,16 @@ it('says plainly when the inbox is not installed', async () => {
   renderWithProviders(<Inbox />);
   expect(await screen.findByText(/not installed/)).toBeInTheDocument();
 });
+
+it('a new email can go out from any mailbox the person holds', async () => {
+  renderWithProviders(<Inbox />);
+  fireEvent.click(await screen.findByRole('button', { name: /New email/ }));
+  const from = screen.getByLabelText('From');
+  expect(from).toHaveValue('support');
+  fireEvent.change(from, { target: { value: 'sue' } });
+  fireEvent.change(screen.getByLabelText('To'), { target: { value: 'amina@example.com' } });
+  fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Hello' } });
+  fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Hi Amina' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  await waitFor(() => expect(m.sendMail).toHaveBeenCalledWith('sue', expect.objectContaining({ to: ['amina@example.com'], subject: 'Hello' })));
+});
