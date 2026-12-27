@@ -168,7 +168,7 @@ describe('checks on the answer', () => {
     const res = await request(app).post('/api/v1/mail/write').set(as(sue)).send({ action: 'improve', text: 'Hi {first name}, welcome to DumuWaks' });
     const c = res.body.data.checks.join(' | ');
     expect(c).toMatch(/KSh 5,000/);
-    expect(c).toMatch(/https:\/\/example\.com\/x/);
+    expect(c).toContain('https://example.com/x');
     expect(c).toMatch(/"verified"/);
     expect(c).toMatch(/\{first name\} was lost/);
     expect(c).toMatch(/Fill in \[date\]/);
@@ -184,6 +184,15 @@ describe('checks on the answer', () => {
   it('reads an answer wrapped in a code fence, or plain text', () => {
     expect(_internals.parse('```json\n{"subject":"a","body":"b"}\n```')).toEqual({ subject: 'a', body: 'b' });
     expect(_internals.parse('Just text')).toEqual({ subject: '', body: 'Just text' });
+  });
+
+  it('finds addresses inside brackets and at the end of a sentence, and stays fast on hostile input', () => {
+    const { out, restore } = _internals.redact(['Write to <amina@example.com>, or a.b@mail.example.co.ke. Not this: a@b, @x.com']);
+    expect(out[0]).toBe('Write to <[email1]>, or [email2]. Not this: a@b, @x.com');
+    expect(restore(out[0])).toContain('<amina@example.com>');
+    const t0 = Date.now();
+    _internals.redact(['%'.repeat(50000) + ' ' + '1 '.repeat(25000) + '-'.repeat(50000)]);
+    expect(Date.now() - t0).toBeLessThan(1000);
   });
 
   it('leaves amounts, years and ID numbers alone when hiding phone numbers', () => {

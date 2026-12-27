@@ -28,26 +28,57 @@ const ASK = {
 
 // ---- privacy: swap contact details for tokens, then back ----
 
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
-// +254 7xx…, 07xx…, 01xx…, and other long digit runs with spaces or dashes
-const PHONE = /(?:\+?\d[\d -]{7,}\d)/g;
+// Both patterns are single character classes, so no input can make them slow;
+// the finer checks happen in plain code on each piece they find.
+const WORD = /[^\s<>()[\]"',;:]+/g; // a run without spaces or brackets
+// +254 7xx…, 07xx…, 01xx…: a digit, then digits, spaces and dashes
+const NUMBERISH = /\+?\d[\d -]*/g;
+const LOCAL = /^[A-Za-z0-9._%+-]+$/;
+const DOMAIN = /^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/;
+
+function isEmail(w) {
+  const at = w.indexOf('@');
+  if (at < 1 || at !== w.lastIndexOf('@') || w.length > 254) return false;
+  const local = w.slice(0, at);
+  const domain = w.slice(at + 1);
+  if (local.length > 64 || !LOCAL.test(local) || !DOMAIN.test(domain)) return false;
+  return /^[A-Za-z]{2,}$/.test(domain.slice(domain.lastIndexOf('.') + 1));
+}
+
+/** Split off trailing characters in `chars`, without a regular expression. */
+function trimEnd(w, chars) {
+  let i = w.length;
+  while (i > 0 && chars.includes(w[i - 1])) i--;
+  return [w.slice(0, i), w.slice(i)];
+}
 
 function redact(texts) {
   const back = new Map();
   const seen = new Map();
   let e = 0;
   let p = 0;
-  const swap = (kind) => (m) => {
-    const key = `${kind}:${m}`;
-    if (seen.has(key)) return seen.get(key);
-    const digits = m.replace(/\D/g, '');
-    if (kind === 'phone' && (digits.length < 9 || digits.length > 13)) return m; // amounts, years, IDs stay
-    const token = kind === 'email' ? `[email${++e}]` : `[phone${++p}]`;
-    seen.set(key, token);
-    back.set(token, m);
-    return token;
+  const token = (kind, value) => {
+    const key = `${kind}:${value}`;
+    if (!seen.has(key)) {
+      const t = kind === 'email' ? `[email${++e}]` : `[phone${++p}]`;
+      seen.set(key, t);
+      back.set(t, value);
+    }
+    return seen.get(key);
   };
-  const out = texts.map((t) => (t ? String(t).replace(EMAIL, swap('email')).replace(PHONE, swap('phone')) : t));
+  const emails = (t) =>
+    t.replace(WORD, (w) => {
+      const [core, tail] = trimEnd(w, '.!?');
+      return isEmail(core) ? token('email', core) + tail : w;
+    });
+  const phones = (t) =>
+    t.replace(NUMBERISH, (m) => {
+      const [core, tail] = trimEnd(m, ' -');
+      const digits = core.replace(/\D/g, '').length;
+      // Amounts, years, dates and ID numbers are shorter or longer: they stay
+      return digits >= 9 && digits <= 13 ? token('phone', core) + tail : m;
+    });
+  const out = texts.map((t) => (t ? phones(emails(String(t))) : t));
   return { out, restore: (s) => String(s).replace(/\[(?:email|phone)\d+\]/g, (tok) => back.get(tok) || tok) };
 }
 
