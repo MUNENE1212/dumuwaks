@@ -130,7 +130,7 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
       items: [
         {
           id: 'technicians',
-          label: 'Technicians and IDs',
+          label: 'Provider IDs and checks',
           icon: Icons.Users,
           path: '/technician-desk',
         },
@@ -189,8 +189,20 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
           path: '/admin/staff',
         },
         {
+          id: 'customers',
+          label: 'Customers',
+          icon: Icons.Users,
+          path: '/people?role=customer',
+        },
+        {
+          id: 'providers',
+          label: 'Providers',
+          icon: Icons.Users,
+          path: '/people?role=technician',
+        },
+        {
           id: 'people',
-          label: 'People',
+          label: 'Everyone',
           icon: Icons.Users,
           path: '/people',
         },
@@ -224,7 +236,7 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
       items: [
         {
           id: 'mail',
-          label: 'Mail',
+          label: 'Mail: inbox and new email',
           icon: Icons.Mail,
           path: '/mail',
         },
@@ -293,7 +305,7 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
             )}
             <ul className="space-y-1 px-2">
               {section.items.map((item) => {
-                const isActive = location.pathname === item.path;
+                const isActive = `${location.pathname}${location.search}` === item.path;
                 return (
                   <li key={item.id}>
                     <NavLink
