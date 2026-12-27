@@ -166,7 +166,7 @@ describe('a prompt that is paid', () => {
     expect(res.status).toBe(200);
     expect(res.body.message).toMatch(/enter your M-Pesa PIN/);
     const push = calls.find((c) => c.url.includes('/stkpush/v1/processrequest'));
-    expect(push.url.startsWith('https://sandbox.safaricom.co.ke')).toBe(true);
+    expect(new URL(push.url).host).toBe('sandbox.safaricom.co.ke');
     expect(push.data).toMatchObject({
       BusinessShortCode: '111111', TransactionType: 'CustomerBuyGoodsOnline', Amount: 2000, PartyA: '254712345678', PartyB: '000000',
       PhoneNumber: '254712345678', AccountReference: b.bookingNumber, TransactionDesc: 'Deposit',
